@@ -1,9 +1,11 @@
 /**
- * v1.10: the developer's stats dashboard. Loaded on demand (its own chunk), phone-first.
+ * The stats dashboard (v1.10, redesigned v1.11). Loaded on demand (its own chunk), phone-first, no third-party code.
  *
- * The page only draws what the server returns. The server decides who may read: every admin_* function checks that the
- * caller's key belongs to a player marked is_admin (set only by the developer, in SQL). A normal player opening this page
- * just sees "Locked", and the server would refuse their requests anyway. No third-party code or analytics.
+ * Since v1.11 every player with a nickname can read it (the server only needs a valid player key; writes stay per player).
+ * Layout: a full-screen sheet with a big navigation rail (landscape: left; portrait: bottom bar) that holds the tabs and a
+ * large Close button, so nothing important sits in a corner. The nav is never re-rendered, so a tap can't be lost to a
+ * redraw; tabs switch at once and load their data in the background. Safe areas (notch, home indicator) come from the
+ * --sat/--sab/--sal/--sar variables in styles.css; heights use dvh so the iPhone toolbar can come and go.
  */
 import { BASE_BY_ID } from "./data/items";
 import type { Mod } from "./data/items";
@@ -12,9 +14,9 @@ import { SKILL_BY_ID } from "./data/skills";
 
 export interface AdminApi {
   /** what this device knows (the server has the final say) */
-  who(): { joined: boolean; admin: boolean; nickname: string };
-  /** ask the server who we are. state: admin | notadmin | offline | unjoined (no account here, or the server no longer knows the key) | error */
-  refresh(): Promise<{ state: "admin" | "notadmin" | "offline" | "unjoined" | "error"; detail: string }>;
+  who(): { joined: boolean; nickname: string };
+  /** ask the server whether this account's key is still known. state: ok | offline | unjoined (no account, or the server no longer knows the key) | error */
+  refresh(): Promise<{ state: "ok" | "offline" | "unjoined" | "error"; detail: string }>;
   call(fn: "admin_overview" | "admin_players" | "admin_hero" | "admin_balance", args?: Record<string, unknown>): Promise<{ ok: true; data: any } | { ok: false; error: string }>;
 }
 export interface AdminDeps {
@@ -43,180 +45,69 @@ const CLS: Record<string, string> = { barbarian: "Barbarian", amazon: "Amazon", 
 const clsName = (c: unknown) => CLS[String(c)] ?? String(c ?? "–");
 
 const CSS = `
-#admin{position:fixed;inset:0;z-index:300;background:#0d0a07;color:#d8ccb0;font:14px/1.35 var(--serif);display:flex;flex-direction:column;padding:var(--sat) var(--sar) var(--sab) var(--sal);touch-action:pan-y;user-select:text;-webkit-user-select:text}
-#admin *{touch-action:pan-y;user-select:text;-webkit-user-select:text}
-#admin .ah{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid #3a2e1e;background:#14100c;flex:none}
-#admin .ah h1{margin:0;font:normal 16px var(--serif);color:var(--gold2);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#admin .ah h1 small{color:#9a8c70;font-size:12px;margin-left:6px}
-#admin button,#admin select{font:14px var(--serif);color:var(--gold2);background:#1f1810;border:1px solid #5a4a32;border-radius:5px;padding:6px 10px;min-height:34px}
-#admin button.on{background:#3a2c18;border-color:var(--gold)}
-#admin .tabs{display:flex;gap:6px;padding:6px 10px;flex:none;overflow-x:auto;border-bottom:1px solid #2a2014}
-#admin .body{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:8px 10px 16px}
-#admin .kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px;margin-bottom:10px}
-#admin .kpi{background:#14100c;border:1px solid #3a2e1e;border-radius:6px;padding:6px 8px}
-#admin .kpi b{display:block;font:normal 20px var(--serif);color:var(--gold2)}
-#admin .kpi span{font-size:12px;color:#9a8c70}
-#admin h2{font:normal 15px var(--serif);color:var(--gold);margin:12px 0 4px}
-#admin h2 small{color:#8a7c60;font-size:12px;margin-left:6px}
-#admin table{border-collapse:collapse;width:100%;font-size:13px}
-#admin th,#admin td{padding:4px 6px;text-align:right;border-bottom:1px solid #261d12;white-space:nowrap}
+#admin{position:fixed;left:0;top:0;right:0;bottom:0;height:100vh;height:100dvh;z-index:300;background:#0d0a07;color:#d8ccb0;font:15px/1.4 var(--serif);display:flex;flex-direction:column;overflow:hidden;touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
+#admin *{box-sizing:border-box}
+#admin button,#admin select{font:16px var(--serif);color:var(--gold2);background:#1f1810;border:1px solid #5a4a32;border-radius:8px;padding:0 14px;min-height:48px;touch-action:manipulation;-webkit-user-select:none;user-select:none;cursor:pointer}
+#admin button:active{background:#3a2c18}
+#admin .main{flex:1 1 auto;min-height:0;min-width:0;display:flex;flex-direction:column;padding-left:var(--sal);padding-right:var(--sar)}
+#admin .top{flex:none;display:flex;align-items:center;gap:8px;padding:calc(var(--sat) + 6px) 10px 6px;border-bottom:1px solid #3a2e1e;background:#14100c}
+#admin .top h1{margin:0;font:normal 18px var(--serif);color:var(--gold2);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#admin .top h1 small{color:#9a8c70;font-size:13px;margin-left:8px}
+#admin select{-webkit-appearance:none;appearance:none;padding-right:30px;background:#1f1810 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23e0c070' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 10px center;color:var(--gold2)}
+#admin .top select{max-width:46%}
+#admin .body{flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-x pan-y;padding:8px 12px calc(var(--sab) + 24px);-webkit-user-select:text;user-select:text}
+#admin .nav{flex:none;display:flex;flex-direction:row;background:#14100c;border-top:1px solid #3a2e1e;padding:4px calc(var(--sar) + 6px) calc(var(--sab) + 4px) calc(var(--sal) + 6px);gap:6px;z-index:2}
+#admin .nav button{flex:1 1 0;min-width:0;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 2px;font-size:13px;border-color:#3a2e1e;background:#1a140d}
+#admin .nav button i{font-style:normal;font-size:20px;line-height:1}
+#admin .nav button.on{background:#3a2c18;border-color:var(--gold);color:#fff3c8}
+#admin .nav button.x{flex:1.1 1 0;border-color:#7a3a2a;color:#f0b8a0}
+@media (orientation:landscape) and (max-height:560px){
+  #admin{flex-direction:row}
+  #admin .nav{order:-1;flex-direction:column;width:calc(128px + var(--sal));border-top:0;border-right:1px solid #3a2e1e;padding:calc(var(--sat) + 4px) 6px calc(var(--sab) + 4px) calc(var(--sal) + 6px);justify-content:flex-start;overflow:hidden}
+  #admin .nav button{flex:0 0 auto;min-height:52px;flex-direction:row;justify-content:flex-start;gap:8px;padding:0 8px;font-size:14px}
+  #admin .nav button.x{order:-1;flex:0 0 auto;margin-bottom:6px}
+  #admin .main{padding-left:0}
+  #admin .top{padding-top:calc(var(--sat) + 4px);padding-bottom:4px}
+}
+#admin .kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-bottom:10px}
+#admin .kpi{background:#14100c;border:1px solid #3a2e1e;border-radius:8px;padding:8px 10px}
+#admin .kpi b{display:block;font:normal 22px var(--serif);color:var(--gold2)}
+#admin .kpi span{font-size:13px;color:#9a8c70}
+#admin h2{font:normal 16px var(--serif);color:var(--gold);margin:14px 0 6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#admin h2 small{color:#8a7c60;font-size:12px}
+#admin h2 select,#admin h2 button{min-height:40px;font-size:14px}
+#admin table{border-collapse:collapse;width:100%;font-size:14px}
+#admin th,#admin td{padding:9px 8px;text-align:right;border-bottom:1px solid #261d12;white-space:nowrap}
 #admin th:first-child,#admin td:first-child{text-align:left}
-#admin th{color:#9a8c70;font-weight:normal;position:sticky;top:0;background:#0d0a07}
+#admin th{color:#9a8c70;font-weight:normal;background:#0d0a07}
 #admin tr.tap{cursor:pointer}
 #admin tr.tap:active{background:#2a2014}
-#admin .scroll{overflow-x:auto}
-#admin .bar{display:inline-block;height:8px;background:#b0502c;border-radius:2px;vertical-align:middle;min-width:1px}
+#admin .scroll{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
+#admin .bar{display:inline-block;height:9px;background:#b0502c;border-radius:2px;vertical-align:middle;min-width:1px}
 #admin .bar.g{background:#8a7a3a}
 #admin .muted{color:#8a7c60;font-size:inherit}
-#admin .lock{max-width:560px;margin:24px auto;text-align:center;padding:16px;border:1px solid #3a2e1e;border-radius:8px;background:#14100c}
+#admin .lock{max-width:560px;margin:24px auto;text-align:center;padding:18px;border:1px solid #3a2e1e;border-radius:10px;background:#14100c}
 #admin .lock b{font:normal 22px var(--serif);color:var(--gold2);display:block;margin-bottom:6px}
-#admin .days{display:flex;align-items:flex-end;gap:3px;height:70px;margin:4px 0 2px}
-#admin .days i{flex:1;background:#8a7a3a;min-height:1px;border-radius:2px 2px 0 0;position:relative}
+#admin .days{display:flex;align-items:flex-end;gap:3px;height:80px;margin:4px 0 2px}
+#admin .days i{flex:1;background:#8a7a3a;min-height:1px;border-radius:2px 2px 0 0}
 #admin .days i.d{background:#b0502c}
 #admin .dl{display:flex;gap:3px;font-size:10px;color:#8a7c60}
 #admin .dl span{flex:1;text-align:center}
 #admin .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media (max-width:640px){#admin .row2{grid-template-columns:1fr}}
-#admin .modal{position:absolute;inset:0;background:#0d0a07;display:flex;flex-direction:column;z-index:2}
-#admin .kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 12px}
-#admin .kv div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #261d12;padding:1px 0}
-#admin .item{padding:3px 0;border-bottom:1px solid #261d12}
+#admin .sheet{position:absolute;left:0;top:0;right:0;bottom:0;background:#0d0a07;display:flex;flex-direction:column;z-index:5;padding-left:var(--sal);padding-right:var(--sar)}
+#admin .sheet .top button{flex:none}
+#admin .kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:2px 14px}
+#admin .kv div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #261d12;padding:3px 0}
+#admin .item{padding:4px 0;border-bottom:1px solid #261d12}
 #admin .item b{font-weight:normal;color:#8ab4ff}
 #admin .item b.n{color:#e8d9a0}
-#admin .item i{display:block;font-style:normal;font-size:12px;color:#9ab;margin-left:8px}
+#admin .item i{display:block;font-style:normal;font-size:13px;color:#9ab;margin-left:8px}
 #admin .err{color:#e08060}
+#admin .err button{margin-top:8px}
 `;
 
-type Tab = "overview" | "players" | "balance";
-
-export function openAdmin(deps: AdminDeps) {
-  if (document.getElementById("admin")) return;
-  if (!document.getElementById("admin-css")) {
-    const st = document.createElement("style");
-    st.id = "admin-css";
-    st.textContent = CSS;
-    document.head.appendChild(st);
-  }
-  const root = document.createElement("div");
-  root.id = "admin";
-  document.body.appendChild(root);
-  const api = deps.api;
-  let tab: Tab = "overview";
-  let ver = "";
-  let versions: string[] = [];
-  let busy = false;
-  let err = "";
-  let ov: any = null;
-  let pl: any = null;
-  let bal: any = null;
-  let plFilter = "";
-  let sort = "level";
-  let isAdmin = false;
-  let locked: "none" | "join" | "notadmin" | "offline" | "error" = "none";
-  /** what the server (or this device) actually said, shown on the Locked page so a refusal can be debugged */
-  let why = "";
-  let checkedAt = "";
-  const argsVer = () => (ver ? { p_ver: ver } : {});
-
-  const close = () => {
-    root.remove();
-    deps.onClose();
-  };
-
-  function head(sub = "") {
-    return `<div class="ah"><h1>📊 Ember Crypt stats<small>${esc(sub)}</small></h1>${
-      isAdmin ? `<select id="ad-ver" aria-label="Game version"><option value="">All versions</option>${versions.map((v) => `<option ${v === ver ? "selected" : ""}>${esc(v)}</option>`).join("")}</select><button id="ad-ref" aria-label="Refresh">⟳</button>` : ""
-    }<button id="ad-x" aria-label="Close">✕</button></div>`;
-  }
-
-  function drawLocked() {
-    const nick = api?.who().nickname ?? "";
-    const msg =
-      locked === "join"
-        ? "Not joined on this device. If you joined in another browser or the Home Screen app, open the dashboard there (each keeps its own data). Otherwise join with your invite code in Settings → Play stats."
-        : locked === "offline"
-          ? "Couldn't reach the stats server. Check your connection and try again."
-          : locked === "error"
-            ? "The stats server gave an unexpected answer."
-            : "This page is for the developer. The server says this account isn't an admin, so it won't show any stats. If you were just made an admin, tap Try again.";
-    root.innerHTML = `${head("locked")}<div class="body"><div class="lock"><b>🔒 Locked</b><p>${esc(msg)}</p><p class="muted">${esc([nick ? `Account: ${nick}` : "No account on this device", checkedAt ? `checked ${checkedAt}` : "", why ? `server: ${why}` : ""].filter(Boolean).join(" · "))}</p><button id="ad-retry">Try again</button></div></div>`;
-    wire();
-  }
-
-  const stamp = () => new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit" });
-
-  async function load(force = false) {
-    if (!api) {
-      locked = "join";
-      return drawLocked();
-    }
-    if (busy) return;
-    busy = true;
-    err = "";
-    if (!isAdmin || force) {
-      root.innerHTML = `${head("loading…")}<div class="body muted">Loading…</div>`;
-      wire();
-      const w = api.who();
-      if (!w.joined) {
-        busy = false;
-        locked = "join";
-        why = "no account";
-        checkedAt = stamp();
-        return drawLocked();
-      }
-      const who = await api.refresh();
-      checkedAt = stamp();
-      why = who.detail;
-      isAdmin = who.state === "admin";
-      if (!isAdmin) {
-        busy = false;
-        locked = who.state === "offline" ? "offline" : who.state === "unjoined" ? "join" : who.state === "error" ? "error" : "notadmin";
-        return drawLocked();
-      }
-    }
-    locked = "none";
-    root.innerHTML = `${head("loading…")}<div class="body muted">Loading…</div>`;
-    wire();
-    const [a, b, c] = await Promise.all([api.call("admin_overview", argsVer()), api.call("admin_players", argsVer()), api.call("admin_balance", argsVer())]);
-    busy = false;
-    if (!a.ok || !b.ok || !c.ok) {
-      const e = (!a.ok && a.error) || (!b.ok && (b as any).error) || (!c.ok && (c as any).error);
-      if (e === "forbidden") {
-        isAdmin = false;
-        locked = "notadmin";
-        why = "forbidden";
-        checkedAt = stamp();
-        return drawLocked();
-      }
-      err = e === "offline" ? "Couldn't reach the stats server." : `The server said: ${e}`;
-    } else {
-      ov = a.data;
-      pl = b.data;
-      bal = c.data;
-      versions = (ov.versions as string[]) ?? [];
-    }
-    draw();
-  }
-
-  function draw() {
-    if (locked !== "none") return drawLocked();
-    const nick = api?.who().nickname ?? "";
-    let body = "";
-    if (err) body = `<p class="err">${esc(err)}</p>`;
-    else if (tab === "overview") body = overview();
-    else if (tab === "players") body = players();
-    else body = balance();
-    const tabs = (["overview", "players", "balance"] as Tab[]).map((t) => `<button data-tab="${t}" class="${t === tab ? "on" : ""}">${t === "overview" ? "Overview" : t === "players" ? "Players" : "Balance"}</button>`).join("");
-    const keep = root.querySelector<HTMLElement>(".body")?.scrollTop ?? 0;
-    root.innerHTML = `${head(nick)}<div class="tabs">${tabs}</div><div class="body">${body}</div>`;
-    const b = root.querySelector<HTMLElement>(".body");
-    if (b) b.scrollTop = keep;
-    wire();
-  }
-
-  // ------------------------------------------------------------------ overview
-  function overview() {
-    const o = ov;
+function renderOverview(o: any) {
     const k = (v: string, l: string) => `<div class="kpi"><b>${v}</b><span>${l}</span></div>`;
     const days: any[] = o.days ?? [];
     const maxP = Math.max(1, ...days.map((d) => num(d.play_s)));
@@ -230,11 +121,11 @@ export function openAdmin(deps: AdminDeps) {
         <div class="days">${days.map((d) => `<i title="${esc(d.day)}: ${esc(dur(d.play_s))}" style="height:${Math.max(1, (num(d.play_s) / maxP) * 100)}%"></i>`).join("")}</div><div class="dl">${lbl}</div></div>
       <div><h2>Deaths per day<small>last 14 days</small></h2>
         <div class="days">${days.map((d) => `<i class="d" title="${esc(d.day)}: ${num(d.deaths)}" style="height:${Math.max(1, (num(d.deaths) / maxD) * 100)}%"></i>`).join("")}</div><div class="dl">${lbl}</div></div></div>
-      ${num(o.players) === 0 ? `<p class="muted">No players yet. Friends join with the invite code in Settings → Play stats.</p>` : ""}`;
+      ${num(o.players) === 0 ? `<p class="muted">No players yet.</p>` : ""}`;
   }
 
-  // ------------------------------------------------------------------ players and characters
-  function players() {
+
+function renderPlayers(pl: any, plFilter: string, sort: string) {
     const P: any[] = pl.players ?? [];
     let H: any[] = (pl.heroes ?? []).slice();
     if (plFilter) H = H.filter((h) => h.player === plFilter);
@@ -256,32 +147,15 @@ export function openAdmin(deps: AdminDeps) {
       <div class="scroll"><table><thead><tr><th>Player · hero</th><th>Class</th><th>Lv</th><th>Today</th><th>Total</th><th>Floor</th><th>Tower</th><th>Bosses</th><th>Deaths</th><th>Crafts</th><th>Gold spent</th></tr></thead><tbody>${hrow || `<tr><td colspan="11" class="muted">No characters yet</td></tr>`}</tbody></table></div>`;
   }
 
-  async function inspect(player: string, hid: string) {
-    if (!api) return;
-    const m = document.createElement("div");
-    m.className = "modal";
-    m.innerHTML = `<div class="ah"><h1>Character</h1><button id="ad-mx" aria-label="Close">✕</button></div><div class="body muted">Loading…</div>`;
-    root.appendChild(m);
-    m.querySelector("#ad-mx")!.addEventListener("click", () => m.remove());
-    const r = await api.call("admin_hero", { p_player: player, p_hid: hid });
-    const body = m.querySelector<HTMLElement>(".body")!;
-    body.classList.remove("muted");
-    if (!r.ok) {
-      body.innerHTML = `<p class="err">${esc(r.error === "not_found" ? "That character has no snapshot yet." : r.error)}</p>`;
-      return;
-    }
-    body.innerHTML = hero(r.data);
-    m.querySelector("h1")!.textContent = `${r.data.nickname} · ${r.data.hero.name || "?"}`;
-  }
 
-  const slotName: Record<string, string> = { head: "Head", chest: "Chest", gloves: "Gloves", boots: "Boots", belt: "Belt", ring1: "Ring 1", ring2: "Ring 2", amulet: "Amulet", main: "Main hand", off: "Off hand" };
-  const itemHtml = (slot: string, it: any) => {
+const slotName: Record<string, string> = { head: "Head", chest: "Chest", gloves: "Gloves", boots: "Boots", belt: "Belt", ring1: "Ring 1", ring2: "Ring 2", amulet: "Amulet", main: "Main hand", off: "Off hand" };
+const itemHtml = (slot: string, it: any) => {
     if (!it) return "";
     const base = BASE_BY_ID[it.b]?.name ?? it.b;
     const mods: Mod[] = Array.isArray(it.m) ? it.m.map((x: any[]) => ({ s: x[0], v: x[1], ...(x[2] ? { sk: x[2] } : {}) })) : [];
     return `<div class="item"><span class="muted">${esc(slotName[slot] ?? slot)}:</span> <b class="${it.n ? "n" : ""}">${esc(it.n ? `${it.n} (${base})` : base)}</b> <span class="muted">${esc(it.q ?? "normal")}${it.l ? ` · ilvl ${it.l}` : ""}</span>${mods.map((m) => `<i>${esc(modText(m))}</i>`).join("")}</div>`;
   };
-  function hero(d: any) {
+function renderHero(d: any) {
     const s = d.snapshot ?? {};
     const h = d.hero ?? {};
     const st = s.stats ?? {};
@@ -300,10 +174,9 @@ export function openAdmin(deps: AdminDeps) {
       <div><h2>Play time<small>by day</small></h2>${((d.play_by_day ?? []) as any[]).slice(-10).reverse().map((x) => `<div class="item">${esc(x.day)} <span class="muted">${dur(x.s)}</span></div>`).join("") || `<span class="muted">none</span>`}</div></div>`;
   }
 
-  // ------------------------------------------------------------------ balance
-  const bars = (v: number, max: number, cls = "") => `<span class="bar ${cls}" style="width:${Math.max(1, Math.round((v / Math.max(max, 1e-9)) * 80))}px"></span>`;
-  function balance() {
-    const b = bal;
+
+const bars = (v: number, max: number, cls = "") => `<span class="bar ${cls}" style="width:${Math.max(1, Math.round((v / Math.max(max, 1e-9)) * 80))}px"></span>`;
+function renderBalance(b: any) {
     const floors = new Map<number, { entries: number; deaths: number; cls: Record<string, { e: number; d: number }> }>();
     for (const r of (b.deaths_by_floor ?? []) as any[]) {
       const f = floors.get(num(r.floor)) ?? { entries: 0, deaths: 0, cls: {} };
@@ -341,41 +214,211 @@ export function openAdmin(deps: AdminDeps) {
       <h2>Bosses<small>kills and median time to kill</small></h2>${tbl("<th>Boss</th><th>Kills</th><th>Median</th>", bo, 3)}`;
   }
 
-  // ------------------------------------------------------------------ events
-  function wire() {
-    root.querySelector("#ad-x")?.addEventListener("click", close);
-    root.querySelector("#ad-ref")?.addEventListener("click", () => void load(true));
-    root.querySelector("#ad-retry")?.addEventListener("click", () => void load(true));
-    root.querySelector<HTMLSelectElement>("#ad-ver")?.addEventListener("change", (e) => {
-      ver = (e.target as HTMLSelectElement).value;
-      void load();
-    });
-    root.querySelectorAll<HTMLElement>("[data-tab]").forEach((b) =>
-      b.addEventListener("click", () => {
-        tab = b.dataset.tab as Tab;
-        draw();
-      }),
-    );
-    root.querySelector<HTMLSelectElement>("#ad-sort")?.addEventListener("change", (e) => {
-      sort = (e.target as HTMLSelectElement).value;
-      draw();
-    });
-    root.querySelector("#ad-all")?.addEventListener("click", () => {
-      plFilter = "";
-      draw();
-    });
-    root.querySelectorAll<HTMLElement>("tr[data-p]").forEach((r) =>
-      r.addEventListener("click", () => {
-        if (r.dataset.h) void inspect(r.dataset.p!, r.dataset.h);
-        else {
-          plFilter = r.dataset.p!;
-          draw();
-        }
-      }),
-    );
+
+type Tab = "overview" | "players" | "balance";
+type Slot = { state: "idle" | "loading" | "ready" | "error"; data?: any; err?: string };
+const TABS: { id: Tab; icon: string; label: string; fn: "admin_overview" | "admin_players" | "admin_balance" }[] = [
+  { id: "overview", icon: "📈", label: "Overview", fn: "admin_overview" },
+  { id: "players", icon: "🧙", label: "Players", fn: "admin_players" },
+  { id: "balance", icon: "⚖️", label: "Balance", fn: "admin_balance" },
+];
+
+export function openAdmin(deps: AdminDeps) {
+  if (document.getElementById("admin")) return;
+  if (!document.getElementById("admin-css")) {
+    const st = document.createElement("style");
+    st.id = "admin-css";
+    st.textContent = CSS;
+    document.head.appendChild(st);
   }
-  root.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") close();
+  const root = document.createElement("div");
+  root.id = "admin";
+  document.body.appendChild(root);
+  const api = deps.api;
+  let tab: Tab = "overview";
+  let ver = "";
+  let versions: string[] = [];
+  let plFilter = "";
+  let sort = "level";
+  /** bumped whenever the filter changes or a refresh is asked, so a slow answer for the old filter is ignored */
+  let gen = 0;
+  const slots: Record<Tab, Slot> = { overview: { state: "idle" }, players: { state: "idle" }, balance: { state: "idle" } };
+  const scrollAt: Record<Tab, number> = { overview: 0, players: 0, balance: 0 };
+  let sheet: HTMLElement | null = null;
+  let sheetGen = 0;
+  let closed = false;
+
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    root.remove();
+    deps.onClose();
+  };
+  const args = () => (ver ? { p_ver: ver } : {});
+
+  // ------------------------------------------------------------------ the shell (drawn once; only .body changes)
+  function drawLocked(kind: "join" | "offline" | "error", detail = "") {
+    const msg =
+      kind === "join"
+        ? "Choose a nickname first (Settings → Play stats → Choose a nickname). The dashboard is open to every player with a nickname. Each browser and the Home Screen app keep their own data, so a nickname chosen in one doesn't carry to the other."
+        : kind === "offline"
+          ? "Couldn't reach the stats server. Check your connection and try again."
+          : "The stats server gave an unexpected answer.";
+    root.innerHTML = `<div class="main"><div class="top"><h1>📊 Ember Crypt stats</h1></div><div class="body"><div class="lock"><b>${kind === "join" ? "Choose a nickname" : "Can't load"}</b><p>${esc(msg)}</p>${detail ? `<p class="muted">${esc(detail)}</p>` : ""}${kind === "join" ? "" : `<p><button data-a="retry-open">Try again</button></p>`}</div></div></div>
+      <div class="nav"><button class="x" data-a="close"><i>✕</i><span>Close</span></button></div>`;
+  }
+
+  function drawShell() {
+    const nick = api?.who().nickname ?? "";
+    root.innerHTML = `<div class="main">
+        <div class="top"><h1>📊 Ember Crypt stats<small>${esc(nick)}</small></h1>
+          <select id="ad-ver" aria-label="Game version"></select><button data-a="refresh" aria-label="Refresh">⟳</button></div>
+        <div class="body" id="ad-body"></div>
+      </div>
+      <div class="nav" role="tablist">${TABS.map((t) => `<button role="tab" data-tab="${t.id}" class="${t.id === tab ? "on" : ""}"><i>${t.icon}</i><span>${t.label}</span></button>`).join("")}<button class="x" data-a="close"><i>✕</i><span>Close</span></button></div>`;
+    fillVersions();
+  }
+  function fillVersions() {
+    const sel = root.querySelector<HTMLSelectElement>("#ad-ver");
+    if (!sel) return;
+    sel.innerHTML = `<option value="">All versions</option>${versions.map((v) => `<option ${v === ver ? "selected" : ""}>${esc(v)}</option>`).join("")}`;
+  }
+  const bodyEl = () => root.querySelector<HTMLElement>("#ad-body");
+
+  function html(t: Tab): string {
+    const sl = slots[t];
+    if (sl.state === "ready") return t === "overview" ? renderOverview(sl.data) : t === "players" ? renderPlayers(sl.data, plFilter, sort) : renderBalance(sl.data);
+    if (sl.state === "error") return `<div class="err"><p>${esc(sl.err)}</p><button data-a="retry">Try again</button></div>`;
+    return `<p class="muted">Loading…</p>`;
+  }
+  /** paint a tab's current state into .body (the nav is untouched) */
+  function paint(t: Tab, keepScroll: boolean) {
+    const b = bodyEl();
+    if (!b || t !== tab) return;
+    b.innerHTML = html(t);
+    b.scrollTop = keepScroll ? scrollAt[t] : 0;
+  }
+
+  // ------------------------------------------------------------------ loading (never blocks a tab switch)
+  async function load(t: Tab, force = false) {
+    const sl = slots[t];
+    if (sl.state === "loading" || (sl.state === "ready" && !force)) return;
+    const mine = gen;
+    sl.state = "loading";
+    const r = await api!.call(TABS.find((x) => x.id === t)!.fn, args());
+    if (mine !== gen || closed) return;
+    if (!r.ok) {
+      if (r.error === "bad_key" || r.error === "forbidden") {
+        drawLocked("join", "the server doesn't recognise this account");
+        return;
+      }
+      sl.state = "error";
+      sl.err = r.error === "offline" ? "Couldn't reach the stats server." : `The server said: ${r.error}`;
+    } else {
+      sl.state = "ready";
+      sl.data = r.data;
+      if (Array.isArray(r.data.versions) && r.data.versions.length) {
+        const same = r.data.versions.join() === versions.join();
+        versions = r.data.versions;
+        if (!same) fillVersions();
+      }
+    }
+    if (t === tab) paint(t, false);
+  }
+  async function prefetch() {
+    for (const t of TABS) {
+      if (closed) return;
+      await load(t.id);
+    }
+  }
+  function reload() {
+    gen++;
+    for (const t of TABS) slots[t.id] = { state: "idle" };
+    paint(tab, false);
+    void load(tab).then(() => prefetch());
+  }
+
+  function show(t: Tab) {
+    scrollAt[tab] = bodyEl()?.scrollTop ?? 0;
+    tab = t;
+    root.querySelectorAll<HTMLElement>("[data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
+    paint(t, true); // instant: what we have, or "Loading…"
+    if (slots[t].state === "idle" || slots[t].state === "error") void load(t, true);
+  }
+
+  // ------------------------------------------------------------------ inspect (a full sheet with its own big Back)
+  async function inspect(player: string, hid: string) {
+    if (!api || sheet) return;
+    const m = document.createElement("div");
+    m.className = "sheet";
+    m.innerHTML = `<div class="top"><button data-a="back" aria-label="Back">‹ Back</button><h1>Character</h1></div><div class="body"><p class="muted">Loading…</p></div>`;
+    root.appendChild(m);
+    sheet = m;
+    const mine = ++sheetGen;
+    const r = await api.call("admin_hero", { p_player: player, p_hid: hid });
+    if (mine !== sheetGen || !sheet) return;
+    const body = m.querySelector<HTMLElement>(".body")!;
+    if (!r.ok) {
+      body.innerHTML = `<p class="err">${esc(r.error === "not_found" ? "That character has no snapshot yet." : r.error)}</p>`;
+      return;
+    }
+    body.innerHTML = renderHero(r.data);
+    m.querySelector("h1")!.textContent = `${r.data.nickname} · ${r.data.hero.name || "?"}`;
+  }
+  function back() {
+    sheetGen++;
+    sheet?.remove();
+    sheet = null;
+  }
+
+  // ------------------------------------------------------------------ one delegated listener (nothing is re-wired on redraw)
+  root.addEventListener("click", (e) => {
+    const el = e.target as HTMLElement;
+    const tabBtn = el.closest<HTMLElement>("[data-tab]");
+    if (tabBtn) return show(tabBtn.dataset.tab as Tab);
+    const act = el.closest<HTMLElement>("[data-a]")?.dataset.a;
+    if (act === "close") return close();
+    if (act === "back") return back();
+    if (act === "refresh") return reload();
+    if (act === "retry") return void load(tab, true);
+    if (act === "retry-open") return void start();
+    if (el.closest("#ad-all")) {
+      plFilter = "";
+      return paint("players", true);
+    }
+    const row = el.closest<HTMLElement>("tr[data-p]");
+    if (row) {
+      if (row.dataset.h) return void inspect(row.dataset.p!, row.dataset.h);
+      plFilter = row.dataset.p!;
+      return paint("players", false);
+    }
   });
-  void load(true); // always ask the server on open: an admin flag set a moment ago counts
+  root.addEventListener("change", (e) => {
+    const t = e.target as HTMLElement;
+    if (t.id === "ad-ver") {
+      ver = (t as HTMLSelectElement).value;
+      reload();
+    } else if (t.id === "ad-sort") {
+      sort = (t as HTMLSelectElement).value;
+      paint("players", false);
+    }
+  });
+  root.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") sheet ? back() : close();
+  });
+
+  async function start() {
+    if (!api || !api.who().joined) return drawLocked("join");
+    root.innerHTML = `<div class="main"><div class="top"><h1>📊 Ember Crypt stats</h1></div><div class="body"><p class="muted">Loading…</p></div></div>`;
+    const who = await api.refresh();
+    if (closed) return;
+    if (who.state === "unjoined") return drawLocked("join", who.detail);
+    if (who.state === "offline") return drawLocked("offline", "offline");
+    if (who.state === "error") return drawLocked("error", who.detail);
+    gen++;
+    drawShell();
+    paint(tab, false);
+    void load(tab, true).then(() => prefetch());
+  }
+  void start();
 }

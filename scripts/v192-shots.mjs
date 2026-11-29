@@ -1,5 +1,5 @@
-// v1.9.2 at 852x393 in Chromium and WebKit: hero ids saved with each hero, the Play stats box (off by default),
-// events queued on the device after opting in, the queue surviving a reload, switching off wiping it, and no network use.
+// v1.9.2 (updated for v1.11: stats are on by default) at 852x393 in Chromium and WebKit: hero ids saved with each hero, the Play stats box,
+// events queued on the device until a nickname exists, the queue surviving a reload, switching off wiping it, and no network use.
 // usage: node scripts/v192-shots.mjs [baseUrl] [outDir]
 import { chromium, webkit } from "@playwright/test";
 import { mkdirSync } from "node:fs";
@@ -59,30 +59,23 @@ for (const [engine, ename] of [[chromium, "chromium"], [webkit, "webkit"]]) {
   await page.waitForTimeout(1200);
   C("reloading hero 1 gives the same id", (await ev(() => __ec.game.player.hid)) === id1);
 
-  // ---- off by default: playing writes no stats
+  // ---- v1.11: stats are part of playing (on by default), kept on the device until a nickname exists
   await ev(() => { __ec.game.goDungeon(1); });
   await page.waitForTimeout(2500);
-  C("off by default: no stats stored while playing", (await ev((k) => localStorage.getItem(k.meta) === null && localStorage.getItem(k.q) === null, KEYS)) === true);
+  C("on by default: the game records locally from the first launch", (await ev((k) => localStorage.getItem(k.meta) !== null, KEYS)) === true && (await ev(() => __ec.tele.enabled)) === true);
   await ev(() => { __ec.game.goTown(); __ec.ui.open("settings"); });
   await page.waitForTimeout(400);
   const box = await ev(() => document.querySelector(".statsbox")?.innerText ?? "");
-  C("Settings has a Play stats box, off, with the plain wording", /Play stats/.test(box) && /Record my play stats/.test(box) && /stays on this device/i.test(box) && !/Clear stored stats/.test(box), box.slice(0, 200).replace(/\s+/g, " "));
-  C("the toggle reads off", (await ev(() => document.querySelector('[data-act="stats-toggle"]')?.getAttribute("aria-checked"))) === "false");
+  C("Settings has a Play stats box, on, with the plain wording", /Play stats/.test(box) && /Share my play stats/.test(box) && /On: shared with the developer/.test(box) && !/Agree|invite/i.test(box), box.slice(0, 200).replace(/\s+/g, " "));
+  C("the toggle reads on", (await ev(() => document.querySelector('[data-act="stats-toggle"]')?.getAttribute("aria-checked"))) === "true");
   await ev(() => document.querySelector(".statsbox")?.scrollIntoView({ block: "center" }));
   await page.waitForTimeout(250);
-  await page.screenshot({ path: `${out}/01-play-stats-off${sfx}.png` });
-
-  // ---- opt in
-  await page.locator('[data-act="stats-toggle"]').tap();
-  await page.waitForTimeout(400);
-  C("tapping the toggle turns it on", (await ev(() => __ec.tele.enabled)) === true && (await ev(() => document.querySelector('[data-act="stats-toggle"]')?.getAttribute("aria-checked"))) === "true");
+  await page.screenshot({ path: `${out}/01-play-stats-on${sfx}.png` });
   const box2 = await ev(() => document.querySelector(".statsbox")?.innerText ?? "");
-  C("it then shows today's play and the stored count, plus Clear", /Today: \d+ min played/.test(box2) && /event/.test(box2) && /Clear stored stats/.test(box2) && /not shared/.test(box2), box2.slice(-160).replace(/\s+/g, " "));
-  await ev(() => document.querySelector(".statsbox")?.scrollIntoView({ block: "center" }));
-  await page.waitForTimeout(250);
-  await page.screenshot({ path: `${out}/02-play-stats-on${sfx}.png` });
+  C("with no nickname yet it says stats wait on the device, and offers Choose a nickname + Dashboard", /Today: \d+ min played/.test(box2) && /No nickname yet/.test(box2) && /Choose a nickname/.test(box2) && /Dashboard/.test(box2), box2.slice(-200).replace(/\s+/g, " "));
   await ev(() => __ec.ui.close());
 
+  await ev(() => { __ec.tele.setConsent(false); __ec.tele.setConsent(true); }); // start the queue clean for the next checks
   // ---- play a little: descend, fight, die-free, return
   await ev(() => { __ec.game.goDungeon(1); });
   await page.evaluate(() => window.dispatchEvent(new Event("pointerdown")));
@@ -98,7 +91,7 @@ for (const [engine, ename] of [[chromium, "chromium"], [webkit, "webkit"]]) {
   const q = await ev(() => __ec.tele.peek());
   const types = q.map((e) => e.type);
   for (const t of ["session_start", "floor_enter", "kills", "floor_leave", "level_up", "snapshot"]) C(`queued: ${t}`, types.includes(t), types.join(","));
-  C("every event carries the game version and the same hero id", q.filter((e) => e.type !== "session_start").every((e) => /^1\.(9\.2|10)/.test(e.ver) && e.hid === id1) && q.every((e) => /^1\.(9\.2|10)/.test(e.ver)), "");
+  C("every event carries the game version and the same hero id", q.filter((e) => e.type !== "session_start").every((e) => /^1\.(9\.2|1[01])/.test(e.ver) && e.hid === id1) && q.every((e) => /^1\.(9\.2|1[01])/.test(e.ver)), "");
   const leave = q.find((e) => e.type === "floor_leave");
   C("floor_leave has time and kills", leave && leave.d.dur_s > 2 && leave.d.kills === 5 && leave.floor === 1, JSON.stringify(leave?.d));
   const snap = q.filter((e) => e.type === "snapshot").at(-1);

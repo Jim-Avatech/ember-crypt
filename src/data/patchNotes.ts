@@ -10,6 +10,15 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.11",
+    title: "Nickname only, and a dashboard that works on iPhone",
+    notes: [
+      "Play stats are now part of the game: they are recorded and shared with the developer under a nickname, with no invite code and no extra yes. The game asks for a nickname once (Not now asks again on a later launch); until you pick one, stats just wait on your device. No email, name or location. Settings → Play stats: change your nickname, turn sharing off (this wipes what was stored here), or delete everything that was shared. If you had already turned stats off, they stay off.",
+      "The stats dashboard is open to every player with a nickname (Settings → Play stats → Dashboard).",
+      "Dashboard redesign for iPhone: big tabs in a bottom bar (a side bar in landscape) that switch instantly, a large Close button next to them, respects the notch and the home indicator, and every list scrolls (a game-wide touch rule had been blocking scrolling).",
+    ],
+  },
+  {
     version: "1.10.1",
     title: "Dashboard access check",
     notes: [

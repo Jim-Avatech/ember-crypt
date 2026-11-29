@@ -65,7 +65,7 @@ const CAP: Record<HeroClass, number> = { barbarian: 0.4, amazon: 0.52, sorceress
 
 describe("v1.7.3 release", () => {
   it("version, patch note, cache, free respec kept", () => {
-    expect(GAME_VERSION).toMatch(/^1\.(7\.3|[89]|10)/);
+    expect(GAME_VERSION).toMatch(/^1\.(7\.3|[89]|1[01])/);
     expect(PATCH_NOTES.find((n) => n.version === "1.7.3")!.notes.join(" ")).toMatch(/1\.5 s/);
     expect(swSrc).toMatch(/ember-crypt-shell-v\d+/);
     expect(RESPEC_FREE).toBe(true);

@@ -294,16 +294,21 @@ describe("opt-in queue (no network)", () => {
     vi.useRealTimers();
   });
 
-  it("consent is off by default: nothing is queued and nothing is written to storage", () => {
+  it("v1.11: recording is on by default (part of playing); stopped, nothing is queued and the queue stays empty", () => {
     const tele = make();
     expect(tele.consent).toBeUndefined();
     expect(tele.decided).toBe(false);
+    expect(tele.enabled).toBe(true);
+    tele.setHero("hx", "barbarian");
+    tele.track("death", { hid: "hx" }, {});
+    expect(tele.peek().map((e) => e.type)).toEqual(["session_start", "death"]);
+    tele.setConsent(false);
     tele.setHero("hx", "barbarian");
     tele.track("death", { hid: "hx" }, {});
     tele.tick();
     tele.visibility(true);
     expect(tele.queued).toBe(0);
-    expect(store.m.size).toBe(0);
+    expect(store.getItem(TELE_QUEUE_KEY)).toBe("[]");
   });
 
   it("turning it on starts a session; events carry version, account, session and hero; they survive a reload", () => {
@@ -413,7 +418,6 @@ describe("opt-in queue (no network)", () => {
   it("with no sender events just wait; the sender gets small versioned batches, oldest first, and a retry is idempotent", async () => {
     const tele = make();
     tele.setConsent(true);
-    tele.setShare(true); // v1.10: nothing is handed to a sender without the player's yes to share
     for (let i = 0; i < 60; i++) tele.track("kills", { hid: "hx" }, { n: i });
     expect(await tele.flush()).toBe(0);
     expect(tele.queued).toBe(61);
@@ -444,7 +448,6 @@ describe("opt-in queue (no network)", () => {
   it("a sender for another schema is refused, and a batch the server refuses for good is dropped", async () => {
     const tele = make();
     tele.setConsent(true);
-    tele.setShare(true);
     expect(() => tele.setSender({ schema: 2 as unknown as 1, name: "x", send: async () => ({ ok: true }) })).toThrow();
     tele.setSender({ schema: TELE_SCHEMA, name: "rejects", send: async () => ({ ok: false, drop: true }) });
     await tele.flush();
@@ -499,8 +502,8 @@ describe("opt-in queue (no network)", () => {
     store.setItem(TELE_KEY, "{not json");
     store.setItem(TELE_QUEUE_KEY, "[1,2,{");
     const tele = make();
-    expect(tele.enabled).toBe(false);
-    expect(tele.queued).toBe(0);
+    expect(tele.consent).toBeUndefined(); // an unreadable setting is "never chosen": on by default, nothing carried over
+    expect(tele.queued).toBe(1); // just this session's start
     store.setItem(TELE_KEY, JSON.stringify({ v: 1, consent: "on", acct: "zz", play: { "2026-11-29": { a: "bad" } }, dropped: "?" }));
     store.setItem(TELE_QUEUE_KEY, JSON.stringify([null, { id: 3 }, { id: "ok", ts: 5, type: "play", ver: "1", acct: "zz", sess: "s", d: {} }]));
     const t2 = make();

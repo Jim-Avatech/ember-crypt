@@ -1735,3 +1735,13 @@ body.portrait #rotate {
 .mxbox > b { color: var(--gold2); font-weight: normal; font-size: 14px; }
 .mxform { flex-wrap: nowrap; }
 .mxform .codebox { flex: 1; min-width: 0; height: 34px; font-size: 14px; font-family: var(--serif); }
+
+/* v1.11: the nickname prompt (top-aligned so the iPhone keyboard never covers it) */
+.nickprompt { position: fixed; inset: 0; z-index: 260; background: rgba(0,0,0,.72); display: flex; align-items: flex-start; justify-content: center; padding: calc(var(--sat) + 8px) calc(var(--sar) + 12px) calc(var(--sab) + 8px) calc(var(--sal) + 12px); touch-action: manipulation; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.nickprompt .nbox { width: min(520px, 100%); background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; color: #d8ccb0; font: 14px/1.35 var(--serif); }
+.nickprompt .nbox b { color: var(--gold2); font-weight: normal; font-size: 18px; }
+.nickprompt .nbox p { margin: 0; font-size: 13px; color: #b8aa8c; }
+.nickprompt input { width: 100%; height: 44px; font: 17px var(--serif); background: #0a0705; color: #e8d9a0; border: 1px solid #5a4a32; border-radius: 6px; padding: 0 10px; user-select: text; -webkit-user-select: text; }
+.nickprompt .nerr { min-height: 18px; color: #e08060; font-size: 13px; }
+.nickprompt .nrow { display: flex; gap: 8px; }
+.nickprompt .nrow .gbtn { flex: 1; min-height: 44px; font-size: 16px; }

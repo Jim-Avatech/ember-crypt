@@ -61,12 +61,15 @@ const DATA: Record<string, any> = {
   },
 };
 
-/** mode "locked" = a joined player that is not an admin; anything else = an admin */
+/** modes: "nojoin" (no nickname yet), "offline", "slow" (every answer takes 1.2 s), anything else = normal */
 export function mockApi(mode: string): AdminApi {
-  const admin = mode !== "locked";
+  const DELAY = mode === "slow" ? 1200 : 0;
   return {
-    who: () => ({ joined: true, admin, nickname: "Tess" }),
-    refresh: async () => (admin ? { state: "admin" as const, detail: "admin" } : { state: "notadmin" as const, detail: "not an admin" }),
-    call: async (fn) => (admin ? { ok: true, data: DATA[fn] } : { ok: false, error: "forbidden" }),
+    who: () => ({ joined: mode !== "nojoin", nickname: "Tess" }),
+    refresh: async () => (mode === "offline" ? { state: "offline" as const, detail: "offline" } : { state: "ok" as const, detail: "ok" }),
+    call: async (fn) => {
+      if (DELAY) await new Promise((r) => setTimeout(r, DELAY));
+      return { ok: true, data: DATA[fn] };
+    },
   };
 }

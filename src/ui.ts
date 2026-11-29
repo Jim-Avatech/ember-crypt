@@ -120,21 +120,17 @@ export interface UiHooks {
   testSound(): string;
   soundState(): string;
   save: SaveTools;
-  /** v1.9.2: opt-in play stats (kept on this device); v1.10: optionally shared under a nickname */
+  /** v1.9.2: play stats; v1.11: shared with the developer automatically under a nickname (the toggle is the only choice) */
   stats?: {
     enabled(): boolean;
     set(on: boolean): void;
     info(): string;
     clear(): void;
-    /** v1.10: sharing with the developer (absent when this build has no stats server) */
+    /** absent when this build has no stats server */
     share?: {
-      state(): { joined: boolean; nickname: string; sharing: boolean; admin: boolean; reconsent: boolean };
-      /** null = done, otherwise a message to show */
-      join(code: string, nickname: string): Promise<string | null>;
-      rename(nickname: string): Promise<string | null>;
-      setSharing(on: boolean): void;
-      /** ask the server who we are (admin flag, nickname); true = what Settings shows has changed */
-      refresh(): Promise<boolean>;
+      state(): { joined: boolean; nickname: string };
+      /** choose (first time) or change the nickname; null = done, otherwise a message to show */
+      setNickname(nickname: string): Promise<string | null>;
       deleteMine(): Promise<string | null>;
       dashboard(): void;
     };
@@ -494,7 +490,6 @@ export class Ui {
     this.hooks.click();
     this.viewAlt = false;
     this.openTab = tab;
-    if (tab === "settings") this.mxChecked = 0; // opening Settings asks the server again (v1.10.1)
     this.confirmReset = false;
     this.sel = null;
     this.input.reset();
@@ -684,11 +679,7 @@ export class Ui {
         return;
       case "mx-open":
       case "mx-cancel":
-      case "mx-join":
-      case "mx-rename":
-      case "mx-rename-open":
-      case "mx-stop":
-      case "mx-resume":
+      case "mx-save":
       case "mx-del":
       case "mx-dash":
         void this.shareAction(act, el);
@@ -718,7 +709,6 @@ export class Ui {
         return;
       case "tab":
         this.openTab = el.dataset.tab as PanelTab;
-        if (this.openTab === "settings") this.mxChecked = 0;
         this.sel = null;
         this.respecAsk = null;
         this.confirmReset = false;
@@ -1890,11 +1880,11 @@ export class Ui {
     const statsBox = st
       ? `<div class="statsbox"><b>📊 Play stats</b>
           <button class="toggle ${st.enabled() ? "on" : ""}" data-act="stats-toggle" role="switch" aria-checked="${st.enabled()}">
-            <span class="tl">Record my play stats<small>${st.enabled() ? "On: stored on this device only" : "Off unless you turn it on"}</small></span><span class="sw"><i></i></span>
+            <span class="tl">Share my play stats<small>${st.enabled() ? "On: shared with the developer under your nickname" : "Off: nothing is recorded or sent"}</small></span><span class="sw"><i></i></span>
           </button>
-          <div class="saved-at">Records how you play (time played, floors, deaths, kills, crafts, gold, your gear and skills) so the game can be balanced. No name, email or location. It stays on this device unless you also choose to share it below.</div>
+          <div class="saved-at">Part of playing: the game records how you play (time played, floors, deaths, kills, crafts, gold, your gear and skills) and shares it with the developer under a nickname, so the game can be balanced. No email, name or location. Turn it off any time; that also wipes what was stored here.</div>
           ${st.enabled() ? `<div class="saved-at" id="statsinfo">${esc(st.info())}</div><div class="srow2"><button class="gbtn dim" data-act="stats-clear">Clear stored stats</button></div>` : ""}
-          ${st.enabled() && st.share ? this.shareHtml(st.share) : ""}
+          ${st.share ? this.shareHtml(st.share) : ""}
         </div>`
       : "";
     return `
@@ -2023,40 +2013,24 @@ export class Ui {
     }
   }
 
-  // v1.10: sharing stats with the developer (invite code + nickname)
-  private mxMode: "" | "join" | "rename" | "delete" = "";
+  // v1.11: nickname, dashboard and deleting what was shared
+  private mxMode: "" | "nick" | "delete" = "";
   private mxMsg = "";
   private mxBusy = false;
-  private mxChecked = 0;
-  /** v1.10.1: ask the server about this account whenever Play stats is shown (so a new admin flag appears), then redraw if it changed */
-  private checkShare(sh: NonNullable<NonNullable<UiHooks["stats"]>["share"]>) {
-    const now = Date.now();
-    if (now - this.mxChecked < 5000 || this.mxBusy) return;
-    this.mxChecked = now;
-    void sh.refresh().then((changed) => {
-      if (changed && this.openTab === "settings") this.renderPanel();
-    });
-  }
   private shareHtml(sh: NonNullable<NonNullable<UiHooks["stats"]>["share"]>): string {
     const s = sh.state();
     const busy = this.mxBusy ? " disabled" : "";
-    const form = (kind: "join" | "rename") =>
-      `<div class="srow2 mxform">${kind === "join" ? `<input id="mx-code" class="codebox" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" placeholder="Invite code" aria-label="Invite code"/>` : ""}<input id="mx-nick" class="codebox" autocomplete="off" maxlength="20" placeholder="Nickname" aria-label="Nickname" value="${esc(kind === "rename" ? s.nickname : "")}"/></div>
-       <div class="srow2"><button class="gbtn" data-act="${kind === "join" ? "mx-join" : "mx-rename"}"${busy}>${kind === "join" ? "Agree and join" : "Save nickname"}</button><button class="gbtn dim" data-act="mx-cancel"${busy}>Cancel</button></div>`;
-    let h = `<div class="mxbox"><b>Share with the developer</b>`;
-    if (s.joined) this.checkShare(sh);
-    if (!s.joined) {
-      if (this.mxMode === "join")
-        h += `<div class="saved-at">If you agree, your play stats (the list above, including your gear and skills) are sent to the game&rsquo;s private stats server under the nickname you pick. No email, name or location. Only the developer can see them. You can stop sharing or delete what was sent here at any time. Friends only: you need an invite code.</div>${form("join")}`;
-      else
-        h += `<div class="saved-at">${s.reconsent ? "Your stats are only stored on this device. " : ""}Friends with an invite code can share their stats with the developer under a nickname, to help balance the game. It is optional and off until you join.</div><div class="srow2"><button class="gbtn" data-act="mx-open">Share my stats…</button></div>`;
+    let h = `<div class="mxbox"><b>Nickname and dashboard</b>`;
+    if (this.mxMode === "nick") {
+      h += `<div class="saved-at">${s.joined ? "Pick a new nickname." : "Your stats are shared under a nickname."} 2 to 20 letters, numbers, spaces or . _ -</div>
+        <div class="srow2 mxform"><input id="mx-nick" class="codebox" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="20" placeholder="Nickname" aria-label="Nickname" value="${esc(s.joined ? s.nickname : "")}"/></div>
+        <div class="srow2"><button class="gbtn" data-act="mx-save"${busy}>Save nickname</button><button class="gbtn dim" data-act="mx-cancel"${busy}>Cancel</button></div>`;
+    } else if (this.mxMode === "delete") {
+      h += `<div class="saved-at">Delete everything shared under <b>${esc(s.nickname)}</b> and stop sharing? Your hero and the saves on this device are not touched.</div>
+        <div class="srow2"><button class="gbtn danger" data-act="mx-del"${busy}>Yes, delete and stop</button><button class="gbtn dim" data-act="mx-cancel"${busy}>Cancel</button></div>`;
     } else {
-      h += `<div class="saved-at">${s.sharing ? `Sharing as <b>${esc(s.nickname)}</b>. Your stats are sent to the stats server.` : `Joined as <b>${esc(s.nickname)}</b>, but not sharing right now.`}</div>`;
-      if (this.mxMode === "rename") h += form("rename");
-      else if (this.mxMode === "delete")
-        h += `<div class="saved-at">Delete everything sent to the stats server and leave? Your hero and local stats are not touched.</div><div class="srow2"><button class="gbtn danger" data-act="mx-del"${busy}>Yes, delete my shared data</button><button class="gbtn dim" data-act="mx-cancel"${busy}>Cancel</button></div>`;
-      else
-        h += `<div class="srow2">${s.sharing ? `<button class="gbtn dim" data-act="mx-stop">Stop sharing</button>` : `<button class="gbtn" data-act="mx-resume">Share again</button>`}<button class="gbtn dim" data-act="mx-rename-open">Change nickname</button><button class="gbtn dim" data-act="mx-del">Delete my shared data</button>${s.admin ? `<button class="gbtn hot" data-act="mx-dash">📊 Dashboard</button>` : ""}</div>`;
+      h += `<div class="saved-at">${s.joined ? `Nickname: <b>${esc(s.nickname)}</b>` : "No nickname yet. Stats wait on this device until you choose one."}</div>
+        <div class="srow2"><button class="gbtn${s.joined ? " dim" : ""}" data-act="mx-open">${s.joined ? "Change nickname" : "Choose a nickname"}</button>${s.joined ? `<button class="gbtn dim" data-act="mx-del">Delete my shared data</button>` : ""}<button class="gbtn hot" data-act="mx-dash">📊 Dashboard</button></div>`;
     }
     if (this.mxMsg) h += `<div class="savemsg">${esc(this.mxMsg)}</div>`;
     return h + `</div>`;
@@ -2065,28 +2039,21 @@ export class Ui {
     void el;
     const sh = this.hooks.stats?.share;
     if (!sh || this.mxBusy) return;
-    const val = (id: string) => this.panel.querySelector<HTMLInputElement>(id)?.value.trim() ?? "";
     this.mxMsg = "";
-    if (act === "mx-open") this.mxMode = "join";
+    if (act === "mx-open") this.mxMode = "nick";
     else if (act === "mx-cancel") this.mxMode = "";
-    else if (act === "mx-rename-open") this.mxMode = "rename";
-    else if (act === "mx-stop") sh.setSharing(false);
-    else if (act === "mx-resume") sh.setSharing(true);
     else if (act === "mx-dash") sh.dashboard();
     else if (act === "mx-del" && this.mxMode !== "delete") this.mxMode = "delete";
-    else {
-      // join / rename / delete go to the server
-      const code = val("#mx-code");
-      const nick = val("#mx-nick");
-      if (act === "mx-join" && (!code || !nick)) this.mxMsg = "Enter the invite code and a nickname.";
-      else if (act === "mx-rename" && !nick) this.mxMsg = "Enter a nickname.";
+    else if (act === "mx-save" || act === "mx-del") {
+      const nick = this.panel.querySelector<HTMLInputElement>("#mx-nick")?.value.trim() ?? "";
+      if (act === "mx-save" && !nick) this.mxMsg = "Enter a nickname.";
       else {
         this.mxBusy = true;
-        this.mxMsg = act === "mx-del" ? "Deleting…" : "Working…";
+        this.mxMsg = "Working…";
         this.renderPanel();
-        const err = act === "mx-join" ? await sh.join(code, nick) : act === "mx-rename" ? await sh.rename(nick) : await sh.deleteMine();
+        const err = act === "mx-save" ? await sh.setNickname(nick) : await sh.deleteMine();
         this.mxBusy = false;
-        this.mxMsg = err ?? (act === "mx-join" ? "You're in. Thank you for helping!" : act === "mx-rename" ? "Nickname changed." : "Deleted. Nothing of yours is on the stats server now.");
+        this.mxMsg = err ?? (act === "mx-save" ? "Nickname saved." : "Deleted. Nothing of yours is on the stats server, and sharing is off.");
         if (!err) this.mxMode = "";
       }
     }

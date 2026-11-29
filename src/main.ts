@@ -18,6 +18,7 @@ import {
 import { Cloud, cloudConfig } from "./cloud";
 import { Telemetry } from "./telemetry";
 import { MetricsClient, joinError, metricsConfig } from "./metrics";
+import { nickPromptOpen, openNickPrompt } from "./nickPrompt";
 import { GAME_VERSION } from "./data/patchNotes";
 import { Ui } from "./ui";
 
@@ -34,8 +35,8 @@ const renderer = new Renderer(canvas, fxCanvas);
 renderer.shakeOn = settings.shake;
 const input = new Input(canvas);
 
-// v1.9.2: opt-in play stats, queued on this device. v1.10: they upload only after the player agreed to share AND joined
-// (invite code + nickname); see syncSender() below.
+// v1.11: play stats are part of playing: recorded on the device, and uploaded under the player's nickname once they have one
+// (see syncSender() below). The one choice is to turn them off in Settings.
 const tele = new Telemetry({
   store: (() => {
     try {
@@ -49,7 +50,7 @@ const tele = new Telemetry({
 // v1.10: the optional link to the stats server (null when this build has no server settings)
 const mcfg = metricsConfig(import.meta.env as Record<string, unknown>);
 const mclient = mcfg ? new MetricsClient(mcfg, tele.storage) : null;
-/** plug the uploader in only while stats are on, the player agreed to share and this device has joined */
+/** plug the uploader in while stats are on and this device has a nickname (until then events wait on the device) */
 function syncSender() {
   tele.setSender(mclient && mclient.joined && tele.sharing ? mclient.sender() : null);
 }
@@ -144,38 +145,26 @@ const ui = new Ui(app, () => game, input, settings, {
     clear: () => tele.clear(),
     share: mclient
       ? {
-          state: () => ({ joined: mclient.joined, nickname: mclient.account?.nickname ?? "", sharing: tele.sharing && mclient.joined, admin: mclient.account?.admin === true, reconsent: tele.needsReconsent }),
-          join: async (code, nick) => {
-            if (!tele.enabled) return "Turn on Record my play stats first.";
-            const r = await mclient.join(code, nick);
+          state: () => ({ joined: mclient.joined, nickname: mclient.account?.nickname ?? "" }),
+          setNickname: async (nick) => {
+            const had = mclient.joined;
+            const r = had ? await mclient.rename(nick) : await mclient.join(nick);
             if (!r.ok) return joinError(r.error);
-            tele.setShare(true);
-            syncSender();
-            game.metricSnapshot("consent");
-            void tele.flush(true);
+            if (!had) {
+              if (!tele.enabled) tele.setConsent(true); // choosing a nickname means sharing
+              tele.markTold();
+              syncSender();
+              game.metricSnapshot("consent");
+              void tele.flush(true);
+            }
             return null;
-          },
-          rename: async (nick) => {
-            const r = await mclient.rename(nick);
-            return r.ok ? null : joinError(r.error);
-          },
-          setSharing: (on) => {
-            tele.setShare(on && mclient.joined);
-            syncSender();
-            if (on) void tele.flush(true);
           },
           deleteMine: async () => {
             const r = await mclient.deleteMine();
             if (!r.ok) return joinError(r.error);
-            tele.setShare(false);
-            tele.clear(); // what was waiting to be sent goes too
+            tele.setConsent(false); // stop, and wipe what was waiting to be sent
             syncSender();
             return null;
-          },
-          refresh: async () => {
-            const was = mclient.account?.admin === true;
-            const r = await mclient.refresh();
-            return r.ok ? r.account.admin !== was : !mclient.joined; // true = what Settings shows changed
           },
           dashboard: () => {
             location.hash = "#/admin";
@@ -557,7 +546,8 @@ document.addEventListener(
   (e) => {
     const t = e.target as HTMLElement;
     // v0.8.2: the compare sheet's cards scroll by touch too
-    if (!t.closest?.(".pbody, .ccard, .hbox")) e.preventDefault();
+    // v1.11: the dashboard and the nickname prompt scroll by touch too (this was why parts of the dashboard would not scroll on iPhone)
+    if (!t.closest?.(".pbody, .ccard, .hbox, #admin, .nickprompt")) e.preventDefault();
   },
   { passive: false },
 );
@@ -625,7 +615,7 @@ function step(now: number) {
     fpsAcc = 0;
     fpsN = 0;
   }
-  const paused = portrait || ui.openTab !== null || document.hidden || heroSelect.open || adminOpen;
+  const paused = portrait || ui.openTab !== null || document.hidden || heroSelect.open || adminOpen || nickPromptOpen();
   if (!paused) {
     // taps on the world: pick up items
     for (const t of input.taps) {
@@ -692,17 +682,49 @@ function statsHidden(hidden: boolean) {
 document.addEventListener("visibilitychange", () => statsHidden(document.hidden));
 window.addEventListener("pagehide", () => statsHidden(true));
 window.addEventListener("online", () => void tele.flush(true));
-// notes about the optional stats (each shows once): new players, and people who turned stats on before sharing existed
-if (!tele.noticed && (!DEBUG || params.has("notice"))) {
-  setTimeout(() => {
-    ui.toast("New: optional play stats in Settings. They are off unless you turn them on.", 7000);
-    tele.markNoticed();
-  }, 6000);
-} else if (mclient && !tele.reprompted && (!DEBUG || params.has("notice"))) {
-  setTimeout(() => {
-    ui.toast("Your play stats can now be shared with the developer if you choose. Nothing leaves your device unless you opt in (Settings → Play stats).", 9000);
-    tele.markReprompted();
-  }, 6000);
+// stats are part of playing (v1.11): ask for a nickname once (it can wait: "Not now" asks again on a later launch), and tell
+// players who were already in that sharing is automatic now. People who turned stats off are left alone.
+const NICK_SKIP = "ember-crypt-nick-skip";
+function nickDue(): boolean {
+  if (!mclient || mclient.joined || !tele.enabled) return false;
+  try {
+    const t = Number(localStorage.getItem(NICK_SKIP)) || 0;
+    return Date.now() - t > 12 * 3600_000;
+  } catch {
+    return true;
+  }
+}
+function askNickname() {
+  if (!nickDue() || nickPromptOpen() || adminOpen) return;
+  if (ui.openTab !== null || heroSelect.open || document.hidden) return void setTimeout(askNickname, 4000);
+  tele.markTold();
+  openNickPrompt({
+    submit: async (nick) => {
+      const r = await mclient!.join(nick);
+      if (!r.ok) return joinError(r.error);
+      syncSender();
+      game.metricSnapshot("consent");
+      void tele.flush(true);
+      return null;
+    },
+    later: () => {
+      try {
+        localStorage.setItem(NICK_SKIP, String(Date.now()));
+      } catch {
+        /* ignore */
+      }
+    },
+    done: () => ui.toast("Thanks! Your nickname can be changed in Settings → Play stats."),
+  });
+}
+if (!DEBUG || params.has("notice") || params.has("nick")) {
+  if (mclient && nickDue()) setTimeout(askNickname, 3500);
+  else if (mclient && mclient.joined && tele.needsNotice) {
+    setTimeout(() => {
+      ui.toast("Play stats are now part of the game: they are shared with the developer under your nickname. You can stop in Settings → Play stats.", 9000);
+      tele.markTold();
+    }, 6000);
+  }
 }
 // the developer's dashboard (its own lazy chunk; the server shows it only to an admin player)
 function route() {
@@ -717,15 +739,15 @@ function route() {
         ? (await import("./adminMock")).mockApi(mock)
         : mclient
           ? {
-              who: () => ({ joined: mclient.joined, admin: mclient.account?.admin === true, nickname: mclient.account?.nickname ?? "" }),
+              who: () => ({ joined: mclient.joined, nickname: mclient.account?.nickname ?? "" }),
               refresh: async () => {
                 const r = await mclient.refresh();
-                if (r.ok) return r.account.admin ? { state: "admin" as const, detail: "admin" } : { state: "notadmin" as const, detail: "whoami: admin=false" };
+                if (r.ok) return { state: "ok" as const, detail: "ok" };
                 if (r.error === "offline") return { state: "offline" as const, detail: "offline" };
-                if (r.error === "bad_key") return { state: "unjoined" as const, detail: "key not recognised (join again)" };
+                if (r.error === "bad_key") return { state: "unjoined" as const, detail: "key not recognised (choose a nickname again)" };
                 return { state: "error" as const, detail: r.error };
               },
-              call: (fn: "admin_overview" | "admin_players" | "admin_hero" | "admin_balance", args?: Record<string, unknown>) => mclient.admin<any>(fn, args).then((r) => (r.ok ? { ok: true as const, data: r.data } : r)),
+              call: (fn: "admin_overview" | "admin_players" | "admin_hero" | "admin_balance", args?: Record<string, unknown>) => mclient.read<any>(fn, args).then((r) => (r.ok ? { ok: true as const, data: r.data } : r)),
             }
           : null;
       openAdmin({

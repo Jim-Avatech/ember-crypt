@@ -1,10 +1,11 @@
 /**
- * Opt-in play statistics. v1.9.2 recorded them ON THIS DEVICE; v1.10 can also share them with the developer.
+ * Play statistics. v1.9.2 recorded them on the device (opt-in); v1.10 added sharing with the developer; since v1.11 sharing is
+ * part of playing: they are recorded by default and sent under the player's nickname. The only choice left is to stop
+ * (Settings → Play stats), which wipes what was stored here; a player who stopped earlier stays stopped.
  *
  * This module never touches the network. Events are batched into a persistent queue (localStorage, survives reloads
- * and offline play) and handed to a `Sender` (src/metrics.ts) only when ALL of these hold: stats are turned on, the
- * player agreed to share (consent version CONSENT_VERSION) and a sender is plugged in (which needs a joined account).
- * Consent is off by default and is stored apart from the hero saves (so a restored backup can never switch it on).
+ * and offline play) and handed to a `Sender` (src/metrics.ts), which exists once the player has chosen a nickname. Until
+ * then they simply wait on the device. The setting is stored apart from the hero saves.
  *
  * Events carry their own uuid, so a retried batch is idempotent on the server.
  */
@@ -71,11 +72,11 @@ export interface Store {
 
 export type Consent = "on" | "off" | undefined;
 /**
- * Version of the consent wording. 1 = stats stay on this device. 2 (v1.10) = they may also be shared with the developer
- * under a nickname. Uploading needs the player to have agreed at THIS version; anyone who agreed to 1 is asked again,
- * and until then their stats stay on the device. A version that sends more data must bump this and ask again.
+ * Version of the data notice. 1 = device only (opt-in). 2 (v1.10) = opt-in sharing with an invite code. 3 (v1.11) = shared
+ * automatically under a nickname, no invite and no extra yes; the player is told once and can stop any time.
+ * A version that sends more data than it describes must bump this and tell/ask again.
  */
-export const CONSENT_VERSION = 2;
+export const CONSENT_VERSION = 3;
 
 interface SessionState {
   id: string;
@@ -91,10 +92,8 @@ interface Meta {
   cv?: number;
   /** the one-time "new: optional play stats" note has been shown */
   noticed?: boolean;
-  /** consent version the player agreed to SHARE at (stats upload only when this equals CONSENT_VERSION) */
-  share?: number;
-  /** the "stats can now be shared, you must opt in" note has been shown */
-  reprompted?: boolean;
+  /** the data notice version this player has been told about (see CONSENT_VERSION) */
+  told?: number;
   acct?: string;
   sess?: SessionState;
   /** active play seconds by local day: a = whole account, h = per hero */
@@ -170,56 +169,38 @@ export class Telemetry {
     this.q = this.readQueue();
     this.lastTick = this.now();
     this.lastActivity = this.lastTick;
-    // stats you turned off earlier never come back by themselves
-    if (this.meta.consent !== "on") this.q = [];
-    if (this.enabled) this.openSession(this.now());
+    // stats you turned off never come back by themselves
+    if (this.meta.consent === "off") this.q = [];
+    if (this.enabled) {
+      // on by default (v1.11): the device id is made the first time
+      this.meta.acct = this.meta.acct ?? this.deviceId();
+      this.openSession(this.now());
+    }
   }
 
   // ------------------------------------------------------------------ consent
   get consent(): Consent {
     return this.meta.consent;
   }
+  /** recording (and sharing once a nickname exists). On unless the player stopped it. */
   get enabled(): boolean {
-    return this.meta.consent === "on";
+    return this.meta.consent !== "off";
   }
-  /** false until the player has chosen once (the first-run note shows while this is false) */
+  /** false until the player has chosen once */
   get decided(): boolean {
     return this.meta.consent !== undefined;
   }
-  /** the player agreed to share stats with the developer (at the current wording) */
-  get shareConsent(): boolean {
-    return this.enabled && this.meta.share === CONSENT_VERSION;
-  }
-  /** Stats may leave the device: turned on AND agreed to share. (A sender also needs a joined account.) */
+  /** Stats can leave the device (a sender also needs a nickname). Same as enabled since v1.11. */
   get sharing(): boolean {
-    return this.shareConsent;
+    return this.enabled;
   }
-  /** turned on under the old, device-only wording: recording continues, uploading waits for a fresh yes */
-  get needsReconsent(): boolean {
-    return this.enabled && this.meta.share !== CONSENT_VERSION;
+  /** this player still has to be told that stats are shared (v1.11): show the note once, then markTold() */
+  get needsNotice(): boolean {
+    return this.enabled && this.meta.told !== CONSENT_VERSION;
   }
-  /** true once the "you can now share, opt in" note has been shown (or isn't needed) */
-  get reprompted(): boolean {
-    return !!this.meta.reprompted || !this.needsReconsent;
-  }
-  markReprompted() {
-    this.meta.reprompted = true;
+  markTold() {
+    this.meta.told = CONSENT_VERSION;
     this.persist(true);
-  }
-  /** Agree (or stop agreeing) to share. Agreeing needs stats to be on. */
-  setShare(on: boolean) {
-    if (on && !this.enabled) return;
-    if (on) {
-      this.meta.share = CONSENT_VERSION;
-      this.meta.cv = CONSENT_VERSION;
-      this.meta.reprompted = true;
-    } else {
-      delete this.meta.share;
-      this.meta.reprompted = true;
-    }
-    this.failUntil = 0;
-    this.persist(true);
-    this.onChange?.();
   }
   setConsent(on: boolean) {
     const t = this.now();
@@ -227,14 +208,14 @@ export class Telemetry {
     if (on) {
       this.meta.consent = "on";
       this.meta.decidedAt = t;
-      this.meta.cv = 1; // recorded on the device only; sharing is a separate yes (setShare)
+      this.meta.cv = CONSENT_VERSION;
       this.meta.acct = this.meta.acct ?? this.deviceId();
       this.lastTick = t;
       this.lastActivity = t;
       this.openSession(t);
     } else {
       // off: forget everything gathered so far (queue, play ledger, session); keep only the answer
-      this.meta = { v: 1, consent: "off", decidedAt: t, noticed: true, play: {}, dropped: 0 };
+      this.meta = { v: 1, consent: "off", decidedAt: t, noticed: true, told: CONSENT_VERSION, play: {}, dropped: 0 };
       this.q = [];
       this.pending.clear();
       this.sinceSnap = 0;
@@ -523,7 +504,7 @@ export class Telemetry {
       return {
         v: 1, consent: j.consent === "on" || j.consent === "off" ? j.consent : undefined, decidedAt: Number(j.decidedAt) || undefined,
         cv: Number(j.cv) || undefined, noticed: j.noticed === true,
-        share: Number(j.share) || undefined, reprompted: j.reprompted === true,
+        told: Number(j.told) || undefined,
         acct: typeof j.acct === "string" ? j.acct : undefined, play, dropped: Number(j.dropped) || 0,
         sess: s && typeof s.id === "string" && Number.isFinite(s.last) ? { id: s.id, start: Number(s.start) || s.last, last: s.last, active: Number(s.active) || 0 } : undefined,
       };

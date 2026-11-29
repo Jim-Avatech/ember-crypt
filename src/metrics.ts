@@ -1,10 +1,11 @@
 /**
- * v1.10: the optional link to the developer's private stats server (a free Supabase project).
+ * The link to the developer's private stats server (a free Supabase project).
  *
- * Friends join with an invite code + a nickname (no email). The server answers with a random write key that lives only
- * on this device; every upload and every admin read carries it. Nothing here runs unless the player turned stats on,
- * agreed to share AND joined: see Telemetry.sharing and the Settings "Share" box. The key in the build is the project's
- * public publishable key: it can only call the handful of functions the server exposes (RLS blocks everything else).
+ * v1.11: playing the game shares your stats, so joining is just a nickname (no invite code, no email). The server answers
+ * with a random write key that lives only on this device; every upload carries it. Uploads start once a nickname exists
+ * (Telemetry keeps the events on the device until then) and stop if the player turns stats off. The key in the build is the
+ * project's public publishable key: it can only call the handful of functions the server exposes (RLS blocks everything
+ * else). The dashboard reads (admin_*) are open to every player with a nickname; writes only ever touch your own rows.
  *
  * Cloud saves are a separate, still-disabled feature (src/cloud.ts); this file uses its own env vars on purpose.
  */
@@ -25,7 +26,6 @@ export interface Account {
   player: string;
   key: string;
   nickname: string;
-  admin: boolean;
   joined: number;
 }
 export const ACCOUNT_KEY = "ember-crypt-metrics-acct";
@@ -40,7 +40,6 @@ type Fetch = typeof fetch;
 
 /** plain-language text for the server's error codes */
 export const JOIN_ERRORS: Record<string, string> = {
-  bad_code: "That invite code isn't right.",
   too_many_attempts: "Too many tries. Wait a few minutes and try again.",
   bad_nickname: "Nicknames are 2 to 20 letters, numbers, spaces or . _ - (start and end with a letter or number).",
   nickname_taken: "That nickname is taken. Try another.",
@@ -56,7 +55,7 @@ export type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string
 export class MetricsClient {
   private acct: Account | null = null;
   constructor(readonly cfg: MetricsConfig, private store: KV | null, private fetchFn: Fetch = (...a) => fetch(...a)) {
-    this.acct = this.read();
+    this.acct = this.readAcct();
   }
 
   // ------------------------------------------------------------------ account (on this device only)
@@ -66,11 +65,11 @@ export class MetricsClient {
   get joined(): boolean {
     return !!this.acct;
   }
-  private read(): Account | null {
+  private readAcct(): Account | null {
     try {
       const j = JSON.parse(this.store?.getItem(ACCOUNT_KEY) ?? "null");
       if (j && typeof j.player === "string" && typeof j.key === "string" && typeof j.nickname === "string")
-        return { player: j.player, key: j.key, nickname: j.nickname, admin: j.admin === true, joined: Number(j.joined) || 0 };
+        return { player: j.player, key: j.key, nickname: j.nickname, joined: Number(j.joined) || 0 };
     } catch {
       /* unreadable: treat as not joined */
     }
@@ -126,13 +125,13 @@ export class MetricsClient {
     }
   }
 
-  /** Join (or re-join from this device) with the invite code and a nickname. */
-  async join(code: string, nickname: string): Promise<Result<{ account: Account }>> {
-    const r = await this.call<{ player?: string; key?: string; nickname?: string; admin?: boolean }>("redeem_invite", { p_code: code.trim(), p_nickname: nickname.trim(), p_device: this.device() });
+  /** Join (or re-join from this device) with just a nickname. */
+  async join(nickname: string): Promise<Result<{ account: Account }>> {
+    const r = await this.call<{ player?: string; key?: string; nickname?: string }>("join_player", { p_nickname: nickname.trim(), p_device: this.device() });
     if (!r) return { ok: false, error: "offline" };
     const j = r.j;
     if (j.ok !== true || !j.player || !j.key) return { ok: false, error: j.error ?? "unavailable" };
-    const a: Account = { player: j.player, key: j.key, nickname: j.nickname ?? nickname.trim(), admin: j.admin === true, joined: Date.now() };
+    const a: Account = { player: j.player, key: j.key, nickname: j.nickname ?? nickname.trim(), joined: Date.now() };
     this.write(a);
     return { ok: true, account: a };
   }
@@ -161,27 +160,30 @@ export class MetricsClient {
     return { ok: true };
   }
 
-  /** Ask the server who we are (refreshes the nickname and the admin flag; the flag is only ever set on the server). */
+  /** Ask the server who we are (checks the key is still known, refreshes the nickname). */
   async refresh(): Promise<Result<{ account: Account }>> {
     const a = this.acct;
     if (!a) return { ok: false, error: "bad_key" };
-    const r = await this.call<{ nickname?: string; admin?: boolean }>("whoami", { p_key: a.key });
+    const r = await this.call<{ nickname?: string }>("whoami", { p_key: a.key });
     if (!r) return { ok: false, error: "offline" };
     if (r.j.ok !== true) {
       if (r.j.error === "bad_key") this.write(null);
       return { ok: false, error: r.j.error ?? "unavailable" };
     }
-    this.write({ ...a, nickname: r.j.nickname ?? a.nickname, admin: r.j.admin === true });
+    this.write({ ...a, nickname: r.j.nickname ?? a.nickname });
     return { ok: true, account: this.acct! };
   }
 
-  /** An admin read (admin_overview / admin_players / admin_hero / admin_balance). The server decides who is allowed. */
-  async admin<T = unknown>(fn: "admin_overview" | "admin_players" | "admin_hero" | "admin_balance", args: Record<string, unknown> = {}): Promise<Result<{ data: T }>> {
+  /** A dashboard read (admin_overview / admin_players / admin_hero / admin_balance): any player with a key may read. */
+  async read<T = unknown>(fn: "admin_overview" | "admin_players" | "admin_hero" | "admin_balance", args: Record<string, unknown> = {}): Promise<Result<{ data: T }>> {
     const a = this.acct;
     if (!a) return { ok: false, error: "bad_key" };
     const r = await this.call<Record<string, unknown>>(fn, { p_key: a.key, ...args }, 30000);
     if (!r) return { ok: false, error: "offline" };
-    if (r.j.ok !== true) return { ok: false, error: r.j.error ?? "unavailable" };
+    if (r.j.ok !== true) {
+      if (r.j.error === "bad_key") this.write(null); // the server no longer knows this key
+      return { ok: false, error: r.j.error ?? "unavailable" };
+    }
     return { ok: true, data: r.j as T };
   }
 
@@ -193,13 +195,10 @@ export class MetricsClient {
   async ingest(events: Batch["events"]): Promise<SendResult> {
     const a = this.acct;
     if (!a) return { ok: false, retryMs: 10 * 60_000 };
-    const r = await this.call<{ admin?: boolean }>("ingest_events", { p_key: a.key, p_events: events });
+    const r = await this.call("ingest_events", { p_key: a.key, p_events: events });
     if (!r) return { ok: false };
     const j = r.j;
-    if (j.ok === true) {
-      if ((j.admin === true) !== a.admin) this.write({ ...a, admin: j.admin === true });
-      return { ok: true };
-    }
+    if (j.ok === true) return { ok: true };
     switch (j.error) {
       case "bad_key":
         this.write(null); // the server no longer knows this key (deleted or reset): sharing stops until they join again
