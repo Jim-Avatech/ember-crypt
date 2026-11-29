@@ -61,7 +61,7 @@ const fakeServer = () => {
 for (const [engine, ename] of [[chromium, "chromium"], [webkit, "webkit"]]) {
   const sfx = ename === "webkit" ? "-webkit" : "";
   const br = await engine.launch();
-  const ctx = await br.newContext({ viewport: { width: 852, height: 393 }, deviceScaleFactor: 2, hasTouch: true, isMobile: ename === "chromium" });
+  const ctx = await br.newContext({ viewport: { width: 852, height: 393 }, deviceScaleFactor: 2, hasTouch: true, isMobile: ename === "chromium", ...(LIVE ? {} : { serviceWorkers: "block" }) });
   const page = await ctx.newPage();
   const errs = [];
   const reqs = [];
