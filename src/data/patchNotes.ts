@@ -10,6 +10,14 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.9.2",
+    title: "Hero ids and optional play stats",
+    notes: [
+      "Every hero now has a stable id of its own that is saved with it, so a deleted hero's slot can be reused without mixing the two up. Older heroes get theirs automatically; nothing about your save changes otherwise.",
+      "New, off by default: Settings → Play stats. Turn it on and the game records how you play on this device: time played per day, floors and how long they take, kills, bosses, deaths, level-ups, crafts, gold spent and your gear and skills. It holds no name, email or location, and nothing is sent anywhere yet. Before any version starts sending it you will be asked again. You can switch it off (this wipes what was stored) or clear it any time.",
+    ],
+  },
+  {
     version: "1.9.1",
     title: "Weapon reach that fits the weapon",
     notes: [

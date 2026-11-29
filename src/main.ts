@@ -16,6 +16,8 @@ import {
   MAX_HEROES, deleteHero, deletedAt,
 } from "./save";
 import { Cloud, cloudConfig } from "./cloud";
+import { Telemetry } from "./telemetry";
+import { GAME_VERSION } from "./data/patchNotes";
 import { Ui } from "./ui";
 
 
@@ -31,8 +33,20 @@ const renderer = new Renderer(canvas, fxCanvas);
 renderer.shakeOn = settings.shake;
 const input = new Input(canvas);
 
+// v1.9.2: opt-in play stats, queued on this device (no network until a backend is plugged in with tele.setSender)
+const tele = new Telemetry({
+  store: (() => {
+    try {
+      return window.localStorage;
+    } catch {
+      return null;
+    }
+  })(),
+  ver: GAME_VERSION,
+});
 let dirty = false;
 const events: GameEvents = {
+  metric: (type, ctx, data) => tele.track(type, ctx, data),
   sound: (n) => sfx.play(n),
   toast: (t) => ui.toast(t),
   changed: () => {
@@ -94,6 +108,7 @@ const cloud = cloudCfg ? new Cloud(cloudCfg) : null;
 cloud?.setSlot(currentSlot());
 let game = startGame();
 syncStash();
+tele.setHero(game.player.hid, game.player.cls);
 
 const ui = new Ui(app, () => game, input, settings, {
   settingsChanged: () => {
@@ -104,11 +119,25 @@ const ui = new Ui(app, () => game, input, settings, {
     scheduleSave();
     ui.updateJoystick();
   },
+  stats: {
+    enabled: () => tele.enabled,
+    set: (on) => {
+      tele.setConsent(on);
+      if (on) game.metricSnapshot("consent");
+    },
+    info: () => {
+      const m = Math.round(tele.playToday() / 60);
+      return `Today: ${m} min played · ${tele.queued} event${tele.queued === 1 ? "" : "s"} stored${tele.droppedCount ? ` (${tele.droppedCount} oldest dropped)` : ""} · ${tele.senderName === "none" ? "not shared" : "sharing: " + tele.senderName}`;
+    },
+    clear: () => tele.clear(),
+  },
   newGame: () => {
     // start THIS hero over (same slot and class); the old one goes into this slot's backups
     const hero = { cls: game.player.cls, name: game.player.name };
+    game.metricEnd("restart");
     clearGame();
     game = new Game(events, null, undefined, hero);
+    tele.setHero(game.player.hid, game.player.cls);
     syncStash();
     applyAuto();
     doSave();
@@ -223,6 +252,7 @@ function heroCards(): HeroCard[] {
 /** Save the current hero, then load (or create) another one. */
 function switchHero(n: number, hero?: { cls: HeroClass; name: string }) {
   if (canSave()) doSave();
+  game.metricEnd("switch");
   setSlot(n);
   cloud?.setSlot(n);
   const r = hero ? null : loadGame();
@@ -237,6 +267,7 @@ function switchHero(n: number, hero?: { cls: HeroClass; name: string }) {
     g = new Game(events, null, undefined, { cls: "barbarian", name: "" });
   }
   game = g;
+  tele.setHero(game.player.hid, game.player.cls);
   saved = r?.data ?? null;
   syncStash();
   applyAuto();
@@ -395,7 +426,9 @@ function replaceGame(d: SaveData) {
   // v0.8.3: the current hero always goes into the backups first
   saveGame(withSettings(), { force: true });
   const others = restoreBundle(d);
+  game.metricEnd("restore");
   game = new Game(events, d);
+  tele.setHero(game.player.hid, game.player.cls);
   syncStash();
   if (others) setTimeout(() => ui.toast(`Also restored ${others} other hero${others === 1 ? "" : "es"} from the backup (Settings → Change hero).`, 6000), 2500);
   if (d.settings) {
@@ -595,6 +628,26 @@ document.addEventListener("visibilitychange", () => {
   last = performance.now();
 });
 
+// ---- v1.9.2: play stats plumbing (does nothing unless the player turned it on)
+for (const ev of ["pointerdown", "pointermove", "touchstart", "touchmove", "keydown"]) window.addEventListener(ev, () => tele.activity(), { passive: true, capture: true });
+setInterval(() => {
+  if (tele.tick()) game.metricSnapshot("periodic");
+}, 1000);
+function statsHidden(hidden: boolean) {
+  if (hidden) game.metricHide();
+  tele.visibility(hidden);
+}
+document.addEventListener("visibilitychange", () => statsHidden(document.hidden));
+window.addEventListener("pagehide", () => statsHidden(true));
+window.addEventListener("online", () => void tele.flush(true));
+// the one-time note about the optional stats (never shown again, and not if a choice was already made)
+if (!tele.noticed && (!DEBUG || params.has("notice"))) {
+  setTimeout(() => {
+    ui.toast("New: optional play stats in Settings. They are off unless you turn them on.", 7000);
+    tele.markNoticed();
+  }, 6000);
+}
+
 // ---- debug hooks for automated tests (dev builds or ?debug only)
 if (DEBUG) (window as unknown as { __ec: unknown }).__ec = {
   sfx,
@@ -605,6 +658,7 @@ if (DEBUG) (window as unknown as { __ec: unknown }).__ec = {
   input,
   ui,
   settings,
+  tele,
   items: { makeItem, enchant, rollDrop, migrateItem, craftAffix },
   data: { ITEM_BASES, AFFIXES, SKILLS },
   get fps() {

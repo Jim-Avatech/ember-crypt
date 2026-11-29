@@ -120,6 +120,13 @@ export interface UiHooks {
   testSound(): string;
   soundState(): string;
   save: SaveTools;
+  /** v1.9.2: opt-in play stats (kept on this device for now) */
+  stats?: {
+    enabled(): boolean;
+    set(on: boolean): void;
+    info(): string;
+    clear(): void;
+  };
 }
 
 /**
@@ -653,6 +660,14 @@ export class Ui {
       case "cloud-out":
       case "cloud-back":
         void this.cloudAction(act);
+        return;
+      case "stats-toggle":
+        this.hooks.stats?.set(!this.hooks.stats.enabled());
+        this.renderPanel();
+        return;
+      case "stats-clear":
+        this.hooks.stats?.clear();
+        this.renderPanel();
         return;
       case "testsnd": {
         this.hooks.testSound();
@@ -1846,6 +1861,16 @@ export class Ui {
       saveBox += `</div>`;
     }
     saveBox += `<small class="savenote">Saves on this device after every change and when you leave the app. On iPhone, add the game to your Home Screen so Safari doesn&rsquo;t clear it, and tap 📁 Back up to Files now and then (Save to Files → iCloud Drive) so your hero survives a lost or reset phone.</small></div>`;
+    const st = this.hooks.stats;
+    const statsBox = st
+      ? `<div class="statsbox"><b>📊 Play stats</b>
+          <button class="toggle ${st.enabled() ? "on" : ""}" data-act="stats-toggle" role="switch" aria-checked="${st.enabled()}">
+            <span class="tl">Record my play stats<small>Off unless you turn it on</small></span><span class="sw"><i></i></span>
+          </button>
+          <div class="saved-at">Records how you play (time played, floors, deaths, kills, crafts, gold, your gear and skills) so the game can be balanced. No name, email or location. For now it is only stored on this device, and nothing is sent anywhere. Before any version starts sending it, you will be asked again.</div>
+          ${st.enabled() ? `<div class="saved-at" id="statsinfo">${esc(st.info())}</div><div class="srow2"><button class="gbtn dim" data-act="stats-clear">Clear stored stats</button></div>` : ""}
+        </div>`
+      : "";
     return `
       <div class="set-col">
         ${this.game().inTown ? "" : `<button class="gbtn town" data-act="recall">⌂ Return to Town</button>`}
@@ -1864,6 +1889,7 @@ export class Ui {
       </div>
       <div class="set-col help">
         ${saveBox}
+        ${statsBox}
         <div class="notesbox" id="patchnotes">
           <b>📜 Patch notes</b>
           ${PATCH_NOTES.map((r) => `<div class="pnote"><div class="pnv">v${r.version} <span>${esc(r.title)}</span></div><ul>${r.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></div>`).join("")}

@@ -1725,3 +1725,7 @@ body.portrait #rotate {
 
 /* v1.9.1: stored cast level on the buff bar (D2 stat-stick) */
 .buff .tl { position: absolute; left: 1px; top: -2px; font: 700 8px/1 system-ui, sans-serif; color: #ffe9a0; text-shadow: 0 0 3px #000, 0 1px 1px #000; pointer-events: none; }
+
+/* v1.9.2: play stats box in Settings */
+.statsbox { border: 1px solid #3a2e1e; border-radius: 4px; padding: 8px 10px; margin-bottom: 10px; background: rgba(0,0,0,.35); display: flex; flex-direction: column; gap: 6px; }
+.statsbox > b { color: var(--gold2); font-weight: normal; font-size: 15px; }

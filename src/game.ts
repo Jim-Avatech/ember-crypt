@@ -27,6 +27,7 @@ import {
 import { type BagEntry, STASH_H, STASH_W, addItem, addPotions, findSpot, fits, moveItem, potQty, POT_STACK, sizeOf, stackPotions, takeOnePotion } from "./inventory";
 import { type Level, type Room, bfs, generateLevel, generateTown, idx, isFloor, lineOfSight } from "./map";
 import { Rng, chance, rand, randInt } from "./rng";
+import type { MetricCtx } from "./telemetry";
 import { FCR_CAP, SORC_IDS, type SpellBaseParts, castTimeFor, spellBaseParts, warmthRegen } from "./data/sorc";
 import { DAMAGE_SPELLS, type SorcBuffs, type SorcHost, type Spell, castSorc, spellDps, enchantBonus, sorcBlock, sorcDefPct, sorcOnHurt, updateSorc } from "./spells";
 
@@ -307,6 +308,10 @@ export interface Player {
   towerOpen?: boolean;
   /** v1.8.1: highest tower floor reached */
   towerBest?: number;
+  /** v1.9.2: this hero's stable id (survives slot reuse, moves with exports and cloud copies) */
+  hid?: string;
+  /** v1.9.2: lifetime counters kept with the hero, so a future upload can start from true totals */
+  life?: HeroLife;
   /** cold: seconds of chill left (slower movement) */
   chillT: number;
   /** poison damage over time */
@@ -506,6 +511,8 @@ export interface GameEvents {
   shake(amount: number): void;
   /** a level boss or act boss died (v0.8.3: backup reminder) */
   bossKilled?(): void;
+  /** v1.9.2: a play statistic (opt-in; see telemetry.ts). Absent in tests and simulations. */
+  metric?(type: string, ctx: MetricCtx, data: Record<string, unknown>): void;
 }
 
 export interface Hand {
@@ -681,6 +688,10 @@ export const isHeroClass = (c: unknown): c is HeroClass => c === "barbarian" || 
 export const xpForLevel = (L: number) => (L <= 1 ? 0 : Math.round(100 * Math.pow(L - 1, 1.9)));
 
 /** Current save schema. Bump it (and add a migration step) whenever the save shape changes. */
+/** v1.9.2: counters that live with the hero (additive save fields; the save version stays 7) */
+export interface HeroLife { deaths: number; crafts: number; goldSpent: number; bossKills: number }
+/** v1.9.2: a hero's stable id: made once from its (random, never changing) seed, then saved with it. */
+export const heroIdFor = (seed: number) => `h${(Math.abs(Math.floor(Number(seed) || 0)) % 2147483647).toString(36)}`;
 export const SAVE_VERSION = 7; // v1.0: hero class + name (multiple heroes)
 
 export interface SaveData {
@@ -694,7 +705,7 @@ export interface SaveData {
   floor: number;
   maxFloor: number;
   player: Pick<Player, "level" | "xp" | "base" | "statPoints" | "skillPoints" | "skills" | "slots" | "bag" | "equip" | "gold" | "hpPots" | "mpPots" | "kills"> & {
-    stashGold?: number; stash?: BagEntry[]; unclaimed?: Item[]; artifacts?: FoundArtifact[]; towerOpen?: boolean; towerBest?: number; altSet?: { main?: Item; off?: Item }; weaponSet?: 0 | 1; cls?: HeroClass; name?: string; mainAtk?: string | null;
+    stashGold?: number; stash?: BagEntry[]; unclaimed?: Item[]; artifacts?: FoundArtifact[]; towerOpen?: boolean; towerBest?: number; hid?: string; life?: HeroLife; altSet?: { main?: Item; off?: Item }; weaponSet?: 0 | 1; cls?: HeroClass; name?: string; mainAtk?: string | null;
   };
   /** v1.0: when the (shared) stash last changed; the newest copy of the stash wins across heroes */
   stashAt?: number;
@@ -858,6 +869,13 @@ function sanitizeV3(d: SaveData): SaveData {
     else delete p.altSet;
   }
   if (p.weaponSet !== undefined && p.weaponSet !== 1) delete p.weaponSet;
+  // v1.9.2: the hero's id and lifetime counters (both optional; heroes without them get an id from their seed)
+  if (p.hid !== undefined && !(typeof p.hid === "string" && /^[A-Za-z0-9_-]{2,40}$/.test(p.hid))) delete p.hid;
+  if (p.life !== undefined) {
+    const l = p.life && typeof p.life === "object" ? (p.life as Partial<HeroLife>) : {};
+    const n = (v: unknown) => Math.max(0, Math.floor(Number(v) || 0));
+    p.life = { deaths: n(l.deaths), crafts: n(l.crafts), goldSpent: n(l.goldSpent), bossKills: n(l.bossKills) };
+  }
   if (!p.skills || typeof p.skills !== "object") p.skills = {};
   if (!Array.isArray(p.slots)) p.slots = [null, null, null];
   for (const k of ["hpPots", "mpPots", "kills", "statPoints", "skillPoints"] as const) if (!Number.isFinite(p[k])) p[k] = 0;
@@ -1197,8 +1215,12 @@ export class Game {
       this.player.equip.chest = makeItem("armor", 1);
       this.player.equip.belt = makeItem("belt", 1);
     }
+    // v1.9.2: every hero has a stable id from now on (a hero saved before this gets one made from its seed)
+    this.player.hid = this.player.hid || heroIdFor(this.seed);
+    this.player.life = this.player.life ?? { deaths: 0, crafts: 0, goldSpent: 0, bossKills: 0 };
     // like Diablo II, a loaded game starts in town
     this.goTown(true);
+    if (!save) this.m("hero_create", { class: this.player.cls });
     const d = this.derived();
     this.player.hp = d.maxHp;
     this.player.mana = d.maxMana;
@@ -1220,10 +1242,156 @@ export class Game {
         skills: p.skills, slots: p.slots.slice(0, SKILL_SLOTS), bag: p.bag, stash: p.stash, equip: p.equip, gold: p.gold, stashGold: p.stashGold,
         hpPots: p.hpPots, mpPots: p.mpPots, kills: p.kills, artifacts: p.artifacts,
         ...(p.towerOpen ? { towerOpen: true } : {}), ...(p.towerBest ? { towerBest: p.towerBest } : {}),
+        ...(p.hid ? { hid: p.hid } : {}), ...(p.life ? { life: p.life } : {}),
         ...(this.hasAltSet() ? { altSet: this.savedAlt() } : {}), ...(p.weaponSet === 1 ? { weaponSet: 1 as const } : {}),
         ...(p.unclaimed?.length ? { unclaimed: p.unclaimed } : {}),
       },
     };
+  }
+
+
+  // ------------------------------------------------------------------ v1.9.2: play statistics (opt-in, see telemetry.ts)
+  // The game only reports what happened through events.metric; it never touches the network or storage itself.
+  /** the floor visit in progress (dungeon only): time on it counts only while the game runs */
+  private fs: {
+    floor: number; t: number; kills: number; dmg: number; pots: number; goldIn: number; drops: Record<string, number>;
+    cleared: boolean; from: string; resumed: boolean; attempt: number; boss0?: number; boss0Dmg?: number;
+  } | null = null;
+  /** kills since the last "kills" event (cut every 30 s of floor time and when the floor is left) */
+  private kb: { n: number; elites: number; byKind: Record<string, number>; t0: number } | null = null;
+  private floorEntries = new Map<number, number>();
+  private lastHit: { kind: string; name: string; elem: string; boss: boolean; dot?: boolean } | null = null;
+
+  private mctx(): MetricCtx {
+    const p = this.player;
+    return { hid: p.hid, cls: p.cls, lvl: p.level, floor: this.inTown ? 0 : this.floor };
+  }
+  private m(type: string, d: Record<string, unknown> = {}) {
+    this.events.metric?.(type, this.mctx(), d);
+  }
+  private life(): HeroLife {
+    return (this.player.life ??= { deaths: 0, crafts: 0, goldSpent: 0, bossKills: 0 });
+  }
+  private mWhere(floor: number): Record<string, number> {
+    return isTower(floor) ? { tower: towerLevel(floor) } : { act: actDef(floor).n, lvl: levelInAct(floor) };
+  }
+
+  /** A dungeon floor was entered. */
+  private mEnter(floor: number, resumed: boolean, from: string) {
+    const n = (this.floorEntries.get(floor) ?? 0) + 1;
+    this.floorEntries.set(floor, n);
+    this.fs = { floor, t: 0, kills: 0, dmg: 0, pots: 0, goldIn: 0, drops: {}, cleared: false, from, resumed, attempt: n };
+    this.kb = null;
+    if (!this.events.metric) return;
+    const d = this.derived();
+    this.m("floor_enter", { ...this.mWhere(floor), from, resumed, attempt: n, hp: d.maxHp, dps: Math.round(d.dps), def: d.def });
+  }
+  /** The floor visit ended (left for camp or another floor, died, or the hero was swapped out). */
+  private mLeave(result: "left" | "died" | "switch") {
+    const f = this.fs;
+    if (!f) return;
+    this.mFlushKills();
+    this.fs = null;
+    if (!this.events.metric) return;
+    const dur = Math.round(f.t * 10) / 10;
+    const res = result === "left" && f.cleared ? "cleared" : result;
+    const c = { ...this.mctx(), floor: f.floor };
+    this.events.metric("floor_leave", c, {
+      ...this.mWhere(f.floor), dur_s: dur, kills: f.kills, dmg_taken: Math.round(f.dmg), potions: f.pots, gold_in: f.goldIn,
+      drops: f.drops, result: res, attempt: f.attempt,
+    });
+    if (isTower(f.floor)) this.events.metric("tower_floor", c, { tower_floor: towerLevel(f.floor), dur_s: dur, kills: f.kills, cleared: f.cleared, died: result === "died" });
+  }
+  private mFlushKills() {
+    const k = this.kb;
+    this.kb = null;
+    if (!k || !k.n || !this.fs) return;
+    this.m("kills", { n: k.n, elites: k.elites, window_s: Math.round((this.fs.t - k.t0) * 10) / 10, by: k.byKind });
+  }
+  /** per frame: floor time, the 30 s kill batch, and when a boss fight began */
+  private mTick(dt: number) {
+    const f = this.fs;
+    if (!f || this.player.dead) return;
+    f.t += dt;
+    if (this.kb && f.t - this.kb.t0 >= 30) this.mFlushKills();
+    if (this.boss && f.boss0 === undefined && this.boss.state !== "idle" && this.boss.state !== "dead") {
+      f.boss0 = f.t;
+      f.boss0Dmg = f.dmg;
+    }
+  }
+  private mKill(m: Monster) {
+    const f = this.fs;
+    if (!f) return;
+    f.kills++;
+    const k = (this.kb ??= { n: 0, elites: 0, byKind: {}, t0: f.t });
+    k.n++;
+    if (m.elite > 0 || m.def.rank !== "normal") k.elites++;
+    k.byKind[m.def.kind] = (k.byKind[m.def.kind] ?? 0) + 1;
+    if (!f.cleared && this.monsters.length > 0 && this.monsters.every((o) => o.state === "dead" || o.dummy)) {
+      f.cleared = true;
+      this.m("floor_clear", { ...this.mWhere(f.floor), dur_s: Math.round(f.t * 10) / 10, kills: f.kills, attempt: f.attempt });
+    }
+  }
+  private mBoss(m: Monster) {
+    const f = this.fs;
+    this.life().bossKills++;
+    this.m("boss_kill", {
+      boss: m.def.kind, final: m.def.rank === "final", ...(f ? { ...this.mWhere(f.floor), attempt: f.attempt, dur_s: Math.round(f.t * 10) / 10 } : {}),
+      ...(f?.boss0 !== undefined ? { ttk_s: Math.round((f.t - f.boss0) * 10) / 10, dmg_taken: Math.round(f.dmg - (f.boss0Dmg ?? 0)) } : {}),
+    });
+  }
+  private mHurt(dmg: number, src: { elem: Elem }, from?: Monster) {
+    if (this.fs) this.fs.dmg += dmg;
+    this.lastHit = from
+      ? { kind: from.def.kind, name: from.def.name, elem: src.elem, boss: from.def.rank !== "normal" }
+      : { kind: this.lastHit?.kind ?? "unknown", name: this.lastHit?.name ?? "", elem: src.elem, boss: this.lastHit?.boss ?? false };
+  }
+  private mDeath() {
+    const p = this.player;
+    const f = this.fs;
+    const h = this.lastHit;
+    this.life().deaths++;
+    this.m("death", {
+      cause: h?.kind ?? "unknown", cause_name: h?.name ?? "", elem: h?.elem ?? "phys", boss: h?.boss ?? false, dot: !!h?.dot,
+      ...(f ? { ...this.mWhere(f.floor), on_floor_s: Math.round(f.t * 10) / 10, attempt: f.attempt } : {}),
+      gold_lost: Math.floor(p.gold * 0.1), hp_pots: p.hpPots, deaths: this.life().deaths,
+    });
+    this.mLeave("died");
+  }
+  /** gold left the hero for good (shop, craft, respec) */
+  private spent(sink: string, amount: number) {
+    amount = Math.max(0, Math.floor(amount));
+    if (!amount) return;
+    this.life().goldSpent += amount;
+    this.m("gold_spend", { sink, amount });
+  }
+  /** A hero's current state, for the dashboard's inspect view (items compact, no bag or stash). */
+  metricSnapshot(reason: string) {
+    if (!this.events.metric) return;
+    const sv = this.toSave().player; // the real hands, even while the bag shows the other weapon set
+    const p = this.player;
+    const d = this.derived();
+    const it = (i?: Item) => i && { b: i.baseId, ...(i.name ? { n: i.name } : {}), ...(i.q ? { q: i.q } : {}), ...(i.ilvl ? { l: i.ilvl } : {}), ...(i.mods?.length ? { m: i.mods.map((x) => (x.sk ? [x.s, x.v, x.sk] : [x.s, x.v])) } : {}) };
+    const set = (e: Partial<Record<EquipSlot, Item>>) => Object.fromEntries(Object.entries(e).filter(([, v]) => v).map(([k, v]) => [k, it(v)]));
+    this.m("snapshot", {
+      reason, name: p.name, xp: p.xp, max_floor: this.maxFloor, tower_best: p.towerBest ?? 0, kills: p.kills, gold: p.gold, stash_gold: p.stashGold,
+      base: p.base, stats: d.stats, stat_points: p.statPoints, skill_points: p.skillPoints,
+      hp: d.maxHp, mana: d.maxMana, def: d.def, ar: d.ar, dmg: [d.dmgMin, d.dmgMax], dps: Math.round(d.dps), res: d.res,
+      mf: d.mf, gf: d.gf, ias: d.ias, frw: d.frw, fcr: d.fcr, ll: d.ll, ml: d.ml,
+      skills: p.skills, slots: p.slots, weapon_set: sv.weaponSet === 1 ? 1 : 0,
+      equip: set(sv.equip), ...(sv.altSet ? { alt: set(sv.altSet as Partial<Record<EquipSlot, Item>>) } : {}), artifacts: p.artifacts.map((a) => a.id),
+      life: this.life(), tower_open: !!p.towerOpen,
+    });
+  }
+  /** The hero is leaving this Game (hero swap, restart, restore): close the floor visit and send a last snapshot. */
+  metricEnd(reason = "switch") {
+    this.mLeave("switch");
+    this.metricSnapshot(reason);
+  }
+  /** The app was hidden: flush what is batched (the floor visit continues when it comes back). */
+  metricHide() {
+    this.mFlushKills();
+    this.metricSnapshot("periodic");
   }
 
   // ------------------------------------------------------------------ level setup
@@ -1251,6 +1419,7 @@ export class Game {
   }
 
   goTown(silent = false) {
+    this.mLeave("left");
     this.keepFloor();
     this.inTown = true;
     this.level = generateTown();
@@ -1350,6 +1519,8 @@ export class Game {
 
   startFloor(floor: number) {
     floor = Math.max(1, Math.min(TOP_FLOOR, Math.floor(floor)));
+    const prev = this.inTown ? 0 : this.floor;
+    this.mLeave("left");
     this.keepFloor();
     const kept = this.takeKeptFloor(floor);
     this.inTown = false;
@@ -1358,6 +1529,7 @@ export class Game {
     if (floor <= SANCTUM_FLOOR) this.maxFloor = Math.max(this.maxFloor, floor);
     else this.player.towerBest = Math.max(this.player.towerBest ?? 0, towerLevel(floor));
     if (!kept || !isSanctum(floor)) this.altar = null;
+    this.mEnter(floor, !!kept, prev === 0 ? "town" : Math.abs(prev - floor) === 1 ? "stairs" : "other");
     this.level = kept ? kept.level : generateLevel(this.seed + floor * 7919);
     this.monsters = [];
     this.ground = [];
@@ -1991,6 +2163,7 @@ export class Game {
   // ------------------------------------------------------------------ main update
   update(dt: number, input: FrameInput) {
     this.time += dt;
+    this.mTick(dt);
     const p = this.player;
     const d = this.derived();
     this.updateTower();
@@ -2395,7 +2568,13 @@ export class Game {
     return this.player.gold + (this.inTown ? this.player.stashGold : 0);
   }
   private payRespec(): boolean {
-    return this.payGold(respecCharge(this.player.level));
+    const cost = respecCharge(this.player.level);
+    const ok = this.payGold(cost);
+    if (ok) {
+      this.spent("respec", cost);
+      this.m("respec", { cost });
+    }
+    return ok;
   }
   /** Pay from carried gold first, then (in camp) the stash's gold. False (nothing paid) if that isn't enough. */
   private payGold(cost: number): boolean {
@@ -3851,6 +4030,7 @@ export class Game {
     m.ky *= 0.5;
     const p = this.player;
     p.kills++;
+    this.mKill(m);
     const small = m.def.radius < 0.27;
     this.events.sound(small ? "die_fallen" : "die_zombie");
     for (let i = 0; i < 16; i++) this.spark(m.x, m.y, m.def.blood, 4);
@@ -3879,6 +4059,7 @@ export class Game {
       this.dropAt(m.x, m.y, { item: makeItem("mp_potion") });
       this.events.sound("boss");
       this.events.bossKilled?.();
+      this.mBoss(m);
       if (final) {
         const art = act.artifact;
         if (art && !this.player.artifacts.some((a) => a.id === art.id)) this.dropArtifact(m.x, m.y, art.id);
@@ -3951,6 +4132,8 @@ export class Game {
       this.rings.push({ x: p.x, y: p.y, t: 0, life: 1, radius: 2.5, color: "rgba(255,220,120," });
       this.events.levelUp(p.level);
       this.events.sound("levelup");
+      this.m("level_up", { level: p.level, xp: p.xp, kills: p.kills, max_floor: this.maxFloor });
+      this.metricSnapshot("level_up");
     }
     this.events.changed();
   }
@@ -4346,6 +4529,7 @@ export class Game {
     }
     // v1.6 Sorceress: cold armors strike back, Energy Shield takes its share from mana
     if (p.sb) dmg = Math.round(sorcOnHurt(this as unknown as SorcHost, dmg, how, from));
+    this.mHurt(dmg, src, from);
     p.hp -= dmg;
     p.flash = 1;
     this.floatAt(p.x, p.y, `-${dmg}`, ELEM_COLOR[src.elem], 15);
@@ -4363,8 +4547,12 @@ export class Game {
       const step = Math.min(dt, p.poison.t);
       p.poison.t -= step;
       p.hp -= p.poison.dps * step;
+      if (this.fs) this.fs.dmg += p.poison.dps * step;
       if (Math.random() < dt * 6) this.spark(p.x, p.y, ELEM_COLOR.poison, 1.2);
-      if (p.hp <= 0) this.die();
+      if (p.hp <= 0) {
+        if (this.lastHit) this.lastHit = { ...this.lastHit, elem: "poison", dot: true };
+        this.die();
+      }
     }
   }
 
@@ -4491,12 +4679,14 @@ export class Game {
 
   private die() {
     const p = this.player;
+    const was = p.dead;
     p.hp = 0;
     p.dead = true;
     p.action = null;
     p.moveTarget = null;
     this.events.sound("death");
     this.events.died();
+    if (!was) this.mDeath();
   }
 
   /** After death you wake up in town, like Diablo II, minus 10% of the gold you carry (stash gold is safe). */
@@ -4528,6 +4718,7 @@ export class Game {
         break;
       }
     }
+    if (this.fs && g.item && !BASE_BY_ID[g.item.baseId].potion) this.fs.drops[g.item.q ?? "normal"] = (this.fs.drops[g.item.q ?? "normal"] ?? 0) + 1;
     this.ground.push({ id: this.nextId++, x: gx, y: gy, t: 0, ...g });
     if (g.item) this.events.sound("drop");
   }
@@ -4562,6 +4753,7 @@ export class Game {
     }
     if (g.gold) {
       p.gold += g.gold;
+      if (this.fs) this.fs.goldIn += g.gold;
       this.floatAt(g.x, g.y, `+${g.gold} gold`, "#e8c547", 13);
       this.events.sound("gold");
     } else if (g.item) {
@@ -4912,6 +5104,7 @@ export class Game {
     if (isSanctum(q.floor) && (!this.altar || this.floor !== q.floor)) this.altar = { x: s.level.bossRoom.cx + 0.5, y: s.level.bossRoom.cy + 0.5, used: !!s.boss, riseT: 0 };
     this.inTown = false;
     this.floor = q.floor;
+    this.mEnter(q.floor, true, "portal");
     this.level = s.level;
     this.monsters = s.monsters;
     this.ground = s.ground;
@@ -5201,6 +5394,7 @@ export class Game {
     if (!addItem(p.bag, it)) return "Not enough room in your bag";
     this.buyback = this.buyback.filter((q) => q !== it);
     p.gold -= price;
+    this.spent("buyback", price);
     this.events.sound("gold");
     this.events.changed();
     return null;
@@ -5222,6 +5416,7 @@ export class Game {
       this.vendorStock = this.vendorStock.filter((q) => q !== e);
     }
     p.gold -= itemPrice(e.item);
+    this.spent(b.potion ? "potion" : "shop", itemPrice(e.item));
     this.events.sound("gold");
     this.events.changed();
     return null;
@@ -5266,6 +5461,7 @@ export class Game {
     const p = this.player;
     const d = this.derived();
     this.potCd[kind] = this.time + POTION_CD;
+    if (this.fs) this.fs.pots++;
     if (kind === "hp") p.healLeft += d.maxHp * 0.45;
     else p.manaLeft += d.maxMana * 0.6;
     this.events.sound("potion");
@@ -5347,9 +5543,13 @@ export class Game {
     if (!it) return "Item not found";
     const q = this.craftQuote(it);
     if (!q.ok) return q.why ?? "Can't craft that";
+    const qBefore = it.q ?? "normal";
     const res = craftAffix(it, r, this.player.cls);
     if (!res.ok) return res.why ?? "Can't craft that";
     this.payGold(q.cost);
+    this.spent("craft", q.cost);
+    this.life().crafts++;
+    this.m("craft", { cost: q.cost, base: it.baseId, rarity: qBefore, to_rarity: it.q ?? "normal", ilvl: it.ilvl ?? 1, mods_from: q.from, mods_to: q.to, added: res.added.map((x) => x.s) });
     this.lastCraft = { uid: it.uid, added: res.added, cost: q.cost };
     this.events.sound("gold");
     this.clampVitals();
