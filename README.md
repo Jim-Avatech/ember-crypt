@@ -3,6 +3,18 @@
 A small Diablo II–style isometric action RPG for phones, played in landscape. Play it at
 **https://jim-avatech.github.io/ember-crypt/** (on iPhone: Share → Add to Home Screen for full screen).
 
+## v1.9.2: Hero ids and optional play stats (game side of the metrics dashboard)
+
+Plan: the Page "Ember Crypt: player metrics dashboard plan". This release is the phone-side half; there is **no backend and no network call yet**.
+
+- **Hero ids:** `player.hid` (`heroIdFor(seed)`, e.g. `h1pq`) is saved with each hero. A hero without one (saved before 1.9.2) gets the same id on every device because it is made from its never-changing seed. Slot numbers are never the identity, so reusing a deleted hero's slot makes a new id. `player.life` holds lifetime counters (deaths, crafts, goldSpent, bossKills). Both are additive fields: `SAVE_VERSION` stays 7, `sanitizeV7` repairs bad values.
+- **Consent:** off by default. Settings → Play stats toggles it; it is stored in `ember-crypt-stats-v1` (device level, never in a save or Files backup, so a restored backup cannot switch it on). A one-time toast announces the option. Turning it off wipes the queue and play ledger; "Clear stored stats" does the same while staying on. `CONSENT_VERSION` must be bumped (and the player asked again) by any version that starts sending.
+- **Queue:** `src/telemetry.ts`. Events are batched in `ember-crypt-stats-q1` (localStorage, 2500 events / ~700 KB cap; when full the least valuable go first: kill batches, then play ticks, never deaths/boss kills/level-ups). Every event: `id, ts, type, ver (game version), acct, sess, hid, cls, lvl, floor (0 = camp), d`.
+- **Sender interface:** `Sender { schema: 1, name, send(Batch): Promise<{ok, retryMs?, drop?}> }`. `tele.setSender(...)` is the only wiring a backend needs (batches of 25, oldest first, backoff, idempotent by event id). None is plugged in, so events just wait.
+- **Events:** `session_start` / `session_end` (ends are written when the next session starts, with the real last-active time), `hero_create`, `floor_enter` (from town/stairs/portal, resumed, attempt, hp, dps, def), `floor_clear` (time to clear), `floor_leave` (time, kills, damage taken, potions, gold in, drops by rarity, result cleared/left/died/switch), `kills` (batch every 30 s of floor time: n, elites, by monster, window), `boss_kill` (boss, final, ttk_s, damage taken), `death` (cause monster/boss, element, damage over time, floor, attempt, gold lost), `level_up`, `craft`, `gold_spend` (sink shop/potion/buyback/craft/respec), `respec`, `tower_floor`, `play` (active seconds per hero and day), and `snapshot` (level, gear in both weapon sets, stats, skills, resists, counters; routine ones every 5 min replace the unsent older one).
+- **Play time:** active only: the app visible and an input within the last 2 minutes. Kept per local day, per hero and for the account (`tele.playToday()`, `tele.playByDay()`).
+- Tests: `tests/v192.test.ts`, `scripts/v192-shots.mjs` (screenshots/v192). SW cache v46.
+
 ## v1.9.1: Weapon reach that fits the weapon
 
 - Melee reach is a data-driven property of every weapon type (`ItemBase.reach`, tiles): throwing knife 0.70, wand 0.75, throwing axe 0.85, sword/axe/mace 0.95 (unchanged), javelin 1.15 (unchanged), quarterstaff and battle staff 1.25, Great Sword 1.35, spear 1.50 (still the longest). Unarmed is 0.80. A hit lands at `reach + other radius + hero radius` (0.28), the same shape as a monster starting its swing. Bash, Frenzy, Double Swing, Jab, Fend, Whirlwind and the rest use the weapon in the swinging hand (AoE uses the longer of the two).

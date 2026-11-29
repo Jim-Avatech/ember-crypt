@@ -1865,7 +1865,7 @@ export class Ui {
     const statsBox = st
       ? `<div class="statsbox"><b>📊 Play stats</b>
           <button class="toggle ${st.enabled() ? "on" : ""}" data-act="stats-toggle" role="switch" aria-checked="${st.enabled()}">
-            <span class="tl">Record my play stats<small>Off unless you turn it on</small></span><span class="sw"><i></i></span>
+            <span class="tl">Record my play stats<small>${st.enabled() ? "On: stored on this device only" : "Off unless you turn it on"}</small></span><span class="sw"><i></i></span>
           </button>
           <div class="saved-at">Records how you play (time played, floors, deaths, kills, crafts, gold, your gear and skills) so the game can be balanced. No name, email or location. For now it is only stored on this device, and nothing is sent anywhere. Before any version starts sending it, you will be asked again.</div>
           ${st.enabled() ? `<div class="saved-at" id="statsinfo">${esc(st.info())}</div><div class="srow2"><button class="gbtn dim" data-act="stats-clear">Clear stored stats</button></div>` : ""}
