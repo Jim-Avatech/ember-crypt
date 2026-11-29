@@ -201,7 +201,7 @@ for (const [engine, ename] of [[chromium, "chromium"], [webkit, "webkit"]]) {
   // ---- the dashboard without any account
   await ev(() => { __ec.ui.close(); location.hash = "#/admin"; });
   await page.waitForTimeout(1200);
-  C("not joined: Locked, asks to join first", /Locked/.test(await ev(() => document.querySelector("#admin")?.innerText ?? "")) && /Join with your invite code/.test(await ev(() => document.querySelector("#admin")?.innerText ?? "")));
+  C("not joined: Locked, asks to join first", /Locked/.test(await ev(() => document.querySelector("#admin")?.innerText ?? "")) && /join with your invite code/i.test(await ev(() => document.querySelector("#admin")?.innerText ?? "")));
   await page.locator("#ad-x").tap();
 
   if (!LIVE) {

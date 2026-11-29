@@ -3,6 +3,13 @@
 A small Diablo II–style isometric action RPG for phones, played in landscape. Play it at
 **https://jim-avatech.github.io/ember-crypt/** (on iPhone: Share → Add to Home Screen for full screen).
 
+## v1.10.1: Dashboard access check (fix)
+
+- Bug report: a player marked admin in SQL still saw Locked. From the API logs, his phone made no `whoami` / `admin_*` call at all after joining (only `ingest_events`): the page never asked. Causes in code: the Locked screens had no Try again, Settings only showed the 📊 Dashboard button from the stored `account.admin` (refreshed only when an ingest answered), and a Home Screen app and Safari keep separate storage (a browser that never joined says "Locked" without a server call).
+- Fix: the dashboard always asks the server on open (`whoami`, then the `admin_*` reads); Settings → Play stats re-asks whenever it is shown and redraws when the admin flag changed; the Locked page has Try again and shows the reason (not joined here / server says not admin / offline / forbidden), the account and the time checked.
+- Server: migration `20261129110000_last_seen_checks.sql` makes `whoami` and every `admin_*` call bump `players.last_seen`, so a check from a device is visible. `is_admin` is untouched.
+- Tests: `tests/v1101.test.ts`, `scripts/v1101-shots.mjs` (screenshots/v1101). SW cache v48.
+
 ## v1.10: Share stats with friends (invite code + nickname) and the developer dashboard
 
 Free Supabase project (no paid features, **cloud saves stay off**: `src/cloud.ts` is untouched and the build blanks `VITE_SUPABASE_*`). Plan: the Page "Ember Crypt: player metrics dashboard plan".

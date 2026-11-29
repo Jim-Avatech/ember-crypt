@@ -133,6 +133,8 @@ export interface UiHooks {
       join(code: string, nickname: string): Promise<string | null>;
       rename(nickname: string): Promise<string | null>;
       setSharing(on: boolean): void;
+      /** ask the server who we are (admin flag, nickname); true = what Settings shows has changed */
+      refresh(): Promise<boolean>;
       deleteMine(): Promise<string | null>;
       dashboard(): void;
     };
@@ -492,6 +494,7 @@ export class Ui {
     this.hooks.click();
     this.viewAlt = false;
     this.openTab = tab;
+    if (tab === "settings") this.mxChecked = 0; // opening Settings asks the server again (v1.10.1)
     this.confirmReset = false;
     this.sel = null;
     this.input.reset();
@@ -715,6 +718,7 @@ export class Ui {
         return;
       case "tab":
         this.openTab = el.dataset.tab as PanelTab;
+        if (this.openTab === "settings") this.mxChecked = 0;
         this.sel = null;
         this.respecAsk = null;
         this.confirmReset = false;
@@ -2023,6 +2027,16 @@ export class Ui {
   private mxMode: "" | "join" | "rename" | "delete" = "";
   private mxMsg = "";
   private mxBusy = false;
+  private mxChecked = 0;
+  /** v1.10.1: ask the server about this account whenever Play stats is shown (so a new admin flag appears), then redraw if it changed */
+  private checkShare(sh: NonNullable<NonNullable<UiHooks["stats"]>["share"]>) {
+    const now = Date.now();
+    if (now - this.mxChecked < 5000 || this.mxBusy) return;
+    this.mxChecked = now;
+    void sh.refresh().then((changed) => {
+      if (changed && this.openTab === "settings") this.renderPanel();
+    });
+  }
   private shareHtml(sh: NonNullable<NonNullable<UiHooks["stats"]>["share"]>): string {
     const s = sh.state();
     const busy = this.mxBusy ? " disabled" : "";
@@ -2030,6 +2044,7 @@ export class Ui {
       `<div class="srow2 mxform">${kind === "join" ? `<input id="mx-code" class="codebox" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" placeholder="Invite code" aria-label="Invite code"/>` : ""}<input id="mx-nick" class="codebox" autocomplete="off" maxlength="20" placeholder="Nickname" aria-label="Nickname" value="${esc(kind === "rename" ? s.nickname : "")}"/></div>
        <div class="srow2"><button class="gbtn" data-act="${kind === "join" ? "mx-join" : "mx-rename"}"${busy}>${kind === "join" ? "Agree and join" : "Save nickname"}</button><button class="gbtn dim" data-act="mx-cancel"${busy}>Cancel</button></div>`;
     let h = `<div class="mxbox"><b>Share with the developer</b>`;
+    if (s.joined) this.checkShare(sh);
     if (!s.joined) {
       if (this.mxMode === "join")
         h += `<div class="saved-at">If you agree, your play stats (the list above, including your gear and skills) are sent to the game&rsquo;s private stats server under the nickname you pick. No email, name or location. Only the developer can see them. You can stop sharing or delete what was sent here at any time. Friends only: you need an invite code.</div>${form("join")}`;

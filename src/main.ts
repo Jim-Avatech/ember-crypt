@@ -172,6 +172,11 @@ const ui = new Ui(app, () => game, input, settings, {
             syncSender();
             return null;
           },
+          refresh: async () => {
+            const was = mclient.account?.admin === true;
+            const r = await mclient.refresh();
+            return r.ok ? r.account.admin !== was : !mclient.joined; // true = what Settings shows changed
+          },
           dashboard: () => {
             location.hash = "#/admin";
           },
@@ -715,7 +720,10 @@ function route() {
               who: () => ({ joined: mclient.joined, admin: mclient.account?.admin === true, nickname: mclient.account?.nickname ?? "" }),
               refresh: async () => {
                 const r = await mclient.refresh();
-                return r.ok ? (r.account.admin ? ("admin" as const) : ("notadmin" as const)) : r.error === "offline" ? ("offline" as const) : ("notadmin" as const);
+                if (r.ok) return r.account.admin ? { state: "admin" as const, detail: "admin" } : { state: "notadmin" as const, detail: "whoami: admin=false" };
+                if (r.error === "offline") return { state: "offline" as const, detail: "offline" };
+                if (r.error === "bad_key") return { state: "unjoined" as const, detail: "key not recognised (join again)" };
+                return { state: "error" as const, detail: r.error };
               },
               call: (fn: "admin_overview" | "admin_players" | "admin_hero" | "admin_balance", args?: Record<string, unknown>) => mclient.admin<any>(fn, args).then((r) => (r.ok ? { ok: true as const, data: r.data } : r)),
             }

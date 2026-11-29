@@ -10,6 +10,13 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.10.1",
+    title: "Dashboard access check",
+    notes: [
+      "Fix: the developer dashboard now asks the server every time it opens (and whenever Settings → Play stats is shown), so a freshly granted admin account is recognised without rejoining. The Locked page always has Try again and says why it is locked (no account on this device, not an admin, offline).",
+    ],
+  },
+  {
     version: "1.10",
     title: "Share your stats with friends",
     notes: [

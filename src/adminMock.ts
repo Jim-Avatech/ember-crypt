@@ -66,7 +66,7 @@ export function mockApi(mode: string): AdminApi {
   const admin = mode !== "locked";
   return {
     who: () => ({ joined: true, admin, nickname: "Tess" }),
-    refresh: async () => (admin ? "admin" : "notadmin"),
+    refresh: async () => (admin ? { state: "admin" as const, detail: "admin" } : { state: "notadmin" as const, detail: "not an admin" }),
     call: async (fn) => (admin ? { ok: true, data: DATA[fn] } : { ok: false, error: "forbidden" }),
   };
 }

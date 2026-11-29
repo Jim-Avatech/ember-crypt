@@ -13,8 +13,8 @@ import { SKILL_BY_ID } from "./data/skills";
 export interface AdminApi {
   /** what this device knows (the server has the final say) */
   who(): { joined: boolean; admin: boolean; nickname: string };
-  /** ask the server who we are */
-  refresh(): Promise<"admin" | "notadmin" | "offline">;
+  /** ask the server who we are. state: admin | notadmin | offline | unjoined (no account here, or the server no longer knows the key) | error */
+  refresh(): Promise<{ state: "admin" | "notadmin" | "offline" | "unjoined" | "error"; detail: string }>;
   call(fn: "admin_overview" | "admin_players" | "admin_hero" | "admin_balance", args?: Record<string, unknown>): Promise<{ ok: true; data: any } | { ok: false; error: string }>;
 }
 export interface AdminDeps {
@@ -112,7 +112,10 @@ export function openAdmin(deps: AdminDeps) {
   let plFilter = "";
   let sort = "level";
   let isAdmin = false;
-  let locked: "none" | "join" | "notadmin" | "offline" = "none";
+  let locked: "none" | "join" | "notadmin" | "offline" | "error" = "none";
+  /** what the server (or this device) actually said, shown on the Locked page so a refusal can be debugged */
+  let why = "";
+  let checkedAt = "";
   const argsVer = () => (ver ? { p_ver: ver } : {});
 
   const close = () => {
@@ -127,15 +130,20 @@ export function openAdmin(deps: AdminDeps) {
   }
 
   function drawLocked() {
+    const nick = api?.who().nickname ?? "";
     const msg =
       locked === "join"
-        ? "This page is for the developer. Join with your invite code in Settings → Play stats first."
+        ? "Not joined on this device. If you joined in another browser or the Home Screen app, open the dashboard there (each keeps its own data). Otherwise join with your invite code in Settings → Play stats."
         : locked === "offline"
           ? "Couldn't reach the stats server. Check your connection and try again."
-          : "This page is for the developer. Your account isn't an admin, so the server won't show you any stats.";
-    root.innerHTML = `${head("locked")}<div class="body"><div class="lock"><b>🔒 Locked</b><p>${esc(msg)}</p>${locked === "offline" ? `<button id="ad-ref">Try again</button>` : ""}</div></div>`;
+          : locked === "error"
+            ? "The stats server gave an unexpected answer."
+            : "This page is for the developer. The server says this account isn't an admin, so it won't show any stats. If you were just made an admin, tap Try again.";
+    root.innerHTML = `${head("locked")}<div class="body"><div class="lock"><b>🔒 Locked</b><p>${esc(msg)}</p><p class="muted">${esc([nick ? `Account: ${nick}` : "No account on this device", checkedAt ? `checked ${checkedAt}` : "", why ? `server: ${why}` : ""].filter(Boolean).join(" · "))}</p><button id="ad-retry">Try again</button></div></div>`;
     wire();
   }
+
+  const stamp = () => new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit" });
 
   async function load(force = false) {
     if (!api) {
@@ -152,13 +160,17 @@ export function openAdmin(deps: AdminDeps) {
       if (!w.joined) {
         busy = false;
         locked = "join";
+        why = "no account";
+        checkedAt = stamp();
         return drawLocked();
       }
       const who = await api.refresh();
-      isAdmin = who === "admin";
+      checkedAt = stamp();
+      why = who.detail;
+      isAdmin = who.state === "admin";
       if (!isAdmin) {
         busy = false;
-        locked = who === "offline" ? "offline" : api.who().joined ? "notadmin" : "join";
+        locked = who.state === "offline" ? "offline" : who.state === "unjoined" ? "join" : who.state === "error" ? "error" : "notadmin";
         return drawLocked();
       }
     }
@@ -172,6 +184,8 @@ export function openAdmin(deps: AdminDeps) {
       if (e === "forbidden") {
         isAdmin = false;
         locked = "notadmin";
+        why = "forbidden";
+        checkedAt = stamp();
         return drawLocked();
       }
       err = e === "offline" ? "Couldn't reach the stats server." : `The server said: ${e}`;
@@ -331,6 +345,7 @@ export function openAdmin(deps: AdminDeps) {
   function wire() {
     root.querySelector("#ad-x")?.addEventListener("click", close);
     root.querySelector("#ad-ref")?.addEventListener("click", () => void load(true));
+    root.querySelector("#ad-retry")?.addEventListener("click", () => void load(true));
     root.querySelector<HTMLSelectElement>("#ad-ver")?.addEventListener("change", (e) => {
       ver = (e.target as HTMLSelectElement).value;
       void load();
@@ -362,5 +377,5 @@ export function openAdmin(deps: AdminDeps) {
   root.addEventListener("keydown", (e) => {
     if (e.key === "Escape") close();
   });
-  void load();
+  void load(true); // always ask the server on open: an admin flag set a moment ago counts
 }
