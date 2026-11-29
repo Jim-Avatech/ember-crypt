@@ -67,7 +67,7 @@ const CSS = `
 #admin .scroll{overflow-x:auto}
 #admin .bar{display:inline-block;height:8px;background:#b0502c;border-radius:2px;vertical-align:middle;min-width:1px}
 #admin .bar.g{background:#8a7a3a}
-#admin .muted{color:#8a7c60}
+#admin .muted{color:#8a7c60;font-size:inherit}
 #admin .lock{max-width:560px;margin:24px auto;text-align:center;padding:16px;border:1px solid #3a2e1e;border-radius:8px;background:#14100c}
 #admin .lock b{font:normal 22px var(--serif);color:var(--gold2);display:block;margin-bottom:6px}
 #admin .days{display:flex;align-items:flex-end;gap:3px;height:70px;margin:4px 0 2px}
@@ -78,8 +78,8 @@ const CSS = `
 #admin .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media (max-width:640px){#admin .row2{grid-template-columns:1fr}}
 #admin .modal{position:absolute;inset:0;background:#0d0a07;display:flex;flex-direction:column;z-index:2}
-#admin .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 12px}
-#admin .grid div{display:flex;justify-content:space-between;border-bottom:1px solid #261d12;padding:1px 0}
+#admin .kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 12px}
+#admin .kv div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #261d12;padding:1px 0}
 #admin .item{padding:3px 0;border-bottom:1px solid #261d12}
 #admin .item b{font-weight:normal;color:#8ab4ff}
 #admin .item b.n{color:#e8d9a0}
@@ -277,9 +277,9 @@ export function openAdmin(deps: AdminDeps) {
     const eq = Object.entries((s.equip ?? {}) as Record<string, any>);
     const alt = Object.entries((s.alt ?? {}) as Record<string, any>);
     const life = s.life ?? {};
-    return `<div class="grid">${g("Class", clsName(h.cls))}${g("Level", h.level)}${g("Max floor", h.max_floor)}${g("Tower best", h.tower_best)}${g("Game version", h.ver)}${g("Snapshot", ago(h.snapshot_at))}</div>
-      <h2>Stats</h2><div class="grid">${g("Strength", st.str)}${g("Dexterity", st.dex)}${g("Vitality", st.vit)}${g("Energy", st.ene)}${g("Life", s.hp)}${g("Mana", s.mana)}${g("Defense", s.def)}${g("Attack rating", s.ar)}${g("Damage", Array.isArray(s.dmg) ? `${fmt(s.dmg[0])}–${fmt(s.dmg[1])}` : "–")}${g("DPS", fmt(s.dps))}${g("Fire / Cold", `${num(res.fire)} / ${num(res.cold)}`)}${g("Light / Poison", `${num(res.light)} / ${num(res.poison)}`)}${g("Magic find", s.mf)}${g("Gold find", s.gf)}${g("Unspent points", `${num(s.stat_points)} stat · ${num(s.skill_points)} skill`)}${g("Gold", `${fmt(s.gold)} (+${fmt(s.stash_gold)} stash)`)}</div>
-      <h2>Lifetime</h2><div class="grid">${g("Kills", fmt(s.kills))}${g("Deaths", fmt(life.deaths))}${g("Boss kills", fmt(life.bossKills))}${g("Crafts", fmt(life.crafts))}${g("Gold spent", fmt(life.goldSpent))}</div>
+    return `<div class="kv">${g("Class", clsName(h.cls))}${g("Level", h.level)}${g("Max floor", h.max_floor)}${g("Tower best", h.tower_best)}${g("Game version", h.ver)}${g("Snapshot", ago(h.snapshot_at))}</div>
+      <h2>Stats</h2><div class="kv">${g("Strength", st.str)}${g("Dexterity", st.dex)}${g("Vitality", st.vit)}${g("Energy", st.ene)}${g("Life", s.hp)}${g("Mana", s.mana)}${g("Defense", s.def)}${g("Attack rating", s.ar)}${g("Damage", Array.isArray(s.dmg) ? `${fmt(s.dmg[0])}–${fmt(s.dmg[1])}` : "–")}${g("DPS", fmt(s.dps))}${g("Fire / Cold", `${num(res.fire)} / ${num(res.cold)}`)}${g("Light / Poison", `${num(res.light)} / ${num(res.poison)}`)}${g("Magic find", s.mf)}${g("Gold find", s.gf)}${g("Unspent points", `${num(s.stat_points)} stat · ${num(s.skill_points)} skill`)}${g("Gold", `${fmt(s.gold)} (+${fmt(s.stash_gold)} stash)`)}</div>
+      <h2>Lifetime</h2><div class="kv">${g("Kills", fmt(s.kills))}${g("Deaths", fmt(life.deaths))}${g("Boss kills", fmt(life.bossKills))}${g("Crafts", fmt(life.crafts))}${g("Gold spent", fmt(life.goldSpent))}</div>
       <div class="row2"><div><h2>Skills<small>${skills.length}</small></h2>${skills.map(([id, lv]) => `<div class="item">${esc(SKILL_BY_ID[id]?.name ?? id)} <span class="muted">level ${num(lv)}</span></div>`).join("") || `<span class="muted">none</span>`}</div>
       <div><h2>Equipment</h2>${eq.map(([k, v]) => itemHtml(k, v)).join("") || `<span class="muted">nothing</span>`}${alt.length ? `<h2>Other weapon set</h2>${alt.map(([k, v]) => itemHtml(k, v)).join("")}` : ""}</div></div>
       <div class="row2"><div><h2>Recent deaths</h2>${((d.recent_deaths ?? []) as any[]).map((x) => `<div class="item">Floor ${num(x.floor)} · Lv ${num(x.lvl)} · ${esc(x.cause ?? "?")}${x.elem ? ` <span class="muted">(${esc(x.elem)})</span>` : ""} <span class="muted">${ago(x.ts)}</span></div>`).join("") || `<span class="muted">none</span>`}</div>

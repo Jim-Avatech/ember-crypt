@@ -66,7 +66,7 @@ for (const [engine, ename] of [[chromium, "chromium"], [webkit, "webkit"]]) {
   await ev(() => { __ec.game.goTown(); __ec.ui.open("settings"); });
   await page.waitForTimeout(400);
   const box = await ev(() => document.querySelector(".statsbox")?.innerText ?? "");
-  C("Settings has a Play stats box, off, with the plain wording", /Play stats/.test(box) && /Record my play stats/.test(box) && /nothing is sent anywhere/i.test(box) && /asked again/i.test(box) && !/Clear stored stats/.test(box), box.slice(0, 200).replace(/\s+/g, " "));
+  C("Settings has a Play stats box, off, with the plain wording", /Play stats/.test(box) && /Record my play stats/.test(box) && /stays on this device/i.test(box) && !/Clear stored stats/.test(box), box.slice(0, 200).replace(/\s+/g, " "));
   C("the toggle reads off", (await ev(() => document.querySelector('[data-act="stats-toggle"]')?.getAttribute("aria-checked"))) === "false");
   await ev(() => document.querySelector(".statsbox")?.scrollIntoView({ block: "center" }));
   await page.waitForTimeout(250);
@@ -98,7 +98,7 @@ for (const [engine, ename] of [[chromium, "chromium"], [webkit, "webkit"]]) {
   const q = await ev(() => __ec.tele.peek());
   const types = q.map((e) => e.type);
   for (const t of ["session_start", "floor_enter", "kills", "floor_leave", "level_up", "snapshot"]) C(`queued: ${t}`, types.includes(t), types.join(","));
-  C("every event carries the game version and the same hero id", q.filter((e) => e.type !== "session_start").every((e) => e.ver === "1.9.2" && e.hid === id1) && q.every((e) => e.ver === "1.9.2"), "");
+  C("every event carries the game version and the same hero id", q.filter((e) => e.type !== "session_start").every((e) => /^1\.(9\.2|10)/.test(e.ver) && e.hid === id1) && q.every((e) => /^1\.(9\.2|10)/.test(e.ver)), "");
   const leave = q.find((e) => e.type === "floor_leave");
   C("floor_leave has time and kills", leave && leave.d.dur_s > 2 && leave.d.kills === 5 && leave.floor === 1, JSON.stringify(leave?.d));
   const snap = q.filter((e) => e.type === "snapshot").at(-1);

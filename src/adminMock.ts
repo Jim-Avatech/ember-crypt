@@ -57,7 +57,7 @@ const DATA: Record<string, any> = {
     ok: true, nickname: "Tess", hero: { hid: "h1", name: "Ragnar", cls: "barbarian", level: 31, max_floor: 17, tower_best: 4, ver: "1.10", snapshot_at: new Date().toISOString() },
     snapshot: SNAP,
     play_by_day: [4, 3, 2, 1, 0].map((b) => ({ day: day(b), s: 1800 + b * 600 })),
-    recent_deaths: [{ ts: Date.now() - 3600000, floor: 14, lvl: 30, cause_name: "Bone Archer", elem: "phys" }, { ts: Date.now() - 9000000, floor: 13, lvl: 30, cause_name: "Cinder Imp", elem: "fire" }],
+    recent_deaths: [{ ts: Date.now() - 3600000, floor: 14, lvl: 30, cause: "Bone Archer", elem: "phys" }, { ts: Date.now() - 9000000, floor: 13, lvl: 30, cause: "Cinder Imp", elem: "fire" }],
   },
 };
 
