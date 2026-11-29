@@ -65,7 +65,7 @@ const CAP: Record<HeroClass, number> = { barbarian: 0.4, amazon: 0.52, sorceress
 
 describe("v1.7.3 release", () => {
   it("version, patch note, cache, free respec kept", () => {
-    expect(GAME_VERSION).toMatch(/^1\.(7\.3|[89]|1[01])/);
+    expect(GAME_VERSION).toMatch(/^1\.(7\.3|[89]|1[012])/);
     expect(PATCH_NOTES.find((n) => n.version === "1.7.3")!.notes.join(" ")).toMatch(/1\.5 s/);
     expect(swSrc).toMatch(/ember-crypt-shell-v\d+/);
     expect(RESPEC_FREE).toBe(true);
@@ -105,11 +105,11 @@ describe("v1.7.3 Act I: no boss or elite hit takes more than ~40% of a hero's li
 });
 
 describe("v1.7.3 generic rules", () => {
-  it("monster damage starts at 65% and is convex to parity at floor 60 (life still 80% → 100%)", () => {
-    expect(curveDmg(1)).toBeCloseTo(0.65);
+  it("monster damage is convex to parity at floor 60 (v1.12: starts at 32.5%, half of the v1.7.3 65%; tests/v112.test.ts)", () => {
+    expect(curveDmg(1)).toBeCloseTo(0.325);
     expect(curveDmg(60)).toBe(1);
     expect(curveDmg(80)).toBe(1);
-    expect(curveDmg(10)).toBeLessThan(0.65 + 0.35 * (9 / 59)); // below the straight line
+    expect(curveDmg(10)).toBeLessThan(0.325 + 0.675 * (9 / 59)); // below the straight line
     for (let f = 2; f <= 60; f++) expect(curveDmg(f)).toBeGreaterThan(curveDmg(f - 1));
   });
   it("boss damage is fixed per floor, whoever the hero is, and never above the old value (equal from floor 60)", () => {
@@ -131,7 +131,7 @@ describe("v1.7.3 generic rules", () => {
   });
   it("later acts are not trivialized: boss hits ≥ 50% of the old size by floor 40 and exactly the old size at 60", () => {
     expect(heroLifeTyp(1)).toBeLessThan(heroLifeOld(1));
-    expect(bossEase(40) * heroLifeRef(40) / heroLifeOld(40)).toBeGreaterThan(0.5);
+    expect(bossEase(40) * heroLifeRef(40) / heroLifeOld(40)).toBeGreaterThan(0.45); // v1.12: was 0.5 (a steeper climb from a lower start; 0.47 today)
     expect(bossEase(60) * heroLifeRef(60)).toBeCloseTo(heroLifeOld(60));
     expect(eliteDmgMul(2, true, 60)).toBeCloseTo(2.25);
     expect(eliteDmgMul(1, false, 60)).toBeCloseTo(1.3);

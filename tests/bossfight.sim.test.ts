@@ -87,8 +87,8 @@ it("v0.9.4 bosses: hit a stationary on-level hero ~75-85% of the time for 5-25% 
     console.log(`bossfight ${JSON.stringify(r)}`);
     expect(r.hitRate).toBeGreaterThanOrEqual(70);
     expect(r.hitRate).toBeLessThanOrEqual(90);
-    // v1.7.3: Act I bosses average 5-25% of a typical geared hero's life, easing back up to the old 22-40% by floor 60
-    expect(r.avgHitPct).toBeGreaterThanOrEqual(f >= 60 ? 22 : f <= 20 ? 5 : 10);
+    // v1.7.3: Act I bosses averaged 5-25% (v1.12: 2.5-12.5%, half) of a typical geared hero's life, easing back up to the old 22-40% by floor 60
+    expect(r.avgHitPct).toBeGreaterThanOrEqual(f >= 60 ? 22 : f <= 20 ? 2 : 10); // v1.12: Act I boss hits are half of v1.7.3's (floor 1 ≈ 3%)
     expect(r.avgHitPct).toBeLessThanOrEqual(f >= 60 ? 40 : f <= 20 ? 25 : 40);
     expect(r.slamPct).toBeGreaterThan(r.avgHitPct); // the telegraphed slam is the big hit
     if (f % 20 === 0) expect(r.mods).toBe("fast+stone");

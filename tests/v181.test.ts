@@ -42,9 +42,9 @@ function beatKharos(g: Game) {
 
 describe("v1.8.1 release", () => {
   it("version, patch note, cache v42+", () => {
-    expect(GAME_VERSION).toMatch(/^1\.(8\.1|9|1[01])/);
+    expect(GAME_VERSION).toMatch(/^1\.(8\.1|9|1[012])/);
     expect(PATCH_NOTES.find((n) => n.version === "1.8.1")!.notes.join(" ")).toMatch(/Endless Tower/);
-    expect(swSrc).toMatch(/ember-crypt-shell-v4[2-9]/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(4[2-9]|[5-9][0-9])/);
   });
 });
 

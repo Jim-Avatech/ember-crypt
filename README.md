@@ -3,6 +3,12 @@
 A small Diablo II–style isometric action RPG for phones, played in landscape. Play it at
 **https://jim-avatech.github.io/ember-crypt/** (on iPhone: Share → Add to Home Screen for full screen).
 
+## v1.12: A gentler start, a steeper climb
+
+- **Early game about half as hard.** On floor 1 monster life is x0.40 (was 0.80), monster damage x0.325 (was 0.65) and boss hits x0.225 of the old size (was 0.45, flat through Act I). Elites multiply a monster's hit, so they halve with it (`eliteDmgMul` is unchanged). Every class: the curve reads only the floor.
+- **Shape:** `curveHp` = 0.4 + 0.6·t^1.3, `curveDmg` = 0.325 + 0.675·t^1.6 with t = (floor-1)/59 (both convex), parity (1.0) at floor 60 exactly as before. `bossEase` is 0.225 through Act I then linear to 1 at floor 60. Floors 60-80 (Act IV), Act V, the Sanctum and the Tower use exactly the old numbers. Telegraphs (slam warning, wind-up, bolt fan) are untouched. Drops, monster density, XP, saves (`SAVE_VERSION` 7) and cloud saves (off) are untouched.
+- Tests: `tests/v112.test.ts` (new starts, monotonic and convex, exact parity at 60-80, Act V / Sanctum / Tower multipliers, class-independence); `tests/v11.test.ts`, `tests/v173.test.ts`, `tests/bossfight.sim.test.ts` and `tests/v17balance.test.ts` updated for the new starts. `npx vite-node scripts/v112-curve-report.ts` prints the before/after table. SW cache v50.
+
 ## v1.11: Nickname only, stats are part of the game, and a dashboard that works on iPhone
 
 - **No invite code, no share consent.** Playing sends your stats (`CONSENT_VERSION = 3`, `src/telemetry.ts`). The only step is a **nickname** (2-20 chars, unique ignoring case): asked once, a few seconds into the first play, in a small top-aligned prompt (`src/nickPrompt.ts`) with *Start* and *Not now* (it asks again after 12 h, never nags in the same session, never after someone stops sharing). Until a nickname exists, events wait on the device. Settings → Play stats: *Share my play stats* switch (off = nothing recorded or sent, queue wiped, and it stays off), change nickname, *Dashboard*, *Delete my shared data*. Someone who turned stats off earlier stays off; someone who joined with the invite keeps working (one-time note).

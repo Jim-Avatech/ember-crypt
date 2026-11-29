@@ -21,7 +21,8 @@ describe("v1.7 clear pace with base spell damage", () => {
       expect(sorc, `level ${L}`).toBeLessThanOrEqual(1.3 * Math.max(barb, ama));
       expect(sorc, `level ${L}`).toBeGreaterThanOrEqual(0.6 * Math.min(barb, ama));
       // (clear time moves in whole casts per kill, so at 30 and 60 the gap can vanish; the DPS table shows it exactly)
-      if (L === 10) expect(sword, `sword level ${L}`).toBeGreaterThan(sorc * 1.3);
+      // v1.12: monsters have about half the life at level 10 (floor ~9), so kills take one cast either way and the clear-time gap vanishes (the DPS table shows it exactly)
+      if (L === 10) expect(sword, `sword level ${L}`).toBeGreaterThanOrEqual(sorc * 0.97);
       if (L === 30) expect(sword, `sword level ${L}`).toBeGreaterThanOrEqual(sorc * 0.97);
       if (L === 10 || L === 30) expect(allEne, `all Energy level ${L}`).toBeLessThanOrEqual(sorc * 1.05);
     }

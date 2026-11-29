@@ -21,17 +21,17 @@ type Mon = Game["monsters"][number];
 const priv = (g: Game) => g as unknown as { kill(m: Mon): void; aggroPack(m: Mon): void; startThrow(s: string | null, h: number[], d: ReturnType<Game["derived"]>): void };
 
 describe("v1.1 difficulty curve", () => {
-  it("floor 1 is 80% life (v1.7.3: 65% damage), rising to 100% at floor 60 and after", () => {
-    expect(GAME_VERSION).toMatch(/^1\.(9|1[01])/);
+  it("floor 1 is 40% life and 32.5% damage (v1.12: half of v1.7.3's 80% / 65%), rising to 100% at floor 60 and after", () => {
+    expect(GAME_VERSION).toMatch(/^1\.(9|1[012])/);
     expect(CURVE_END).toBe(60);
-    expect(curveHp(1)).toBeCloseTo(0.8);
-    expect(curveDmg(1)).toBeCloseTo(0.65); // v1.7.3 (was 0.9)
+    expect(curveHp(1)).toBeCloseTo(0.4); // v1.12 (was 0.8 in v1.1-v1.11)
+    expect(curveDmg(1)).toBeCloseTo(0.325); // v1.12 (v1.7.3: 0.65, v1.1: 0.9)
     expect(curveHp(60)).toBe(1);
     expect(curveDmg(60)).toBe(1);
     for (const f of [61, 70, 80]) expect([curveHp(f), curveDmg(f)]).toEqual([1, 1]);
-    // life is linear; v1.7.3 damage is convex (exponent 1.6), always below the old straight line
-    expect(curveHp(30.5)).toBeCloseTo(0.9);
-    expect(curveDmg(30.5)).toBeLessThan(0.9 + 0.1 * (29.5 / 59));
+    // v1.12: life (exponent 1.3) and damage (exponent 1.6) are both convex, always below the straight line to parity
+    expect(curveHp(30.5)).toBeLessThan(0.4 + 0.6 * (29.5 / 59));
+    expect(curveDmg(30.5)).toBeLessThan(0.325 + 0.675 * (29.5 / 59));
     for (let f = 2; f <= 60; f++) expect(curveDmg(f)).toBeGreaterThan(curveDmg(f - 1));
     for (let f = 2; f <= 60; f++) expect(curveHp(f)).toBeGreaterThan(curveHp(f - 1));
   });
@@ -80,7 +80,7 @@ describe("v1.1 difficulty curve", () => {
     expect(exact / n).toBeGreaterThan(0.8); // everything but the elites is exactly ×curveDmg
     // floor 1 monsters really are easier
     const life = (s: Snap, f: number) => s[f].mons.reduce((a, m) => a + m[1], 0);
-    expect(life(now, 1) / life(old, 1)).toBeCloseTo(0.8, 1);
+    expect(life(now, 1) / life(old, 1)).toBeCloseTo(0.4, 1);
   });
 });
 

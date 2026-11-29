@@ -37,7 +37,7 @@ export const MON_HP = 1.69; // v0.9.3: +30% on v0.9.2's 1.3
 export const MON_DMG = 1.875; // v0.9.3: +50% on v0.9.2's 1.25
 /**
  * v1.1 difficulty curve: monster life and damage start lower and rise in a straight line to exactly today's values
- * at floor CURVE_END (end of Act III); floors CURVE_END..80 are unchanged. Floor 1 = life x0.80, damage x0.90.
+ * at floor CURVE_END (end of Act III); floors CURVE_END..80 are unchanged. v1.12: floor 1 = life x0.40, damage x0.325 (half of v1.7.3), both convex.
  * Boss life follows the curve; boss damage is set per floor from the on-level hero's life (bossUp), not from this.
  */
 /** v1.1: weapons that lean toward each class (drops, and Hilde's guaranteed magic weapon). */
@@ -59,9 +59,11 @@ export const ACT_MONSTER_MULT = [1, 1.427, 1.719, 2.211, 3.2];
 /** v1.4: the added packs never fill a room past this many monsters per open tile. */
 export const ROOM_CROWD = 0.6;
 export const CURVE_END = 60;
-export const CURVE_HP0 = 0.8;
-/** v1.7.3: damage starts lower (was 0.9) and climbs along a convex curve (exponent CURVE_DMG_POW) to parity at CURVE_END. */
-export const CURVE_DMG0 = 0.65;
+/** v1.12: life starts at half of v1.7.3's 0.8 and climbs along a mild convex curve (exponent CURVE_HP_POW) to parity at CURVE_END. */
+export const CURVE_HP0 = 0.4;
+export const CURVE_HP_POW = 1.3;
+/** v1.12: damage starts at half of v1.7.3's 0.65 (was 0.9 before that) and climbs along a convex curve (exponent CURVE_DMG_POW) to parity at CURVE_END. */
+export const CURVE_DMG0 = 0.325;
 export const CURVE_DMG_POW = 1.6;
 const curveAt = (f: number, start: number, pow = 1) =>
   f >= CURVE_END ? 1 : start + (1 - start) * Math.pow((Math.max(1, f) - 1) / (CURVE_END - 1), pow);
@@ -81,7 +83,7 @@ export const TOWER_HP_GROWTH = 1.04;
 export const TOWER_DMG_GROWTH = 1.025;
 export const postHp = (floor: number) => postAt(floor, ACT5_HP) * TOWER_HP_GROWTH ** towerLevel(floor);
 export const postDmg = (floor: number) => postAt(floor, ACT5_DMG) * TOWER_DMG_GROWTH ** towerLevel(floor);
-export const curveHp = (floor: number) => curveAt(floor, CURVE_HP0) * postHp(floor);
+export const curveHp = (floor: number) => curveAt(floor, CURVE_HP0, CURVE_HP_POW) * postHp(floor);
 export const curveDmg = (floor: number) => curveAt(floor, CURVE_DMG0, CURVE_DMG_POW) * postDmg(floor);
 /** v1.7.3: 0 at floor `from`, 1 at floor `to`, straight line between (used to ease the early game off toward parity) */
 export const floorTaper = (floor: number, from: number, to: number) => Math.max(0, Math.min(1, (floor - from) / (to - from)));
@@ -106,8 +108,8 @@ export const heroLifeRef = (floor: number) => {
   const t = floorTaper(floor, BOSS_REAL_ACTS, CURVE_END);
   return heroLifeTyp(floor) + (heroLifeOld(floor) - heroLifeTyp(floor)) * t;
 };
-/** v1.7.3: boss hits are this share of what they were, flat through Act I, then rising to 1 at floor CURVE_END (parity). */
-export const BOSS_EASE0 = 0.45;
+/** v1.7.3: boss hits are this share of what they were, flat through Act I, then rising to 1 at floor CURVE_END (parity). v1.12: Act I's share is half of v1.7.3's 0.45. */
+export const BOSS_EASE0 = 0.225;
 export const bossEase = (floor: number) => BOSS_EASE0 + (1 - BOSS_EASE0) * floorTaper(floor, BOSS_REAL_ACTS, CURVE_END);
 export const bossHitShare = (floor: number) =>
   (isFinalLevel(floor) ? 0.38 : 0.3 + (0.05 * (levelInAct(floor) - 1)) / Math.max(1, LEVELS_PER_ACT - 2)) * bossEase(floor) * postDmg(floor) * (isSanctum(floor) ? BIG_BOSS_HIT : 1);

@@ -10,6 +10,15 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.12",
+    title: "A gentler start, a steeper climb",
+    notes: [
+      "The early game is about half as hard: on Act I's first floors monsters have about half the life and do about half the damage, bosses hit about half as hard, and elites (which build on a monster's hit) follow. For every class.",
+      "The climb is steeper, so the difficulty still reaches the same level as before by the end of Act III (floor 60) and stays exactly the same through Act IV and beyond. Acts II and III start a little easier than they used to.",
+      "Drops, monster numbers, XP and your saves are unchanged.",
+    ],
+  },
+  {
     version: "1.11",
     title: "Nickname only, and a dashboard that works on iPhone",
     notes: [

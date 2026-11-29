@@ -19,11 +19,11 @@ const meleeMonsters = (): MonsterDef[] =>
 
 describe("v1.9.1 release", () => {
   it("version, patch note, cache v45+", () => {
-    expect(GAME_VERSION).toMatch(/^1\.(9|1[01])/);
+    expect(GAME_VERSION).toMatch(/^1\.(9|1[012])/);
     const n191 = PATCH_NOTES.find((n) => n.version === "1.9.1")!;
     expect(n191.notes.join(" ")).toMatch(/reach/i);
     expect(n191.notes.join(" ")).toMatch(/Great Sword|greatsword|great sword/i);
-    expect(swSrc).toMatch(/ember-crypt-shell-v4[5-9]/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(4[5-9]|[5-9][0-9])/);
   });
 });
 
