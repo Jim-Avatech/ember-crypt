@@ -10,6 +10,16 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.10",
+    title: "Share your stats with friends",
+    notes: [
+      "New, optional: friends with an invite code can share their play stats with the developer under a nickname (Settings → Play stats → Share my stats). No email, name or location. Nothing leaves your device unless you turn stats on, agree and join; you can stop sharing or delete what was sent at any time, and change your nickname.",
+      "If you already had play stats on, they stay on your device only until you choose to share. The consent wording changed, so you are asked again.",
+      "The developer has a private dashboard (players, play time, deaths by floor and class, clear times, kill speed, boss fights, and each character's gear and skills) to balance the game. The server only shows it to an admin account.",
+      "Cloud saves are still off. Nothing about your save changes.",
+    ],
+  },
+  {
     version: "1.9.2",
     title: "Hero ids and optional play stats",
     notes: [

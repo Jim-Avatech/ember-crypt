@@ -1,12 +1,12 @@
 /**
- * v1.9.2: opt-in play statistics, kept ON THIS DEVICE until a backend exists.
+ * Opt-in play statistics. v1.9.2 recorded them ON THIS DEVICE; v1.10 can also share them with the developer.
  *
- * Nothing here touches the network. Events are batched into a persistent queue (localStorage, survives reloads and
- * offline play) and handed to a `Sender` when one is plugged in; with no sender they simply wait. Consent is off by
- * default and is stored apart from the hero saves (so a restored backup can never switch it on).
+ * This module never touches the network. Events are batched into a persistent queue (localStorage, survives reloads
+ * and offline play) and handed to a `Sender` (src/metrics.ts) only when ALL of these hold: stats are turned on, the
+ * player agreed to share (consent version CONSENT_VERSION) and a sender is plugged in (which needs a joined account).
+ * Consent is off by default and is stored apart from the hero saves (so a restored backup can never switch it on).
  *
- * Wiring a backend later = write one object with `schema: 1` and `send(batch)`, then `tele.setSender(it)`.
- * Events carry their own ids, so a retried batch is idempotent on the server.
+ * Events carry their own uuid, so a retried batch is idempotent on the server.
  */
 export const TELE_SCHEMA = 1;
 export const TELE_KEY = "ember-crypt-stats-v1"; // consent, account id, session, play-time ledger
@@ -70,8 +70,12 @@ export interface Store {
 }
 
 export type Consent = "on" | "off" | undefined;
-/** 1 = stats stay on this device. A version that uploads must bump this and ask again. */
-export const CONSENT_VERSION = 1;
+/**
+ * Version of the consent wording. 1 = stats stay on this device. 2 (v1.10) = they may also be shared with the developer
+ * under a nickname. Uploading needs the player to have agreed at THIS version; anyone who agreed to 1 is asked again,
+ * and until then their stats stay on the device. A version that sends more data must bump this and ask again.
+ */
+export const CONSENT_VERSION = 2;
 
 interface SessionState {
   id: string;
@@ -87,6 +91,10 @@ interface Meta {
   cv?: number;
   /** the one-time "new: optional play stats" note has been shown */
   noticed?: boolean;
+  /** consent version the player agreed to SHARE at (stats upload only when this equals CONSENT_VERSION) */
+  share?: number;
+  /** the "stats can now be shared, you must opt in" note has been shown */
+  reprompted?: boolean;
   acct?: string;
   sess?: SessionState;
   /** active play seconds by local day: a = whole account, h = per hero */
@@ -113,6 +121,19 @@ const dayOf = (t: number) => {
   const d = new Date(t);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+export const isUuid = (s: unknown): s is string => typeof s === "string" && UUID.test(s);
+export const uuid = (): string => {
+  const c = (globalThis as { crypto?: Crypto }).crypto;
+  if (c?.randomUUID) return c.randomUUID();
+  const b = new Uint8Array(16);
+  if (c?.getRandomValues) c.getRandomValues(b);
+  else for (let i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256);
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+};
 const rid = (n = 8) => {
   let s = "";
   while (s.length < n) s += Math.random().toString(36).slice(2);
@@ -126,8 +147,6 @@ export class Telemetry {
   private meta: Meta;
   private q: TeleEvent[] = [];
   private sender: Sender | null = null;
-  private run = rid(6);
-  private n = 0;
   private hid: string | undefined;
   private cls: string | undefined;
   private lastActivity = 0;
@@ -167,13 +186,48 @@ export class Telemetry {
   get decided(): boolean {
     return this.meta.consent !== undefined;
   }
+  /** the player agreed to share stats with the developer (at the current wording) */
+  get shareConsent(): boolean {
+    return this.enabled && this.meta.share === CONSENT_VERSION;
+  }
+  /** Stats may leave the device: turned on AND agreed to share. (A sender also needs a joined account.) */
+  get sharing(): boolean {
+    return this.shareConsent;
+  }
+  /** turned on under the old, device-only wording: recording continues, uploading waits for a fresh yes */
+  get needsReconsent(): boolean {
+    return this.enabled && this.meta.share !== CONSENT_VERSION;
+  }
+  /** true once the "you can now share, opt in" note has been shown (or isn't needed) */
+  get reprompted(): boolean {
+    return !!this.meta.reprompted || !this.needsReconsent;
+  }
+  markReprompted() {
+    this.meta.reprompted = true;
+    this.persist(true);
+  }
+  /** Agree (or stop agreeing) to share. Agreeing needs stats to be on. */
+  setShare(on: boolean) {
+    if (on && !this.enabled) return;
+    if (on) {
+      this.meta.share = CONSENT_VERSION;
+      this.meta.cv = CONSENT_VERSION;
+      this.meta.reprompted = true;
+    } else {
+      delete this.meta.share;
+      this.meta.reprompted = true;
+    }
+    this.failUntil = 0;
+    this.persist(true);
+    this.onChange?.();
+  }
   setConsent(on: boolean) {
     const t = this.now();
     if (on === this.enabled && this.decided) return;
     if (on) {
       this.meta.consent = "on";
       this.meta.decidedAt = t;
-      this.meta.cv = CONSENT_VERSION;
+      this.meta.cv = 1; // recorded on the device only; sharing is a separate yes (setShare)
       this.meta.acct = this.meta.acct ?? this.deviceId();
       this.lastTick = t;
       this.lastActivity = t;
@@ -211,6 +265,10 @@ export class Telemetry {
     }
   }
 
+  /** the storage this uses (the metrics account is kept beside it) */
+  get storage(): Store | null {
+    return this.store;
+  }
   /** this device's account id (random, no personal data) */
   get acct(): string {
     return this.meta.acct ?? "";
@@ -244,7 +302,7 @@ export class Telemetry {
     if (!this.enabled) return;
     const t = at ?? this.now();
     const ev: TeleEvent = {
-      id: `${this.run}-${(this.n++).toString(36)}`, ts: t, type, ver: this.ver, acct: this.meta.acct!, sess: this.meta.sess?.id ?? "",
+      id: uuid(), ts: t, type, ver: this.ver, acct: this.meta.acct!, sess: this.meta.sess?.id ?? "",
       ...(ctx.hid ? { hid: ctx.hid } : {}), ...(ctx.cls ? { cls: ctx.cls } : {}),
       ...(ctx.lvl !== undefined ? { lvl: ctx.lvl } : {}), ...(ctx.floor !== undefined ? { floor: ctx.floor } : {}),
       d,
@@ -414,13 +472,13 @@ export class Telemetry {
    */
   async flush(force = false): Promise<number> {
     const s = this.sender;
-    if (!s || !this.enabled || this.busy || !this.q.length) return 0;
+    if (!s || !this.sharing || this.busy || !this.q.length) return 0;
     if (typeof navigator !== "undefined" && navigator.onLine === false) return 0;
     if (!force && this.now() < this.failUntil) return 0;
     this.busy = true;
     let sent = 0;
     try {
-      while (this.q.length && this.enabled) {
+      while (this.q.length && this.sharing) {
         const events = this.q.slice(0, BATCH_SIZE);
         const batch: Batch = { schema: TELE_SCHEMA, ver: this.ver, acct: this.meta.acct!, sent: this.now(), events };
         let r: SendResult;
@@ -465,6 +523,7 @@ export class Telemetry {
       return {
         v: 1, consent: j.consent === "on" || j.consent === "off" ? j.consent : undefined, decidedAt: Number(j.decidedAt) || undefined,
         cv: Number(j.cv) || undefined, noticed: j.noticed === true,
+        share: Number(j.share) || undefined, reprompted: j.reprompted === true,
         acct: typeof j.acct === "string" ? j.acct : undefined, play, dropped: Number(j.dropped) || 0,
         sess: s && typeof s.id === "string" && Number.isFinite(s.last) ? { id: s.id, start: Number(s.start) || s.last, last: s.last, active: Number(s.active) || 0 } : undefined,
       };
@@ -475,7 +534,11 @@ export class Telemetry {
   private readQueue(): TeleEvent[] {
     try {
       const j = JSON.parse(this.store?.getItem(TELE_QUEUE_KEY) ?? "[]");
-      return Array.isArray(j) ? j.filter((e): e is TeleEvent => !!e && typeof e.id === "string" && typeof e.type === "string" && Number.isFinite(e.ts)) : [];
+      if (!Array.isArray(j)) return [];
+      // events queued by v1.9.2 had short ids; the server wants uuids (they were never sent, so a new id is safe)
+      return j
+        .filter((e): e is TeleEvent => !!e && typeof e.id === "string" && typeof e.type === "string" && Number.isFinite(e.ts))
+        .map((e) => (isUuid(e.id) ? e : { ...e, id: uuid() }));
     } catch {
       return [];
     }

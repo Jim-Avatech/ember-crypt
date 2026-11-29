@@ -17,6 +17,7 @@ import {
 } from "./save";
 import { Cloud, cloudConfig } from "./cloud";
 import { Telemetry } from "./telemetry";
+import { MetricsClient, joinError, metricsConfig } from "./metrics";
 import { GAME_VERSION } from "./data/patchNotes";
 import { Ui } from "./ui";
 
@@ -33,7 +34,8 @@ const renderer = new Renderer(canvas, fxCanvas);
 renderer.shakeOn = settings.shake;
 const input = new Input(canvas);
 
-// v1.9.2: opt-in play stats, queued on this device (no network until a backend is plugged in with tele.setSender)
+// v1.9.2: opt-in play stats, queued on this device. v1.10: they upload only after the player agreed to share AND joined
+// (invite code + nickname); see syncSender() below.
 const tele = new Telemetry({
   store: (() => {
     try {
@@ -44,6 +46,15 @@ const tele = new Telemetry({
   })(),
   ver: GAME_VERSION,
 });
+// v1.10: the optional link to the stats server (null when this build has no server settings)
+const mcfg = metricsConfig(import.meta.env as Record<string, unknown>);
+const mclient = mcfg ? new MetricsClient(mcfg, tele.storage) : null;
+/** plug the uploader in only while stats are on, the player agreed to share and this device has joined */
+function syncSender() {
+  tele.setSender(mclient && mclient.joined && tele.sharing ? mclient.sender() : null);
+}
+syncSender();
+let adminOpen = false;
 let dirty = false;
 const events: GameEvents = {
   metric: (type, ctx, data) => tele.track(type, ctx, data),
@@ -124,12 +135,48 @@ const ui = new Ui(app, () => game, input, settings, {
     set: (on) => {
       tele.setConsent(on);
       if (on) game.metricSnapshot("consent");
+      syncSender();
     },
     info: () => {
       const m = Math.round(tele.playToday() / 60);
-      return `Today: ${m} min played · ${tele.queued} event${tele.queued === 1 ? "" : "s"} stored${tele.droppedCount ? ` (${tele.droppedCount} oldest dropped)` : ""} · ${tele.senderName === "none" ? "not shared" : "sharing: " + tele.senderName}`;
+      return `Today: ${m} min played · ${tele.queued} event${tele.queued === 1 ? "" : "s"} stored${tele.droppedCount ? ` (${tele.droppedCount} oldest dropped)` : ""} · ${tele.senderName === "none" ? "not shared" : "shared with the developer"}`;
     },
     clear: () => tele.clear(),
+    share: mclient
+      ? {
+          state: () => ({ joined: mclient.joined, nickname: mclient.account?.nickname ?? "", sharing: tele.sharing && mclient.joined, admin: mclient.account?.admin === true, reconsent: tele.needsReconsent }),
+          join: async (code, nick) => {
+            if (!tele.enabled) return "Turn on Record my play stats first.";
+            const r = await mclient.join(code, nick);
+            if (!r.ok) return joinError(r.error);
+            tele.setShare(true);
+            syncSender();
+            game.metricSnapshot("consent");
+            void tele.flush(true);
+            return null;
+          },
+          rename: async (nick) => {
+            const r = await mclient.rename(nick);
+            return r.ok ? null : joinError(r.error);
+          },
+          setSharing: (on) => {
+            tele.setShare(on && mclient.joined);
+            syncSender();
+            if (on) void tele.flush(true);
+          },
+          deleteMine: async () => {
+            const r = await mclient.deleteMine();
+            if (!r.ok) return joinError(r.error);
+            tele.setShare(false);
+            tele.clear(); // what was waiting to be sent goes too
+            syncSender();
+            return null;
+          },
+          dashboard: () => {
+            location.hash = "#/admin";
+          },
+        }
+      : undefined,
   },
   newGame: () => {
     // start THIS hero over (same slot and class); the old one goes into this slot's backups
@@ -573,7 +620,7 @@ function step(now: number) {
     fpsAcc = 0;
     fpsN = 0;
   }
-  const paused = portrait || ui.openTab !== null || document.hidden || heroSelect.open;
+  const paused = portrait || ui.openTab !== null || document.hidden || heroSelect.open || adminOpen;
   if (!paused) {
     // taps on the world: pick up items
     for (const t of input.taps) {
@@ -640,13 +687,54 @@ function statsHidden(hidden: boolean) {
 document.addEventListener("visibilitychange", () => statsHidden(document.hidden));
 window.addEventListener("pagehide", () => statsHidden(true));
 window.addEventListener("online", () => void tele.flush(true));
-// the one-time note about the optional stats (never shown again, and not if a choice was already made)
+// notes about the optional stats (each shows once): new players, and people who turned stats on before sharing existed
 if (!tele.noticed && (!DEBUG || params.has("notice"))) {
   setTimeout(() => {
     ui.toast("New: optional play stats in Settings. They are off unless you turn them on.", 7000);
     tele.markNoticed();
   }, 6000);
+} else if (mclient && !tele.reprompted && (!DEBUG || params.has("notice"))) {
+  setTimeout(() => {
+    ui.toast("Your play stats can now be shared with the developer if you choose. Nothing leaves your device unless you opt in (Settings → Play stats).", 9000);
+    tele.markReprompted();
+  }, 6000);
 }
+// the developer's dashboard (its own lazy chunk; the server shows it only to an admin player)
+function route() {
+  if (location.hash !== "#/admin" || adminOpen) return;
+  adminOpen = true;
+  input.reset();
+  const mock = DEBUG && params.has("adminmock") ? params.get("adminmock") || "admin" : "";
+  void (async () => {
+    try {
+      const { openAdmin } = await import("./admin");
+      const api = mock
+        ? (await import("./adminMock")).mockApi(mock)
+        : mclient
+          ? {
+              who: () => ({ joined: mclient.joined, admin: mclient.account?.admin === true, nickname: mclient.account?.nickname ?? "" }),
+              refresh: async () => {
+                const r = await mclient.refresh();
+                return r.ok ? (r.account.admin ? ("admin" as const) : ("notadmin" as const)) : r.error === "offline" ? ("offline" as const) : ("notadmin" as const);
+              },
+              call: (fn: "admin_overview" | "admin_players" | "admin_hero" | "admin_balance", args?: Record<string, unknown>) => mclient.admin<any>(fn, args).then((r) => (r.ok ? { ok: true as const, data: r.data } : r)),
+            }
+          : null;
+      openAdmin({
+        api,
+        onClose: () => {
+          adminOpen = false;
+          if (location.hash === "#/admin") history.replaceState(null, "", location.pathname + location.search);
+        },
+      });
+    } catch {
+      adminOpen = false;
+      ui.toast("Couldn't load the dashboard. Check your connection and try again.");
+    }
+  })();
+}
+window.addEventListener("hashchange", route);
+route();
 
 // ---- debug hooks for automated tests (dev builds or ?debug only)
 if (DEBUG) (window as unknown as { __ec: unknown }).__ec = {

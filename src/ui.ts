@@ -120,12 +120,22 @@ export interface UiHooks {
   testSound(): string;
   soundState(): string;
   save: SaveTools;
-  /** v1.9.2: opt-in play stats (kept on this device for now) */
+  /** v1.9.2: opt-in play stats (kept on this device); v1.10: optionally shared under a nickname */
   stats?: {
     enabled(): boolean;
     set(on: boolean): void;
     info(): string;
     clear(): void;
+    /** v1.10: sharing with the developer (absent when this build has no stats server) */
+    share?: {
+      state(): { joined: boolean; nickname: string; sharing: boolean; admin: boolean; reconsent: boolean };
+      /** null = done, otherwise a message to show */
+      join(code: string, nickname: string): Promise<string | null>;
+      rename(nickname: string): Promise<string | null>;
+      setSharing(on: boolean): void;
+      deleteMine(): Promise<string | null>;
+      dashboard(): void;
+    };
   };
 }
 
@@ -668,6 +678,17 @@ export class Ui {
       case "stats-clear":
         this.hooks.stats?.clear();
         this.renderPanel();
+        return;
+      case "mx-open":
+      case "mx-cancel":
+      case "mx-join":
+      case "mx-rename":
+      case "mx-rename-open":
+      case "mx-stop":
+      case "mx-resume":
+      case "mx-del":
+      case "mx-dash":
+        void this.shareAction(act, el);
         return;
       case "testsnd": {
         this.hooks.testSound();
@@ -1867,8 +1888,9 @@ export class Ui {
           <button class="toggle ${st.enabled() ? "on" : ""}" data-act="stats-toggle" role="switch" aria-checked="${st.enabled()}">
             <span class="tl">Record my play stats<small>${st.enabled() ? "On: stored on this device only" : "Off unless you turn it on"}</small></span><span class="sw"><i></i></span>
           </button>
-          <div class="saved-at">Records how you play (time played, floors, deaths, kills, crafts, gold, your gear and skills) so the game can be balanced. No name, email or location. For now it is only stored on this device, and nothing is sent anywhere. Before any version starts sending it, you will be asked again.</div>
+          <div class="saved-at">Records how you play (time played, floors, deaths, kills, crafts, gold, your gear and skills) so the game can be balanced. No name, email or location. It stays on this device unless you also choose to share it below.</div>
           ${st.enabled() ? `<div class="saved-at" id="statsinfo">${esc(st.info())}</div><div class="srow2"><button class="gbtn dim" data-act="stats-clear">Clear stored stats</button></div>` : ""}
+          ${st.enabled() && st.share ? this.shareHtml(st.share) : ""}
         </div>`
       : "";
     return `
@@ -1997,6 +2019,64 @@ export class Ui {
     }
   }
 
+  // v1.10: sharing stats with the developer (invite code + nickname)
+  private mxMode: "" | "join" | "rename" | "delete" = "";
+  private mxMsg = "";
+  private mxBusy = false;
+  private shareHtml(sh: NonNullable<NonNullable<UiHooks["stats"]>["share"]>): string {
+    const s = sh.state();
+    const busy = this.mxBusy ? " disabled" : "";
+    const form = (kind: "join" | "rename") =>
+      `<div class="srow2 mxform">${kind === "join" ? `<input id="mx-code" class="codebox" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" placeholder="Invite code" aria-label="Invite code"/>` : ""}<input id="mx-nick" class="codebox" autocomplete="off" maxlength="20" placeholder="Nickname" aria-label="Nickname" value="${esc(kind === "rename" ? s.nickname : "")}"/></div>
+       <div class="srow2"><button class="gbtn" data-act="${kind === "join" ? "mx-join" : "mx-rename"}"${busy}>${kind === "join" ? "Agree and join" : "Save nickname"}</button><button class="gbtn dim" data-act="mx-cancel"${busy}>Cancel</button></div>`;
+    let h = `<div class="mxbox"><b>Share with the developer</b>`;
+    if (!s.joined) {
+      if (this.mxMode === "join")
+        h += `<div class="saved-at">If you agree, your play stats (the list above, including your gear and skills) are sent to the game&rsquo;s private stats server under the nickname you pick. No email, name or location. Only the developer can see them. You can stop sharing or delete what was sent here at any time. Friends only: you need an invite code.</div>${form("join")}`;
+      else
+        h += `<div class="saved-at">${s.reconsent ? "Your stats are only stored on this device. " : ""}Friends with an invite code can share their stats with the developer under a nickname, to help balance the game. It is optional and off until you join.</div><div class="srow2"><button class="gbtn" data-act="mx-open">Share my stats…</button></div>`;
+    } else {
+      h += `<div class="saved-at">${s.sharing ? `Sharing as <b>${esc(s.nickname)}</b>. Your stats are sent to the stats server.` : `Joined as <b>${esc(s.nickname)}</b>, but not sharing right now.`}</div>`;
+      if (this.mxMode === "rename") h += form("rename");
+      else if (this.mxMode === "delete")
+        h += `<div class="saved-at">Delete everything sent to the stats server and leave? Your hero and local stats are not touched.</div><div class="srow2"><button class="gbtn danger" data-act="mx-del"${busy}>Yes, delete my shared data</button><button class="gbtn dim" data-act="mx-cancel"${busy}>Cancel</button></div>`;
+      else
+        h += `<div class="srow2">${s.sharing ? `<button class="gbtn dim" data-act="mx-stop">Stop sharing</button>` : `<button class="gbtn" data-act="mx-resume">Share again</button>`}<button class="gbtn dim" data-act="mx-rename-open">Change nickname</button><button class="gbtn dim" data-act="mx-del">Delete my shared data</button>${s.admin ? `<button class="gbtn hot" data-act="mx-dash">📊 Dashboard</button>` : ""}</div>`;
+    }
+    if (this.mxMsg) h += `<div class="savemsg">${esc(this.mxMsg)}</div>`;
+    return h + `</div>`;
+  }
+  private async shareAction(act: string, el: HTMLElement) {
+    void el;
+    const sh = this.hooks.stats?.share;
+    if (!sh || this.mxBusy) return;
+    const val = (id: string) => this.panel.querySelector<HTMLInputElement>(id)?.value.trim() ?? "";
+    this.mxMsg = "";
+    if (act === "mx-open") this.mxMode = "join";
+    else if (act === "mx-cancel") this.mxMode = "";
+    else if (act === "mx-rename-open") this.mxMode = "rename";
+    else if (act === "mx-stop") sh.setSharing(false);
+    else if (act === "mx-resume") sh.setSharing(true);
+    else if (act === "mx-dash") sh.dashboard();
+    else if (act === "mx-del" && this.mxMode !== "delete") this.mxMode = "delete";
+    else {
+      // join / rename / delete go to the server
+      const code = val("#mx-code");
+      const nick = val("#mx-nick");
+      if (act === "mx-join" && (!code || !nick)) this.mxMsg = "Enter the invite code and a nickname.";
+      else if (act === "mx-rename" && !nick) this.mxMsg = "Enter a nickname.";
+      else {
+        this.mxBusy = true;
+        this.mxMsg = act === "mx-del" ? "Deleting…" : "Working…";
+        this.renderPanel();
+        const err = act === "mx-join" ? await sh.join(code, nick) : act === "mx-rename" ? await sh.rename(nick) : await sh.deleteMine();
+        this.mxBusy = false;
+        this.mxMsg = err ?? (act === "mx-join" ? "You're in. Thank you for helping!" : act === "mx-rename" ? "Nickname changed." : "Deleted. Nothing of yours is on the stats server now.");
+        if (!err) this.mxMode = "";
+      }
+    }
+    if (this.openTab === "settings") this.renderPanel();
+  }
   private cloudStep: "email" | "code" = "email";
   private cloudEmail = "";
   private cloudMsg = "";

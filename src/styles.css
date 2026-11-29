@@ -1729,3 +1729,9 @@ body.portrait #rotate {
 /* v1.9.2: play stats box in Settings */
 .statsbox { border: 1px solid #3a2e1e; border-radius: 4px; padding: 8px 10px; margin-bottom: 10px; background: rgba(0,0,0,.35); display: flex; flex-direction: column; gap: 6px; }
 .statsbox > b { color: var(--gold2); font-weight: normal; font-size: 15px; }
+
+/* v1.10: sharing stats (Settings) */
+.mxbox { border-top: 1px solid #3a2c1c; padding-top: 6px; display: flex; flex-direction: column; gap: 6px; }
+.mxbox > b { color: var(--gold2); font-weight: normal; font-size: 14px; }
+.mxform { flex-wrap: nowrap; }
+.mxform .codebox { flex: 1; min-width: 0; height: 34px; font-size: 14px; font-family: var(--serif); }

@@ -5,7 +5,7 @@ import { makeItem } from "../src/data/items";
 import { addItem } from "../src/inventory";
 import { towerFloor } from "../src/data/acts";
 import { GAME_VERSION, PATCH_NOTES } from "../src/data/patchNotes";
-import { BATCH_SIZE, IDLE_MS, QUEUE_MAX, SESSION_GAP_MS, TELE_KEY, TELE_QUEUE_KEY, TELE_SCHEMA, Telemetry, type Batch, type MetricCtx, type SendResult, type Sender, type Store } from "../src/telemetry";
+import { BATCH_SIZE, IDLE_MS, QUEUE_MAX, SESSION_GAP_MS, TELE_KEY, TELE_QUEUE_KEY, TELE_SCHEMA, Telemetry, isUuid, type Batch, type MetricCtx, type SendResult, type Sender, type Store } from "../src/telemetry";
 import teleSrc from "../src/telemetry.ts?raw";
 import swSrc from "../public/sw.js?raw";
 
@@ -31,9 +31,10 @@ const priv = (g: Game) => g as any;
 
 describe("v1.9.2 release", () => {
   it("version, patch note, cache v46+", () => {
-    expect(GAME_VERSION).toMatch(/^1\.9\.(2|[3-9])/);
-    expect(PATCH_NOTES[0].notes.join(" ")).toMatch(/stable id/i);
-    expect(PATCH_NOTES[0].notes.join(" ")).toMatch(/play stats/i);
+    expect(GAME_VERSION).toMatch(/^1\.(9\.(2|[3-9])|[1-9][0-9])/);
+    const note = PATCH_NOTES.find((n) => n.version === "1.9.2")!;
+    expect(note.notes.join(" ")).toMatch(/stable id/i);
+    expect(note.notes.join(" ")).toMatch(/play stats/i);
     expect(swSrc).toMatch(/ember-crypt-shell-v4[6-9]/);
   });
   it("the save version did not change (the new fields are additive)", () => {
@@ -412,6 +413,7 @@ describe("opt-in queue (no network)", () => {
   it("with no sender events just wait; the sender gets small versioned batches, oldest first, and a retry is idempotent", async () => {
     const tele = make();
     tele.setConsent(true);
+    tele.setShare(true); // v1.10: nothing is handed to a sender without the player's yes to share
     for (let i = 0; i < 60; i++) tele.track("kills", { hid: "hx" }, { n: i });
     expect(await tele.flush()).toBe(0);
     expect(tele.queued).toBe(61);
@@ -442,6 +444,7 @@ describe("opt-in queue (no network)", () => {
   it("a sender for another schema is refused, and a batch the server refuses for good is dropped", async () => {
     const tele = make();
     tele.setConsent(true);
+    tele.setShare(true);
     expect(() => tele.setSender({ schema: 2 as unknown as 1, name: "x", send: async () => ({ ok: true }) })).toThrow();
     tele.setSender({ schema: TELE_SCHEMA, name: "rejects", send: async () => ({ ok: false, drop: true }) });
     await tele.flush();
@@ -501,7 +504,9 @@ describe("opt-in queue (no network)", () => {
     store.setItem(TELE_KEY, JSON.stringify({ v: 1, consent: "on", acct: "zz", play: { "2026-11-29": { a: "bad" } }, dropped: "?" }));
     store.setItem(TELE_QUEUE_KEY, JSON.stringify([null, { id: 3 }, { id: "ok", ts: 5, type: "play", ver: "1", acct: "zz", sess: "s", d: {} }]));
     const t2 = make();
-    expect(t2.peek().map((e) => e.id)).toContain("ok");
+    const kept = t2.peek().filter((e) => e.type === "play"); // the short v1.9.2 id was swapped for a uuid (it was never sent)
+    expect(kept).toHaveLength(1);
+    expect(isUuid(kept[0].id)).toBe(true);
     expect(t2.playToday()).toBe(0);
   });
 

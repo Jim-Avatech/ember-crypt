@@ -27,7 +27,7 @@ const noDupes = (it: Item) => {
 };
 
 describe("v1.4 version", () => {
-  it("label", () => expect(GAME_VERSION).toMatch(/^1\.9/));
+  it("label", () => expect(GAME_VERSION).toMatch(/^1\.(9|10)/));
 });
 
 describe("v1.4 no affix or stat twice, from any source", () => {
