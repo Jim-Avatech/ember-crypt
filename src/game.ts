@@ -25,7 +25,7 @@ import {
   powerStrikeLight, slowMissilesDur, strafeArrows, strafeDmg, valkDmg, valkLife,
 } from "./data/skills";
 import { type BagEntry, STASH_H, STASH_W, addItem, addPotions, findSpot, fits, moveItem, potQty, POT_STACK, sizeOf, stackPotions, takeOnePotion } from "./inventory";
-import { type Level, type Room, bfs, generateLevel, generateTown, idx, isFloor, lineOfSight } from "./map";
+import { type Level, type Room, bfs, entranceStairs, exitStairs, generateLevel, generateTown, idx, isFloor, lineOfSight } from "./map";
 import { Rng, chance, rand, randInt } from "./rng";
 import type { MetricCtx } from "./telemetry";
 import { FCR_CAP, SORC_IDS, type SpellBaseParts, castTimeFor, spellBaseParts, warmthRegen } from "./data/sorc";
@@ -1478,8 +1478,8 @@ export class Game {
   }
 
   /** Travel to a dungeon level (by waypoint or stairs). */
-  goDungeon(floor: number) {
-    this.startFloor(floor);
+  goDungeon(floor: number, arrive: "entrance" | "exit" = "entrance") {
+    this.startFloor(floor, arrive);
     this.events.sound("stairs");
     const a = actDef(this.floor);
     const l = levelInAct(this.floor);
@@ -1519,7 +1519,8 @@ export class Game {
     this.vendorStock = stock;
   }
 
-  startFloor(floor: number) {
+  /** `arrive: "exit"` (v1.13, coming up a return staircase) puts you on the level's down stairs instead of its entrance. */
+  startFloor(floor: number, arrive: "entrance" | "exit" = "entrance") {
     floor = Math.max(1, Math.min(TOP_FLOOR, Math.floor(floor)));
     const prev = this.inTown ? 0 : this.floor;
     this.mLeave("left");
@@ -1550,8 +1551,9 @@ export class Game {
     this.flowFrom = -1;
     const rng = new Rng(this.seed + floor * 104729);
     const p = this.player;
-    p.x = this.level.spawn.x;
-    p.y = this.level.spawn.y;
+    const at = arrive === "exit" ? exitStairs(this.level) : this.level.spawn;
+    p.x = at.x;
+    p.y = at.y;
     p.action = null;
     p.moveTarget = null;
     this.boss = null;
@@ -4076,8 +4078,7 @@ export class Game {
         this.player.towerOpen = true;
         this.events.toast(`${m.def.name} is slain!${first ? " A tower portal has opened in Ember Camp." : ""}`);
       } else {
-        this.stairs = { x: this.level.bossRoom.cx + 0.5, y: this.level.bossRoom.cy + 2.5 };
-        if (!isFloor(this.level, Math.floor(this.stairs.x), Math.floor(this.stairs.y))) this.stairs = { x: m.x, y: m.y };
+        this.stairs = exitStairs(this.level);
         const next = ACTS[act.n];
         this.events.toast(
           isTower(this.floor) ? `${m.def.name} is slain! The stairs lead up to tower floor ${towerLevel(this.floor) + 1}.`
@@ -5502,6 +5503,43 @@ export class Game {
     return Math.hypot(this.stairs.x - this.player.x, this.stairs.y - this.player.y) < 1.6;
   }
 
+  /**
+   * v1.13: every level you can go down into has a return (up) staircase in its entrance room, there as soon as you arrive.
+   * Level 1 returns to camp; the first Endless Tower floor was entered by its camp portal, so it has none (a tower run
+   * is ended or kept by the portal rules, not by stairs).
+   */
+  hasReturn(floor = this.floor): boolean {
+    return !this.inTown && floor >= 1 && !(isTower(floor) && towerLevel(floor) <= 1);
+  }
+  /** where the return staircase stands on this level (null in camp and on levels without one) */
+  returnStairs(): { x: number; y: number } | null {
+    if (!this.hasReturn() || !this.level || this.level.kind !== "dungeon") return null;
+    return entranceStairs(this.level);
+  }
+  nearReturn(): boolean {
+    const r = this.returnStairs();
+    return !!r && !this.player.dead && Math.hypot(r.x - this.player.x, r.y - this.player.y) < 1.6;
+  }
+  /**
+   * v1.13: take the return staircase. Level 1 leads back to Ember Camp, to the waypoint stone you went in by; any other
+   * level to the one above, standing on its down stairs (the spot you went in), as you left it if it is still kept
+   * (FLOOR_KEEP_MS), on a fresh copy of the same layout if not. The floor above a level is always `floor - 1`:
+   * Act N level 1 -> Act N-1 level 20, the Sanctum -> level 100, tower floor n -> n-1.
+   */
+  ascend(): boolean {
+    if (!this.hasReturn() || this.player.dead) return false;
+    this.recall = null;
+    if (this.floor === 1) {
+      this.goTown();
+      const wp = this.level.waypoint;
+      this.player.x = wp.x;
+      this.player.y = wp.y;
+      return true;
+    }
+    this.goDungeon(this.floor - 1, "exit");
+    return true;
+  }
+
   /** v1.1: only camp and waypoint levels (level 1 and every 5th of an act) show a waypoint stone */
   waypointHere(): boolean {
     return this.inTown || hasWaypoint(this.floor);
@@ -5567,8 +5605,9 @@ export class Game {
   }
 
   /** The one context action shown above the controls. */
-  contextAction(): "descend" | "waypoint" | "trade" | "craft" | "stash" | "portal" | "tower" | "altar" | null {
+  contextAction(): "descend" | "ascend" | "waypoint" | "trade" | "craft" | "stash" | "portal" | "tower" | "altar" | null {
     if (this.nearStairs()) return "descend";
+    if (this.nearReturn()) return "ascend";
     if (this.nearAltar()) return "altar";
     if (this.nearTowerPortal()) return "tower";
     if (this.nearVendor()) return "trade";

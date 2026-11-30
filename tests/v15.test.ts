@@ -27,7 +27,7 @@ const realDps = (cls: "amazon" | "barbarian", str: number, dex: number, level: n
 
 describe("v1.5 version", () => {
   it("label and patch note", () => {
-    expect(GAME_VERSION).toMatch(/^1\.(9|1[012])/);
+    expect(GAME_VERSION).toMatch(/^1\.(9|1[0-9])/);
     expect(PATCH_NOTES.find((n) => n.version === "1.5")!.notes.length).toBe(4);
   });
 });

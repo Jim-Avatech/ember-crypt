@@ -22,7 +22,7 @@ const priv = (g: Game) => g as unknown as { kill(m: Mon): void; aggroPack(m: Mon
 
 describe("v1.1 difficulty curve", () => {
   it("floor 1 is 40% life and 32.5% damage (v1.12: half of v1.7.3's 80% / 65%), rising to 100% at floor 60 and after", () => {
-    expect(GAME_VERSION).toMatch(/^1\.(9|1[012])/);
+    expect(GAME_VERSION).toMatch(/^1\.(9|1[0-9])/);
     expect(CURVE_END).toBe(60);
     expect(curveHp(1)).toBeCloseTo(0.4); // v1.12 (was 0.8 in v1.1-v1.11)
     expect(curveDmg(1)).toBeCloseTo(0.325); // v1.12 (v1.7.3: 0.65, v1.1: 0.9)

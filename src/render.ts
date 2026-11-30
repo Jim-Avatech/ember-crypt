@@ -60,6 +60,7 @@ interface Art {
   stump: HTMLCanvasElement;
   waypoint: HTMLCanvasElement[];
   stairs: HTMLCanvasElement;
+  returnStairs: HTMLCanvasElement;
   torch: HTMLCanvasElement[];
   decals: Record<string, HTMLCanvasElement>;
 }
@@ -84,6 +85,7 @@ function art(): Art {
       stump: T.stumpSprite(),
       waypoint: T.waypointFrames(),
       stairs: T.stairsSprite(),
+      returnStairs: T.returnStairsSprite(),
       torch: T.torchFrames(),
       decals: Object.fromEntries(["bones", "skull", "blood", "crack"].map((k) => [k, T.decalSprite(k)])),
     };
@@ -277,6 +279,8 @@ export class Renderer {
       ctx.drawImage(c, this.ax(dcl.x, dcl.y) - 7, this.ay(dcl.x, dcl.y) - 4);
     }
     if (game.stairs) ctx.drawImage(A.stairs, this.ax(game.stairs.x - 0.5, game.stairs.y - 0.5) - HW, this.ay(game.stairs.x - 0.5, game.stairs.y - 0.5));
+    const rs = game.returnStairs(); // v1.13: the way back up, drawn in pale blue-grey with an arrow
+    if (rs) ctx.drawImage(A.returnStairs, this.ax(rs.x - 0.5, rs.y - 0.5) - HW, this.ay(rs.x - 0.5, rs.y - 0.5));
     if (game.waypointHere()) {
       const wp = L.waypoint;
       const f = A.waypoint[fi(game.time * 5, 4)];
@@ -645,6 +649,8 @@ export class Renderer {
       hole(t.x + 0.9, t.y + 0.9, 3.6 * fl, 0.8);
     }
     if (game.stairs) hole(game.stairs.x, game.stairs.y, 3, 0.7);
+    const rsh = game.returnStairs();
+    if (rsh) hole(rsh.x, rsh.y, 2.6, 0.7);
     // bosses glow faintly so they read in the dark; bolts light their path
     if (game.boss && game.boss.state !== "dead") hole(game.boss.x, game.boss.y, game.boss.def.rank === "final" ? 3.4 : 2.4, 0.55);
     for (const q of game.shots) if (q.look === "bolt") hole(q.x, q.y, 1.4, 0.6);
@@ -1744,6 +1750,8 @@ export class Renderer {
       g.fillRect(ox + (wx - wy) * S - s / 2, oy + (wx + wy) * S * 0.5 - s / 2, s, s);
     };
     if (game.stairs) dot(game.stairs.x, game.stairs.y, "#ffb04a", 5);
+    const rsm = game.returnStairs();
+    if (rsm) dot(rsm.x, rsm.y, "#9ad0ff", 4);
     for (const gi of game.ground) if (gi.artifact) dot(gi.x, gi.y, ARTIFACT_COLOR, 5);
     if (game.waypointHere()) dot(L.waypoint.x, L.waypoint.y, "#5aa8ff", 5);
     if (L.vendor) dot(L.vendor.x, L.vendor.y, "#ffe08a", 4);

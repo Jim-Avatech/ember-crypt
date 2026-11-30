@@ -325,6 +325,7 @@ export class Ui {
     const g = this.game();
     const a = g.contextAction();
     if (a === "descend") g.descend();
+    else if (a === "ascend") g.ascend();
     else if (a === "trade") this.open("shop");
     else if (a === "craft") this.open("craft");
     else if (a === "stash") this.open("stash");
@@ -420,6 +421,7 @@ export class Ui {
     btn.textContent = ctx === "tower" ? `⟁ Enter the Endless Tower · floor 1${p.towerBest ? ` (best ${p.towerBest})` : ""}`
       : ctx === "altar" ? (g.missingArtifacts().length ? `✧ Altar of the Four · ${4 - g.missingArtifacts().length}/4 artifacts` : "✧ Place the four artifacts")
       : ctx === "portal" && left !== null ? `◎ Portal back to ${floorLabel(g.portal?.floor ?? 1)} · ${mmss(left)}`
+      : ctx === "ascend" ? (g.floor === 1 ? "↩ Back to Ember Camp" : isTower(g.floor) ? `↩ Back to tower floor ${towerLevel(g.floor - 1)}` : isSanctum(g.floor) ? `↩ Back to ${floorLabel(g.floor - 1)}` : levelInAct(g.floor) === 1 ? `↩ Back to Act ${actDef(g.floor - 1).roman}, Level ${levelInAct(g.floor - 1)}` : `↩ Back to Level ${levelInAct(g.floor - 1)}`)
       : ctx === "descend" ? (isSanctum(nx) ? "▼ Enter the Sanctum of the Four" : isTower(nx) ? `▲ Climb to tower floor ${towerLevel(nx)}` : levelInAct(nx) === 1 ? `▼ Enter Act ${actDef(nx).roman}: ${actDef(nx).area}` : `▼ Descend to Level ${levelInAct(nx)}`) : ctx === "trade" ? "⚖ Trade with Hilde" : ctx === "craft" ? "⚒ Craft with Brann" : ctx === "stash" ? "▣ Open stash" : ctx === "waypoint" ? "✦ Waypoint" : ctx === "portal" ? `◎ Portal back to ${floorLabel(g.portal?.floor ?? 1)}` : "";
     // v1.5: where you are, right above the minimap; v1.5.1: the level within the act ("Act 4 · Level 7")
     const where = whereLabel(g.inTown ? 0 : g.floor);
@@ -1915,7 +1917,7 @@ export class Ui {
         <p>Right side: tap or hold ⚔ to attack. The three small buttons use skills you learn: in Skills, pick a skill and tap 1–3 to put it on a button. ⌂ Town (top right) takes you back to camp.</p>
         <p>Kill monsters for experience. Each level gives 1 skill point and 5 stat points.</p>
         <p>Tap an item's name on the ground to pick it up. In the Bag, drag items around the grid or onto a slot to equip. Brann the Runesmith (northwest of the campfire) adds a random affix to an item for gold, up to 4 affixes. A Barbarian can put a one-handed weapon in the off-hand to dual wield; an Amazon or a Sorceress can't (like Diablo II): the Amazon's off-hand takes a shield, or a quiver with a bow; the Sorceress's a shield or an orb.</p>
-        <p>Kill the boss to open the stairs to the next level. Each act has 20 levels; the 20th holds the act's final boss, who drops an artifact ✧ and opens the way to the next act. In camp, sell loot to Hilde and buy potions. The waypoint ✦ in camp takes you to any waypoint level you’ve reached: level 1 and every 5th level of each act. Only those levels have a waypoint stone, so that’s where your progress is kept.</p>
+        <p>Kill the boss to open the stairs to the next level; the pale ↩ stairs by the entrance take you back up, to the spot you came down by. Each act has 20 levels; the 20th holds the act's final boss, who drops an artifact ✧ and opens the way to the next act. In camp, sell loot to Hilde and buy potions. The waypoint ✦ in camp takes you to any waypoint level you’ve reached: level 1 and every 5th level of each act. Only those levels have a waypoint stone, so that’s where your progress is kept.</p>
         <p>Some monsters hit with fire, cold, lightning or poison. Resist gear cuts that damage (up to 75%). Cold slows you, poison hurts over time.</p>
         <p>Tap ⌂ Town (top right) any time in the crypt to return to camp. Stand still for a moment; monsters can’t interrupt it, walking cancels it. A blue portal ◎ in camp takes you back to the exact spot. Items never need identifying.</p>
         <p class="ver">Ember Crypt v${GAME_VERSION} · all art made in code for this game</p>

@@ -76,6 +76,59 @@ export function isFloor(level: Level, x: number, y: number): boolean {
 /** v1.1: corridor width in tiles (was 2), so packs and bosses don't jam them */
 export const CORRIDOR_W = 3;
 
+/** v1.13: tile centre of (tx, ty) as a point. */
+const centre = (tx: number, ty: number) => ({ x: tx + 0.5, y: ty + 0.5 });
+const roomy = (level: Level, tx: number, ty: number) => {
+  for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) if (!isFloor(level, tx + ox, ty + oy)) return false;
+  return true;
+};
+/**
+ * v1.13: where the down stairs of a level stand (they open when its boss dies): two tiles below its centre. Always a
+ * walkable tile centre, and the same every time for the same layout, so a return staircase from the level below can
+ * put you exactly there even when the level has been regenerated and the stairs have not opened yet.
+ */
+export function exitStairs(level: Level): { x: number; y: number } {
+  const r = level.bossRoom;
+  const first = { x: r.cx + 0.5, y: r.cy + 2.5 };
+  if (isFloor(level, Math.floor(first.x), Math.floor(first.y))) return first;
+  for (const [ox, oy] of [[0, 1], [0, 0], [1, 2], [-1, 2], [0, 3], [2, 0], [-2, 0], [0, -1], [0, -2]]) {
+    if (isFloor(level, r.cx + ox, r.cy + oy)) return centre(r.cx + ox, r.cy + oy);
+  }
+  return centre(r.cx, r.cy);
+}
+const entranceMemo = new WeakMap<Level, { x: number; y: number }>();
+/**
+ * v1.13: where the return (up) staircase of a dungeon level stands: in the entrance room, about 3 tiles from where you
+ * arrive (never on you, never on the waypoint stone), on open floor. Pure function of the layout.
+ */
+export function entranceStairs(level: Level): { x: number; y: number } {
+  const memo = entranceMemo.get(level);
+  if (memo) return memo;
+  const sp = level.spawn;
+  const wp = level.waypoint;
+  const pick = (x0: number, y0: number, x1: number, y1: number, strict: boolean) => {
+    let best: { x: number; y: number } | null = null;
+    let bestScore = Infinity;
+    for (let ty = y0; ty < y1; ty++)
+      for (let tx = x0; tx < x1; tx++) {
+        if (!isFloor(level, tx, ty) || (strict && !roomy(level, tx, ty))) continue;
+        const c = centre(tx, ty);
+        const ds = Math.hypot(c.x - sp.x, c.y - sp.y);
+        if (ds < (strict ? 2.2 : 1.8) || Math.hypot(c.x - wp.x, c.y - wp.y) < (strict ? 2.2 : 1.8)) continue;
+        const score = Math.abs(ds - 3) + (ty * level.w + tx) * 1e-7;
+        if (score < bestScore) {
+          bestScore = score;
+          best = c;
+        }
+      }
+    return best;
+  };
+  const r = level.start;
+  const out = pick(r.x, r.y, r.x + r.w, r.y + r.h, true) ?? pick(0, 0, level.w, level.h, true) ?? pick(0, 0, level.w, level.h, false) ?? { x: sp.x, y: sp.y };
+  entranceMemo.set(level, out);
+  return out;
+}
+
 export function generateLevel(seed: number): Level {
   const rng = new Rng(seed);
   const tiles = new Uint8Array(MAP_W * MAP_H);

@@ -3,6 +3,13 @@
 A small Diablo II–style isometric action RPG for phones, played in landscape. Play it at
 **https://jim-avatech.github.io/ember-crypt/** (on iPhone: Share → Add to Home Screen for full screen).
 
+## v1.13: Stairs back up
+
+- Every level you can go down into has a pale blue-grey **return staircase with an arrow** in its entrance room, about 3 tiles from where you arrive (never under you or the waypoint stone), there from the moment you arrive (no boss kill). Walk onto it and tap the ↩ button above the controls (the same context button as the down stairs, which keep priority). Down stairs stay dark.
+- **Where it takes you:** the level above, standing on its **down stairs**, the spot you went in by (`exitStairs(level)` in `src/map.ts`, a pure function of the layout, also used where the stairs open when the boss dies). A level you just left is as you left it (5-minute keep, `FLOOR_KEEP_MS`); after that it is a fresh copy of the same layout and you still land on the same spot (its stairs are not open yet, the boss is back). Level 1 goes back to Ember Camp, onto the waypoint stone. Act N level 1 goes to Act N-1 level 20, the Sanctum to level 100, a waypoint arrival to `floor - 1` the same way. Endless Tower floors 2+ go back down to the previous tower floor (the first tower floor was entered by its camp portal, so it has none; the 5-minute portal and run rules are unchanged).
+- Nothing is stored: `entranceStairs` / `exitStairs` come from the level layout, so `SAVE_VERSION` stays 7 and there is no migration. Difficulty, drops, density, XP, metrics and cloud saves are untouched.
+- Tests: `tests/v113.test.ts`; `scripts/v113-shots.mjs` (screenshots/v113, Chromium + WebKit at 852x393, real button taps). SW cache v51.
+
 ## v1.12: A gentler start, a steeper climb
 
 - **Early game about half as hard.** On floor 1 monster life is x0.40 (was 0.80), monster damage x0.325 (was 0.65) and boss hits x0.225 of the old size (was 0.45, flat through Act I). Elites multiply a monster's hit, so they halve with it (`eliteDmgMul` is unchanged). Every class: the curve reads only the floor.

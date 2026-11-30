@@ -24,8 +24,9 @@ const CLASSES: HeroClass[] = ["barbarian", "amazon", "sorceress"];
 describe("v1.12 release", () => {
   it("version, patch note on top, cache v50+, free respec and the save shape untouched", () => {
     expect(GAME_VERSION).toMatch(/^1\.1[2-9]/);
-    expect(PATCH_NOTES[0].version).toBe("1.12");
-    const txt = PATCH_NOTES[0].notes.join(" ");
+    const note = PATCH_NOTES.find((n) => n.version === "1.12")!;
+    expect(note).toBeTruthy();
+    const txt = note.notes.join(" ");
     expect(txt).toMatch(/half/);
     expect(txt).not.toMatch(/invite|key|secret/i);
     expect(swSrc).toMatch(/ember-crypt-shell-v(50|[5-9][1-9]|[6-9]0)/);

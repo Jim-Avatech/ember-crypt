@@ -1191,6 +1191,7 @@ body.portrait #rotate {
 .mbtn.town .ti { font-size: 16px; }
 .mbtn.town .rfill { position: absolute; left: 0; bottom: 0; height: 4px; width: 0; background: #5aa8ff; box-shadow: 0 0 8px #5aa8ff; }
 .mbtn.town.channel { background: linear-gradient(#1a2c48, #0c1628); color: #fff; }
+#btn-ctx[data-kind="ascend"] { border-color: #6a86b8; color: #e2eeff; background: linear-gradient(#1c2a44, #0e1626); box-shadow: 0 0 16px rgba(120, 170, 240, 0.5); }
 #btn-ctx[data-kind="portal"] { border-color: #3a7ad0; color: #cfe4ff; background: linear-gradient(#14284a, #0a1428); box-shadow: 0 0 18px rgba(80, 150, 255, 0.6); }
 
 /* v0.4 Guide (compendium) */

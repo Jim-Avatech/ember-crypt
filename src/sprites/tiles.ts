@@ -317,6 +317,21 @@ export function stairsSprite(): HTMLCanvasElement {
   return pb.canvas();
 }
 
+/** v1.13: the return (up) staircase: pale blue-grey stone whose steps get lighter toward the middle, with an arrow. Down stairs are dark and sink. */
+export function returnStairsSprite(): HTMLCanvasElement {
+  const pb = new PB(32, 16);
+  diamond(pb, 0, (x, y) => {
+    const { u, v } = iso(x, y);
+    if (u < 0.08 || v < 0.08 || u > 0.92 || v > 0.92) return hex("#8aa0c0");
+    const depth = Math.min(u, v);
+    const step = Math.floor(depth * 10);
+    return mul(hex("#5a6e92"), (0.75 + Math.min(0.55, depth * 1.1)) * (step % 2 ? 0.88 : 1));
+  });
+  const arrow = hex("#e6f2ff");
+  for (const [x, y] of [[16, 4], [15, 5], [17, 5], [14, 6], [18, 6], [13, 7], [19, 7], [16, 5], [16, 6], [16, 7], [16, 8], [16, 9]]) pb.set(x, y, arrow);
+  return pb.canvas();
+}
+
 export function torchFrames(flame = "#ff8a1a", core = "#ffe08a"): HTMLCanvasElement[] {
   const out: HTMLCanvasElement[] = [];
   for (let f = 0; f < 3; f++) {

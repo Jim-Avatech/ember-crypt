@@ -10,6 +10,15 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.13",
+    title: "Stairs back up",
+    notes: [
+      "Every level now has a pale ↩ staircase near where you arrive. Walk onto it and tap the button to go back up: you appear on the down stairs you took, the exact spot you went in. From level 1 it takes you back to the waypoint stone in Ember Camp, from an act's first level to the last level of the act before, and from the Sanctum to level 100.",
+      "A level you just left is as you left it (for 5 minutes, as before); after that it is a fresh copy of the same level and you still land on the same spot.",
+      "In the Endless Tower, floors after the first have a staircase back down to the floor you climbed from. The tower portal and its 5-minute rule work as before.",
+    ],
+  },
+  {
     version: "1.12",
     title: "A gentler start, a steeper climb",
     notes: [
