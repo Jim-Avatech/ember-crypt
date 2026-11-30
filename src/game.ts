@@ -60,10 +60,10 @@ export const ACT_MONSTER_MULT = [1, 1.427, 1.719, 2.211, 3.2];
 export const ROOM_CROWD = 0.6;
 export const CURVE_END = 60;
 /** v1.12: life starts at half of v1.7.3's 0.8 and climbs along a mild convex curve (exponent CURVE_HP_POW) to parity at CURVE_END. */
-export const CURVE_HP0 = 0.4;
+export const CURVE_HP0 = 0.44; // v1.14: 1.1x v1.12's 0.4
 export const CURVE_HP_POW = 1.3;
 /** v1.12: damage starts at half of v1.7.3's 0.65 (was 0.9 before that) and climbs along a convex curve (exponent CURVE_DMG_POW) to parity at CURVE_END. */
-export const CURVE_DMG0 = 0.325;
+export const CURVE_DMG0 = 0.3575; // v1.14: 1.1x v1.12's 0.325
 export const CURVE_DMG_POW = 1.6;
 const curveAt = (f: number, start: number, pow = 1) =>
   f >= CURVE_END ? 1 : start + (1 - start) * Math.pow((Math.max(1, f) - 1) / (CURVE_END - 1), pow);
@@ -109,7 +109,7 @@ export const heroLifeRef = (floor: number) => {
   return heroLifeTyp(floor) + (heroLifeOld(floor) - heroLifeTyp(floor)) * t;
 };
 /** v1.7.3: boss hits are this share of what they were, flat through Act I, then rising to 1 at floor CURVE_END (parity). v1.12: Act I's share is half of v1.7.3's 0.45. */
-export const BOSS_EASE0 = 0.225;
+export const BOSS_EASE0 = 0.35; // v1.14: bosses must be worth watching (v1.12: 0.225, v1.7.3: 0.45)
 export const bossEase = (floor: number) => BOSS_EASE0 + (1 - BOSS_EASE0) * floorTaper(floor, BOSS_REAL_ACTS, CURVE_END);
 export const bossHitShare = (floor: number) =>
   (isFinalLevel(floor) ? 0.38 : 0.3 + (0.05 * (levelInAct(floor) - 1)) / Math.max(1, LEVELS_PER_ACT - 2)) * bossEase(floor) * postDmg(floor) * (isSanctum(floor) ? BIG_BOSS_HIT : 1);

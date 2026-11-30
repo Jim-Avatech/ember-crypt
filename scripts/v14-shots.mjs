@@ -1,3 +1,4 @@
+// NOTE (v1.14): the Craft tab is now the Inventory layout with a tap-to-craft overlay; the craft-sel / craft-ask steps below are superseded by scripts/v114-shots.mjs.
 // v1.4 at 852x393 in Chromium and WebKit: Brann the Runesmith in camp, his Craft tab with the cost, the confirm, an item
 // before and after crafting, the step-by-step quality (normal → magic → magic → rare → rare) and the refusal at 4 affixes,
 // carried-then-stash gold, plus an old save's doubled affix merged on load.

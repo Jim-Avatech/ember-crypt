@@ -3,6 +3,12 @@
 A small Diablo II–style isometric action RPG for phones, played in landscape. Play it at
 **https://jim-avatech.github.io/ember-crypt/** (on iPhone: Share → Add to Home Screen for full screen).
 
+## v1.14: A harder start, and Brann's Craft page is the Inventory
+
+- **Early game +10%.** `CURVE_HP0` 0.40 → **0.44**, `CURVE_DMG0` 0.325 → **0.3575** (same powers 1.3 / 1.6, so floor 60 and everything after is exactly as before), `BOSS_EASE0` 0.225 → **0.35** (flat through Act I, then linear to 1 at floor 60). Elite multipliers untouched. Floor-1 boss worst slam is 23 / 27 / 31% of life (Barbarian / Amazon / Sorceress), under the 35% cap, so no further ease was needed. All classes share the one rule.
+- **Craft page = Inventory layout.** Worn-gear paperdoll, backpack grid, gold and weapon set I / II tabs (so the other set can be crafted). **Tap an item** (worn or in the bag) to open the crafting window: the item (name, quality, affixes), `n/4 affixes`, the cost, what it becomes (`Normal (0) → Magic (1)`), **Confirm / Cancel**. Confirm runs the existing `craft()` and the same window shows the affix that was added (green), with Add another / Done. Potions, full items and not enough gold still open the window, with the reason and Confirm disabled. The page is not for equipping, moving or dropping (no dragging, no item sheet). Craft rules, costs, the affix pool and saves are unchanged.
+- Tests: `tests/v114.test.ts` (numbers, craft rules, wiring) and `scripts/v114-shots.mjs` (36 checks driving the real page, Chromium + WebKit at 852x393; screenshots/v114). The old `scripts/v14-shots.mjs` craft steps are superseded. SW cache v52.
+
 ## v1.13: Stairs back up
 
 - Every level you can go down into has a pale blue-grey **return staircase with an arrow** in its entrance room, about 3 tiles from where you arrive (never under you or the waypoint stone), there from the moment you arrive (no boss kill). Walk onto it and tap the ↩ button above the controls (the same context button as the down stairs, which keep priority). Down stairs stay dark.

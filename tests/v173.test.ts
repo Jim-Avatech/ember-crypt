@@ -105,11 +105,11 @@ describe("v1.7.3 Act I: no boss or elite hit takes more than ~40% of a hero's li
 });
 
 describe("v1.7.3 generic rules", () => {
-  it("monster damage is convex to parity at floor 60 (v1.12: starts at 32.5%, half of the v1.7.3 65%; tests/v112.test.ts)", () => {
-    expect(curveDmg(1)).toBeCloseTo(0.325);
+  it("monster damage is convex to parity at floor 60 (v1.14: starts at 35.75%; v1.12 had 32.5%, v1.7.3 65%; tests/v112.test.ts, v114.test.ts)", () => {
+    expect(curveDmg(1)).toBeCloseTo(0.3575);
     expect(curveDmg(60)).toBe(1);
     expect(curveDmg(80)).toBe(1);
-    expect(curveDmg(10)).toBeLessThan(0.325 + 0.675 * (9 / 59)); // below the straight line
+    expect(curveDmg(10)).toBeLessThan(0.3575 + 0.6425 * (9 / 59)); // below the straight line
     for (let f = 2; f <= 60; f++) expect(curveDmg(f)).toBeGreaterThan(curveDmg(f - 1));
   });
   it("boss damage is fixed per floor, whoever the hero is, and never above the old value (equal from floor 60)", () => {

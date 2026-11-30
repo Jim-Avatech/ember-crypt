@@ -35,16 +35,16 @@ describe("v1.12 release", () => {
   });
 });
 
-describe("the new start: about half of v1.7.3's", () => {
+describe("the start (v1.12 halved v1.7.3's; v1.14 raised it 10%: life 0.44, damage 0.3575, boss share 0.35)", () => {
   it("constants", () => {
-    expect([CURVE_HP0, CURVE_HP_POW, CURVE_DMG0, CURVE_DMG_POW, BOSS_EASE0, CURVE_END]).toEqual([0.4, 1.3, 0.325, 1.6, 0.225, 60]);
+    expect([CURVE_HP0, CURVE_HP_POW, CURVE_DMG0, CURVE_DMG_POW, BOSS_EASE0, CURVE_END]).toEqual([0.44, 1.3, 0.3575, 1.6, 0.35, 60]);
   });
-  it("floor 1: monster life, monster damage and boss hits are 50% of before (elites follow: they multiply the monster's hit)", () => {
-    expect(curveHp(1) / OLD.hp(1)).toBeCloseTo(0.5, 5);
-    expect(curveDmg(1) / OLD.dmg(1)).toBeCloseTo(0.5, 5);
-    expect(bossEase(1) / OLD.ease(1)).toBeCloseTo(0.5, 5);
-    // a strong unique's hit = monster damage x elite multiplier: half of before on floor 1
-    expect((curveDmg(1) * eliteDmgMul(2, true, 1)) / (OLD.dmg(1) * eliteDmgMul(2, true, 1))).toBeCloseTo(0.5, 5);
+  it("floor 1 against v1.7.3: life and damage 55% (v1.14), boss share 78%; elites follow, they multiply the monster's hit", () => {
+    expect(curveHp(1) / OLD.hp(1)).toBeCloseTo(0.55, 5);
+    expect(curveDmg(1) / OLD.dmg(1)).toBeCloseTo(0.55, 5);
+    expect(bossEase(1) / OLD.ease(1)).toBeCloseTo(0.35 / 0.45, 5);
+    // a strong unique's hit = monster damage x elite multiplier: 55% of v1.7.3's on floor 1
+    expect((curveDmg(1) * eliteDmgMul(2, true, 1)) / (OLD.dmg(1) * eliteDmgMul(2, true, 1))).toBeCloseTo(0.55, 5);
     expect(ELITE_DMG_EARLY).toEqual({ unique: 1.2, champion: 1.1, strong: 1.15 });
   });
   it("all of Act I is eased: the boss share stays flat at half through floor 20", () => {
@@ -90,9 +90,9 @@ describe("the climb: monotonic, convex, steeper, and eased most at the start", (
       expect(curveHp(f) / OLD.hp(f)).toBeGreaterThanOrEqual(curveHp(f - 1) / OLD.hp(f - 1) - 1e-12);
       expect(curveDmg(f) / OLD.dmg(f)).toBeGreaterThanOrEqual(curveDmg(f - 1) / OLD.dmg(f - 1) - 1e-12);
     }
-    // the slope from floor 1 to 60 is three times steeper for life (0.6 vs 0.2) and twice for damage (0.675 vs 0.35 of the climb)
-    expect(1 - curveHp(1)).toBeCloseTo(0.6);
-    expect(1 - curveDmg(1)).toBeCloseTo(0.675);
+    // the climb from floor 1 to 60 is 0.56 for life (v1.7.3: 0.2) and 0.6425 for damage (v1.7.3: 0.35)
+    expect(1 - curveHp(1)).toBeCloseTo(0.56);
+    expect(1 - curveDmg(1)).toBeCloseTo(0.6425);
     // by floor 40 life and damage are still within ~20% of before (the mid acts are eased less than the start)
     expect(curveHp(40) / OLD.hp(40)).toBeGreaterThan(0.78);
     expect(curveDmg(40) / OLD.dmg(40)).toBeGreaterThan(0.78);

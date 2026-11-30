@@ -10,6 +10,14 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.14",
+    title: "A harder start, and a better Craft page",
+    notes: [
+      "The early game is 10% harder (monster life and damage on Act I's first floors), and bosses are tougher in Act I: they hit noticeably harder than before, so they are worth watching. Floor 60 and everything after it is exactly the same as before, for every class.",
+      "Brann's Craft page now looks like your Inventory: worn gear, backpack, gold and weapon sets I / II. Tap any item to open a small window showing what it is, the cost and what it will become; Confirm adds the affix and shows it right there, Cancel does nothing. Items he can't enchant still open, with the reason.",
+    ],
+  },
+  {
     version: "1.13",
     title: "Stairs back up",
     notes: [

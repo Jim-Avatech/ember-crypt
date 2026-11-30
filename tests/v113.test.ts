@@ -35,8 +35,9 @@ const walkTo = (g: Game, p: { x: number; y: number }) => { g.player.x = p.x; g.p
 describe("v1.13 release", () => {
   it("version, patch note on top, cache v51+, free respec kept, save shape untouched", () => {
     expect(GAME_VERSION).toMatch(/^1\.1[3-9]/);
-    expect(PATCH_NOTES[0].version).toBe("1.13");
-    const txt = PATCH_NOTES[0].notes.join(" ");
+    const note = PATCH_NOTES.find((n) => n.version === "1.13")!;
+    expect(note).toBeTruthy();
+    const txt = note.notes.join(" ");
     expect(txt).toMatch(/back up/);
     expect(txt).not.toMatch(/invite|secret/i);
     expect(swSrc).toMatch(/ember-crypt-shell-v(51|5[2-9]|[6-9][0-9])/);

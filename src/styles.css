@@ -664,6 +664,7 @@ body.portrait #rotate {
 
 /* inventory: D2-style grid + paper doll */
 .pbody-inv,
+.pbody-craft,
 .pbody-shop,
 .pbody-stash {
   gap: 12px;
@@ -1153,6 +1154,7 @@ body.portrait #rotate {
   font-size: 11px;
 }
 .pbody-inv .idetail,
+.pbody-craft .idetail,
 .pbody-shop .idetail,
 .pbody-stash .idetail {
   overflow-y: auto;
@@ -1629,15 +1631,12 @@ body.portrait #rotate {
 /* v1.3.2: an Amazon's off-hand refuses a second weapon (compare sheet, tooltips, disabled Off-hand button) */
 
 /* v1.4: Brann the Runesmith (crafting) */
-.pbody-craft { display: flex; gap: 10px; }
-.craftwrap { display: flex; gap: 10px; width: 100%; min-height: 0; }
-.craftlist { flex: 0 0 44%; max-height: calc(100vh - 110px); overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
-.crow { display: flex; flex-direction: column; align-items: flex-start; text-align: left; padding: 5px 8px; border: 1px solid rgba(200, 170, 110, 0.25); border-radius: 6px; background: rgba(20, 14, 8, 0.6); color: inherit; font: inherit; font-size: 13px; }
-.crow small { color: #a89878; font-size: 11px; }
-.crow.on { border-color: #e8c547; background: rgba(80, 60, 20, 0.55); }
-.crow.dimrow span { opacity: 0.75; }
-.craftdetail { flex: 1; min-width: 0; max-height: calc(100vh - 110px); overflow-y: auto; }
-.craftdetail .ccard { margin-bottom: 6px; }
+/* v1.14: Brann's page is the Inventory layout; a tap opens this overlay */
+.craftintro { min-width: 150px; }
+.craftov { width: min(680px, 96%); max-height: calc(100% - 12px); display: flex; gap: 14px; align-items: stretch; }
+.craftov .ccard { flex: 1 1 50%; min-width: 0; max-height: 300px; max-height: calc(100vh - 80px); overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+.craftov .cside { flex: 1 1 50%; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+.craftov .ibtns { flex-wrap: wrap; }
 .cstep { margin: 6px 0; font-size: 13px; }
 .cnew { color: #8aff8a; font-size: 13px; margin-bottom: 6px; }
 .craftwhy { margin: 6px 0; }
