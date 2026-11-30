@@ -109,6 +109,19 @@ export const heroLifeRef = (floor: number) => {
   return heroLifeTyp(floor) + (heroLifeOld(floor) - heroLifeTyp(floor)) * t;
 };
 /** v1.7.3: boss hits are this share of what they were, flat through Act I, then rising to 1 at floor CURVE_END (parity). v1.12: Act I's share is half of v1.7.3's 0.45. */
+/**
+ * v1.15: poison is a real damage over time on the monster (it follows it, as in D2) instead of only a patch of gas on the
+ * floor. Poison Javelin poisons everything it hits for POISON_JAV_DUR s; standing in any poison cloud poisons a monster for
+ * POISON_LINGER s more (so a pack that walks out of Plague Javelin's cloud keeps burning); every cast stacks (up to
+ * POISON_STACKS at once), a cloud refreshes its own poison. Poison ticks every POISON_TICK s.
+ */
+export const POISON_JAV_DUR = 4;
+export const POISON_LINGER = 1.5;
+export const POISON_TICK = 0.5;
+export const POISON_STACKS = 12;
+/** Poison Javelin: its trail of gas along the flight and its puff where it lands, as a share of the poison rate */
+export const PJ_TRAIL_MUL = 0.5;
+export const PJ_BURST_MUL = 0.5;
 export const BOSS_EASE0 = 0.35; // v1.14: bosses must be worth watching (v1.12: 0.225, v1.7.3: 0.45)
 export const bossEase = (floor: number) => BOSS_EASE0 + (1 - BOSS_EASE0) * floorTaper(floor, BOSS_REAL_ACTS, CURVE_END);
 export const bossHitShare = (floor: number) =>
@@ -221,6 +234,8 @@ export interface Patch {
   dps: number;
   elem: Elem;
   tick: number;
+  /** v1.15: poison clouds mark monsters by this id, so each cloud refreshes its own poison and several clouds stack */
+  id?: number;
 }
 
 /** v1.0: a lightning arc drawn for a moment (Lightning Strike, Lightning Fury). */
@@ -384,6 +399,9 @@ export interface Monster {
   /** v1.0 Amazon effects: slowed (Cold Arrow), frozen (Ice/Freezing Arrow, drawn blue), Inner Sight defense cut */
   chillT?: number;
   frozenT?: number;
+  /** v1.15: poison on this monster: each source deals dps for t more seconds (a cast stacks with other casts; a cloud refreshes its own) */
+  poisons?: { key: number; t: number; dps: number }[];
+  poisonTick?: number;
   /** v1.3: game time until which a thawed champion/unique/boss can't be frozen again */
   freezeImmuneUntil?: number;
   /** v1.3: the camp's training dummy (never dies, never fights, gives nothing) */
@@ -2207,6 +2225,7 @@ export class Game {
     this.updateProjectiles(dt);
     if (this.spells.length || this.player.sb) updateSorc(this as unknown as SorcHost, dt);
     this.updatePatches(dt);
+    this.updatePoison(dt);
     if (this.allies.length) this.updateAllies(dt);
     this.updateShots(dt, d);
     this.updateNovas(dt, d);
@@ -2801,7 +2820,7 @@ export class Game {
           if (q.trail > 0.8) {
             q.trail = 0;
             const lvl = this.skillLevel("poison_javelin");
-            this.addPatch(q.x, q.y, 0.9, 1.8, this.avgHit(q.hand) * (poisonJavDps(lvl) / 100), "poison");
+            this.addPatch(q.x, q.y, 0.9, 1.8, this.avgHit(q.hand) * (poisonJavDps(lvl) / 100) * PJ_TRAIL_MUL, "poison");
           }
         }
         if (this.blocked(q.x, q.y, 0.05) || q.dist > q.range) {
@@ -3262,8 +3281,31 @@ export class Game {
       this.projectiles.push({ x, y, vx: Math.cos(a) * 6, vy: Math.sin(a) * 6, dist: 0, range: 6, hand, handIdx: 0, skill, cls: "cbolt", t: 0, kind: "cbolt", elem: "light", hits: [] });
     }
   }
+  private patchSeq = 0;
   private addPatch(x: number, y: number, r: number, life: number, dps: number, elem: Elem) {
-    this.patches.push({ x, y, r, t: 0, life, dps, elem, tick: 0 });
+    this.patches.push({ x, y, r, t: 0, life, dps, elem, tick: 0, id: ++this.patchSeq });
+  }
+  /** v1.15: put poison on a monster (key < 0: a cloud refreshes its own entry; key > 0: a new cast stacks) */
+  private poisonOn(m: Monster, key: number, dps: number, t: number) {
+    if (m.state === "dead" || dps <= 0) return;
+    const L = (m.poisons ??= []);
+    const e = key < 0 ? L.find((x) => x.key === key) : undefined;
+    if (e) { e.t = Math.max(e.t, t); e.dps = dps; } else L.push({ key, t, dps });
+    if (L.length > POISON_STACKS) L.shift();
+    m.poisonTick ??= POISON_TICK;
+  }
+  private poisonSeq = 0;
+  private updatePoison(dt: number) {
+    for (const m of this.monsters) {
+      if (!m.poisons?.length || m.state === "dead") continue;
+      m.poisonTick = (m.poisonTick ?? POISON_TICK) - dt;
+      if (m.poisonTick > 0) continue;
+      m.poisonTick += POISON_TICK;
+      let dmg = 0;
+      for (const e of m.poisons) { const step = Math.min(POISON_TICK, e.t); dmg += e.dps * step; e.t -= POISON_TICK; }
+      m.poisons = m.poisons.filter((e) => e.t > 0);
+      if (dmg >= 1) this.elemHit(m, dmg, "poison", { quiet: true });
+    }
   }
   private updatePatches(dt: number) {
     for (let i = this.patches.length - 1; i >= 0; i--) {
@@ -3272,7 +3314,10 @@ export class Game {
       pa.tick -= dt;
       if (pa.tick <= 0) {
         pa.tick += 0.5;
-        for (const m of [...this.monsters]) if (m.state !== "dead" && Math.hypot(m.x - pa.x, m.y - pa.y) < pa.r + m.def.radius) this.elemHit(m, pa.dps * 0.5, pa.elem, { quiet: true });
+        for (const m of [...this.monsters]) if (m.state !== "dead" && Math.hypot(m.x - pa.x, m.y - pa.y) < pa.r + m.def.radius) {
+          if (pa.elem === "poison") this.poisonOn(m, -(pa.id ?? 1), pa.dps, POISON_LINGER + POISON_TICK); // v1.15: the poison stays on the monster
+          else this.elemHit(m, pa.dps * 0.5, pa.elem, { quiet: true });
+        }
       }
       if (Math.random() < dt * 10) this.spark(pa.x + rand(-pa.r, pa.r) * 0.7, pa.y + rand(-pa.r, pa.r) * 0.7, ELEM_COLOR[pa.elem], 1.5);
       if (pa.t >= pa.life) this.patches.splice(i, 1);
@@ -3334,6 +3379,14 @@ export class Game {
       return false;
     }
     this.playerHit(m, q.hand, { arPct: dtl ? doubleThrowAR(dtl) : 0, knock: 1.2 });
+    if (sk === "poison_javelin") {
+      // v1.15: it poisons what it hits (a real DoT), and puffs gas where it lands if it stops there
+      const rate = avg * (poisonJavDps(lvl) / 100);
+      this.poisonOn(m, ++this.poisonSeq, rate, POISON_JAV_DUR);
+      const keep = PIERCING_SKILLS.has(sk) && this.pierceMark(q, m, pierce());
+      if (!keep) this.addPatch(q.x, q.y, 1.3, 2, rate * PJ_BURST_MUL, "poison");
+      return keep;
+    }
     return PIERCING_SKILLS.has(sk) && this.pierceMark(q, m, pierce());
   }
   /**

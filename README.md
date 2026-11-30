@@ -3,6 +3,14 @@
 A small Diablo II–style isometric action RPG for phones, played in landscape. Play it at
 **https://jim-avatech.github.io/ember-crypt/** (on iPhone: Share → Add to Home Screen for full screen).
 
+## v1.15: Poison javelins catch up with lightning
+
+- **Measured first** (`tests/javSim.ts`, `scripts/v115-jav-report.ts`: the real game loop, a pack of 1-5 real monsters of the hero's level walking at the hero, same hero and skill level): Poison Javelin did ~54% of Lightning Bolt on one target and ~30% on a pack at hero 60 / skill 20, and Plague Javelin was ~95% of Bolt. Cause: poison was only a patch of gas on the floor. Poison Javelin's gas lay *between* you and the monster (nothing poisoned the monster it hit), and a monster that walked out of a cloud stopped burning at once.
+- **Fix (generic, every class's skills use it):** poison is now a damage over time on the monster (`Monster.poisons`, not saved), ticking every 0.5s. Poison Javelin poisons everything it hits for `POISON_JAV_DUR` 4s (each cast stacks, up to `POISON_STACKS` 12) and puffs gas where it lands (`PJ_BURST_MUL` 0.5; the flight trail is `PJ_TRAIL_MUL` 0.5). Standing in any poison cloud poisons a monster for `POISON_LINGER` 1.5s more; a cloud refreshes its own poison (no self-stacking), different casts stack.
+- **Numbers:** `poisonJavDps` 14+5(l-1) → **16+6(l-1)** % of your hit per second; `plagueDps` 30+10(l-1) → **20+6.5(l-1)** (the cloud now also lasts 1.5s on the monster, so its total stays comparable). Lightning skills, Fury (~87% of Strike), costs, cooldowns and saves are unchanged.
+- Result (hero 60, skill 20, walking pack): Poison Javelin ~83% of Bolt on one target and ~80% on a pack; Plague Javelin ~114% on one and ~123% on a pack.
+- Tests: `tests/v115.test.ts` (DoT, stacking, cloud refresh, linger, scaling, and the sim ratios), `scripts/v115-shots.mjs` (Chromium + WebKit at 852x393, screenshots/v115). SW cache v53.
+
 ## v1.14: A harder start, and Brann's Craft page is the Inventory
 
 - **Early game +10%.** `CURVE_HP0` 0.40 → **0.44**, `CURVE_DMG0` 0.325 → **0.3575** (same powers 1.3 / 1.6, so floor 60 and everything after is exactly as before), `BOSS_EASE0` 0.225 → **0.35** (flat through Act I, then linear to 1 at floor 60). Elite multipliers untouched. Floor-1 boss worst slam is 23 / 27 / 31% of life (Barbarian / Amazon / Sorceress), under the 35% cap, so no further ease was needed. All classes share the one rule.

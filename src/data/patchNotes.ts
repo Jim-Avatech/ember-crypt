@@ -10,6 +10,14 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.15",
+    title: "Poison javelins catch up",
+    notes: [
+      "Poison Javelin and Plague Javelin were far weaker than the lightning skills. Poison is now real poison on the enemy: Poison Javelin poisons everything it hits (and the poison stacks with each throw) and puffs gas where it lands; Plague Javelin's poison stays on enemies for a moment after they leave the cloud.",
+      "At the same skill level, Poison Javelin now does about 85% of Lightning Bolt to one enemy and about 80% to a pack, and Plague Javelin slightly more than Lightning Bolt (more against packs), slower but steady. Lightning skills and everything else are unchanged.",
+    ],
+  },
+  {
     version: "1.14",
     title: "A harder start, and a better Craft page",
     notes: [

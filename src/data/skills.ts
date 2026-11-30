@@ -156,13 +156,18 @@ const S = (d: Partial<SkillDef> & Pick<SkillDef, "id" | "name" | "tab" | "reqLvl
 export const jabDmg = (l: number) => -15 + (l - 1) * 5;
 export const jabAR = (l: number) => 10 + (l - 1) * 8;
 export const powerStrikeLight = (l: number) => 50 + (l - 1) * 20;
-export const poisonJavDps = (l: number) => 14 + (l - 1) * 5;
+/**
+ * v1.15: poison skills were far behind the lightning ones (measured through the real game loop, tests/javSim.ts): Poison Javelin did about
+ * half of Lightning Bolt's damage on one target and a third on a pack (its gas lay on the floor between you and the monster, nothing
+ * poisoned the monster itself), so it is now a damage over time on every monster it hits plus a gas puff where it lands.
+ */
+export const poisonJavDps = (l: number) => 16 + (l - 1) * 6;
 export const impaleDmg = (l: number) => 100 + (l - 1) * 25;
 export const impaleAR = (l: number) => 25 + (l - 1) * 5;
 export const lightningBoltDmg = (l: number) => 110 + (l - 1) * 30;
 export const chargedStrikeBolts = (l: number) => Math.min(8, 2 + Math.floor(l / 2));
 export const chargedStrikeDmg = (l: number) => 35 + (l - 1) * 12;
-export const plagueDps = (l: number) => 30 + (l - 1) * 10;
+export const plagueDps = (l: number) => Math.round(20 + (l - 1) * 6.5);
 export const fendDmg = (l: number) => 40 + (l - 1) * 10;
 export const fendAR = (l: number) => 40 + (l - 1) * 10;
 export const lightningStrikeHits = (l: number) => Math.min(8, 2 + Math.floor(l / 3));
@@ -530,7 +535,7 @@ export const SKILLS: SkillDef[] = [
     id: "poison_javelin", name: "Poison Javelin", tab: "javelin", reqLvl: 6, row: 1, col: 2, glyph: "☣", implemented: true,
     blurb: "A thrown javelin that leaves a trail of poison gas. Needs throwing javelins.",
     mana: () => 4,
-    effect: (l) => `Poison trail: ${poisonJavDps(l)}% of your hit per second`,
+    effect: (l) => `Poisons what it hits: ${poisonJavDps(l)}% of your hit per second for 4s (they stack), and leaves gas where it flew and landed`,
   }),
   S({
     id: "impale", name: "Impale", tab: "javelin", reqLvl: 12, row: 2, col: 0, glyph: "⟟", prereq: ["jab"], implemented: true,
@@ -554,7 +559,7 @@ export const SKILLS: SkillDef[] = [
     id: "plague_javelin", name: "Plague Javelin", tab: "javelin", reqLvl: 18, row: 3, col: 2, glyph: "☠", prereq: ["lightning_bolt"], implemented: true,
     blurb: "A thrown javelin that bursts into a spreading cloud of poison.",
     mana: () => 7,
-    effect: (l) => `Poison cloud: ${plagueDps(l)}% of your hit per second for 3s`,
+    effect: (l) => `Poison cloud: ${plagueDps(l)}% of your hit per second for 3s; it stays on enemies 1.5s after they leave it`,
   }),
   S({
     id: "fend", name: "Fend", tab: "javelin", reqLvl: 24, row: 4, col: 0, glyph: "⋀", prereq: ["impale"], implemented: true,

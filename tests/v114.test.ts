@@ -46,9 +46,10 @@ function life(cls: HeroClass, L: number) {
 describe("v1.14 release", () => {
   it("version, patch note on top, cache v52+, free respec kept, save shape untouched", () => {
     expect(GAME_VERSION).toMatch(/^1\.1[4-9]/);
-    expect(PATCH_NOTES[0].version).toBe("1.14");
-    expect(PATCH_NOTES[0].notes.length).toBe(2);
-    const txt = PATCH_NOTES[0].notes.join(" ");
+    const note = PATCH_NOTES.find((n) => n.version === "1.14")!;
+    expect(note).toBeTruthy();
+    expect(note.notes.length).toBe(2);
+    const txt = note.notes.join(" ");
     expect(txt).toMatch(/10%/);
     expect(txt).toMatch(/Brann/);
     expect(txt).not.toMatch(/invite|key|secret/i);
