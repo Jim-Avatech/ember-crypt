@@ -557,7 +557,7 @@ export const SKILLS: SkillDef[] = [
   }),
   S({
     id: "plague_javelin", name: "Plague Javelin", tab: "javelin", reqLvl: 18, row: 3, col: 2, glyph: "☠", prereq: ["lightning_bolt"], implemented: true,
-    blurb: "A thrown javelin that bursts into a spreading cloud of poison.",
+    blurb: "A thrown javelin that bursts into a spreading cloud of poison. With Pierce it flies on and leaves a cloud at every enemy it hits.",
     mana: () => 7,
     effect: (l) => `Poison cloud: ${plagueDps(l)}% of your hit per second for 3s; it stays on enemies 1.5s after they leave it`,
   }),

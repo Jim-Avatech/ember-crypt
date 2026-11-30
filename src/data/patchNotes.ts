@@ -10,6 +10,14 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.16",
+    title: "Plague Javelin pierces",
+    notes: [
+      "Plague Javelin can now pierce, with the same Pierce chance as your other javelins and arrows. When it passes through an enemy it leaves a poison cloud there and flies on, so a line of enemies each gets a cloud.",
+      "The clouds from one throw don't add up on the same enemy: standing in several of them is still one poison from that throw. Different throws still stack. Plague Javelin's damage numbers are unchanged; it just reaches more of a pack now.",
+    ],
+  },
+  {
     version: "1.15",
     title: "Poison javelins catch up",
     notes: [

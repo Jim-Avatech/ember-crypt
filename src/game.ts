@@ -191,6 +191,8 @@ export type Action =
 
 /** A thrown weapon in flight. */
 export interface Projectile {
+  /** v1.16: every cloud one Plague Javelin throw makes shares this id, so a monster in several of them is poisoned once by the throw */
+  cloud?: number;
   x: number;
   y: number;
   vx: number;
@@ -813,7 +815,7 @@ export const PIERCE_COLOR = "#ff5ce1";
  * Immolation and Freezing Arrow burst and stop, Guided Arrow stops on its target; Plague Javelin and Lightning Fury
  * burst; Lightning Bolt always passes through (no roll). null = a normal shot or throw.
  */
-export const PIERCING_SKILLS = new Set<string | null>([null, "magic_arrow", "fire_arrow", "cold_arrow", "ice_arrow", "multiple_shot", "strafe", "poison_javelin", "double_throw"]);
+export const PIERCING_SKILLS = new Set<string | null>([null, "magic_arrow", "fire_arrow", "cold_arrow", "ice_arrow", "multiple_shot", "strafe", "poison_javelin", "plague_javelin", "double_throw"]);
 const BOW_SKILLS = new Set(["magic_arrow", "fire_arrow", "cold_arrow", "multiple_shot", "exploding_arrow", "guided_arrow", "ice_arrow", "strafe", "immolation_arrow", "freezing_arrow"]);
 const TWO_HIT = new Set(["double_swing", "frenzy"]);
 /** v1.2: the main ⚔ button can hold a basic attack or any active skill of the hero's class */
@@ -2825,7 +2827,7 @@ export class Game {
         }
         if (this.blocked(q.x, q.y, 0.05) || q.dist > q.range) {
           gone = true;
-          if (q.skill === "plague_javelin") this.plague(q.x - q.vx * 0.02, q.y - q.vy * 0.02, this.skillLevel("plague_javelin"), this.avgHit(q.hand));
+          if (q.skill === "plague_javelin" && !q.hits?.length) this.plague(q.x - q.vx * 0.02, q.y - q.vy * 0.02, this.skillLevel("plague_javelin"), this.avgHit(q.hand), q); // v1.16: only a throw that touched nothing bursts where it lands; one that pierced already clouded every monster it hit
           if (q.kind === "arrow" && (q.skill === "exploding_arrow" || q.skill === "immolation_arrow" || q.skill === "freezing_arrow") && !this.blocked(q.x, q.y, 0.05)) {
             // arrows that run out of range still go off where they land
             const lvl = this.skillLevel(q.skill);
@@ -3282,8 +3284,8 @@ export class Game {
     }
   }
   private patchSeq = 0;
-  private addPatch(x: number, y: number, r: number, life: number, dps: number, elem: Elem) {
-    this.patches.push({ x, y, r, t: 0, life, dps, elem, tick: 0, id: ++this.patchSeq });
+  private addPatch(x: number, y: number, r: number, life: number, dps: number, elem: Elem, id = ++this.patchSeq) {
+    this.patches.push({ x, y, r, t: 0, life, dps, elem, tick: 0, id });
   }
   /** v1.15: put poison on a monster (key < 0: a cloud refreshes its own entry; key > 0: a new cast stacks) */
   private poisonOn(m: Monster, key: number, dps: number, t: number) {
@@ -3368,9 +3370,10 @@ export class Game {
     // thrown weapons
     const dtl = sk === "double_throw" ? this.skillLevel("double_throw") : 0;
     if (sk === "plague_javelin") {
+      // v1.16: it pierces like every other javelin (the shared Pierce chance) and clouds every monster it hits, not only the last
       this.playerHit(m, q.hand, { knock: 1 });
-      this.plague(q.x, q.y, lvl, avg);
-      return false;
+      this.plague(q.x, q.y, lvl, avg, q);
+      return this.pierceMark(q, m, pierce());
     }
     if (sk === "lightning_fury") {
       // v1.4: the javelin's own hit is FURY_JAV_HIT of a normal throw (the bolts carry the skill), see furyDmg
@@ -3403,8 +3406,10 @@ export class Game {
     for (let i = 0; i < 8; i++) this.spark(m.x, m.y, PIERCE_COLOR, 3.5);
     return true;
   }
-  private plague(x: number, y: number, lvl: number, avg: number) {
-    this.addPatch(x, y, 2.2, 3, avg * (plagueDps(lvl) / 100), "poison");
+  private plague(x: number, y: number, lvl: number, avg: number, q: Projectile) {
+    // one id for all the clouds of a throw: a monster standing in several of them still gets that throw's poison once (it refreshes), so a pierce line does not multiply damage
+    q.cloud ??= ++this.patchSeq;
+    this.addPatch(x, y, 2.2, 3, avg * (plagueDps(lvl) / 100), "poison", q.cloud);
     this.rings.push({ x, y, t: 0, life: 0.6, radius: 2.2, color: "rgba(140,224,74," });
     this.events.sound("poison");
   }

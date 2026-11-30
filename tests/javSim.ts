@@ -12,7 +12,7 @@ export type JavSkill = "poison_javelin" | "plague_javelin" | "lightning_bolt" | 
 const MELEE = new Set<string>(["charged_strike", "lightning_strike"]);
 
 export interface JavRun { dps: number; perCast: number; casts: number; skillLevel: number }
-export function javSim(skill: JavSkill, hero: number, want: number, pack: number, seconds = 30, seed = 11, walk = false): JavRun {
+export function javSim(skill: JavSkill, hero: number, want: number, pack: number, seconds = 30, seed = 11, walk = false, pierce = 0): JavRun {
   const g = new Game(events, null, seed, { cls: "amazon", name: "" });
   const p = g.player;
   const lvl = Math.min(want, skillCap(hero, SKILL_BY_ID[skill].reqLvl));
@@ -23,7 +23,7 @@ export function javSim(skill: JavSkill, hero: number, want: number, pack: number
   p.base.str = 30 + hero * 2;
   p.equip = { main: makeItem("javelin", hero) };
   g.goDungeon(floor);
-  p.skills = { [skill]: lvl };
+  p.skills = { [skill]: lvl, ...(pierce ? { pierce } : {}) }; // pierce: levels of the Pierce passive (hard points or +skills)
   p.slots = [skill, "", ""];
   const R = [...g.level.rooms].sort((a, b) => b.w * b.h - a.w * a.h)[0];
   const proto = g.monsters.find((m) => m.def.rank === "normal" && !m.elite)!;

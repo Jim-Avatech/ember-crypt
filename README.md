@@ -3,9 +3,17 @@
 A small Diablo II–style isometric action RPG for phones, played in landscape. Play it at
 **https://jim-avatech.github.io/ember-crypt/** (on iPhone: Share → Add to Home Screen for full screen).
 
+## v1.16: Plague Javelin pierces
+
+- **Pierce:** `plague_javelin` joins `PIERCING_SKILLS`, so it uses the same shared Pierce chance (`pierceChance`, the Pierce passive) as Poison Javelin, the arrows and Double Throw; no class check. On a hit it clouds that monster, then flies on if the pierce procs (`pierceMark`). A throw that touched nothing still bursts where it ends (wall or range), as before; one that pierced already clouded everything it hit, so there is no extra end cloud.
+- **Overlap rule:** the clouds of one throw share one id (`Projectile.cloud`, used as the `Patch.id`), and a monster's poison from a cloud is keyed by that id, so standing in several clouds of the same throw refreshes ONE entry at one cloud's rate: a pierce line never multiplies damage. Separate throws still stack (v1.15 rule). Without that sharing a pack gained more than 1.6x from Pierce in the sim; with it about +25-40%.
+- **No damage constants changed** (`plagueDps` 20 + 6.5(l-1) as in v1.15).
+- Measured with `tests/javSim.ts` (new `pierce` argument) and `scripts/jav-report.ts` (`PIERCE=20 WALK=1 ...`). Hero 60, skill 20, pack of 5, walking: Plague 16.3k → 21.0k dps with Pierce 20 (Bolt 13.3k); one target unchanged (4.7k vs Bolt 4.1k); Pierce 0 is unchanged.
+- Tests: `tests/v116.test.ts`, `scripts/v116-shots.mjs` (Chromium + WebKit at 852x393, screenshots/v116). SW cache v54.
+
 ## v1.15: Poison javelins catch up with lightning
 
-- **Measured first** (`tests/javSim.ts`, `scripts/v115-jav-report.ts`: the real game loop, a pack of 1-5 real monsters of the hero's level walking at the hero, same hero and skill level): Poison Javelin did ~54% of Lightning Bolt on one target and ~30% on a pack at hero 60 / skill 20, and Plague Javelin was ~95% of Bolt. Cause: poison was only a patch of gas on the floor. Poison Javelin's gas lay *between* you and the monster (nothing poisoned the monster it hit), and a monster that walked out of a cloud stopped burning at once.
+- **Measured first** (`tests/javSim.ts`, `scripts/jav-report.ts`: the real game loop, a pack of 1-5 real monsters of the hero's level walking at the hero, same hero and skill level): Poison Javelin did ~54% of Lightning Bolt on one target and ~30% on a pack at hero 60 / skill 20, and Plague Javelin was ~95% of Bolt. Cause: poison was only a patch of gas on the floor. Poison Javelin's gas lay *between* you and the monster (nothing poisoned the monster it hit), and a monster that walked out of a cloud stopped burning at once.
 - **Fix (generic, every class's skills use it):** poison is now a damage over time on the monster (`Monster.poisons`, not saved), ticking every 0.5s. Poison Javelin poisons everything it hits for `POISON_JAV_DUR` 4s (each cast stacks, up to `POISON_STACKS` 12) and puffs gas where it lands (`PJ_BURST_MUL` 0.5; the flight trail is `PJ_TRAIL_MUL` 0.5). Standing in any poison cloud poisons a monster for `POISON_LINGER` 1.5s more; a cloud refreshes its own poison (no self-stacking), different casts stack.
 - **Numbers:** `poisonJavDps` 14+5(l-1) → **16+6(l-1)** % of your hit per second; `plagueDps` 30+10(l-1) → **20+6.5(l-1)** (the cloud now also lasts 1.5s on the monster, so its total stays comparable). Lightning skills, Fury (~87% of Strike), costs, cooldowns and saves are unchanged.
 - Result (hero 60, skill 20, walking pack): Poison Javelin ~83% of Bolt on one target and ~80% on a pack; Plague Javelin ~114% on one and ~123% on a pack.

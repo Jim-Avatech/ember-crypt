@@ -17,8 +17,9 @@ const press = { mx: 0, my: 0, mag: 0, attack: false, skills: [false, false, fals
 describe("v1.15 release", () => {
   it("version, patch note on top, cache v53+, free respec kept, save shape untouched", () => {
     expect(GAME_VERSION).toMatch(/^1\.1[5-9]/);
-    expect(PATCH_NOTES[0].version).toBe("1.15");
-    const txt = PATCH_NOTES[0].notes.join(" ");
+    const note = PATCH_NOTES.find((n) => n.version === "1.15")!;
+    expect(note).toBeTruthy();
+    const txt = note.notes.join(" ");
     expect(txt).toMatch(/Poison Javelin/);
     expect(txt).toMatch(/Plague Javelin/);
     expect(txt).not.toMatch(/invite|key|secret/i);

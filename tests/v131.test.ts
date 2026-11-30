@@ -118,7 +118,7 @@ describe(`v1.3.1 Pierce for every piercing skill (level ${PIERCE_LVL}: ${pierceC
 });
 
 describe("v1.3.1 skills that never pierce", () => {
-  for (const [sk, w] of [["guided_arrow", "bow"], ["exploding_arrow", "bow"], ["immolation_arrow", "bow"], ["freezing_arrow", "bow"], ["plague_javelin", "javelin"], ["lightning_fury", "javelin"]] as const) {
+  for (const [sk, w] of [["guided_arrow", "bow"], ["exploding_arrow", "bow"], ["immolation_arrow", "bow"], ["freezing_arrow", "bow"], ["lightning_fury", "javelin"]] as const) {
     it(`${sk}: stops on the first monster, never rolls Pierce`, () => {
       const r = fire(sk, 40, w, 20);
       expect(r.rolls).toBeGreaterThan(20);
@@ -127,6 +127,16 @@ describe("v1.3.1 skills that never pierce", () => {
       expect(PIERCING_SKILLS.has(sk)).toBe(false);
     });
   }
+  // v1.16: Plague Javelin used to be in the list above; it now uses the shared Pierce chance like Poison Javelin
+  it("Plague Javelin (v1.16) pierces with the shared Pierce chance: never without the passive, often with it", () => {
+    expect(PIERCING_SKILLS.has("plague_javelin")).toBe(true);
+    const none = fire("plague_javelin", 60, "javelin", 0);
+    expect(none.rate).toBe(0);
+    expect(none.maxHits).toBe(1);
+    const some = fire("plague_javelin", 400, "javelin", 20);
+    expect(some.rate).toBeGreaterThan(0.4);
+    expect(some.pierces).toBeGreaterThan(0);
+  });
   it("Lightning Bolt always passes through (no Pierce roll needed)", () => {
     const r = fire("lightning_bolt", 30, "javelin", 0);
     expect(r.rate).toBe(1);
