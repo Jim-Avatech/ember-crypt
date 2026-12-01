@@ -193,7 +193,12 @@ export const bossName = (a: ActDef, l: number) => {
 };
 
 /** Waypoints sit on level 1, every 5th level and the final level of each act (none in the Sanctum or the tower). */
+/** v1.23: the Endless Tower also has a waypoint every 5 floors (5, 10, 15, …). The Sanctum has none (it has its own camp row). */
 export const hasWaypoint = (floor: number) => {
+  if (isTower(floor)) {
+    const n = towerLevel(floor);
+    return n > 0 && n % 5 === 0;
+  }
   if (floor > MAX_FLOOR) return false;
   const l = levelInAct(floor);
   return l === 1 || l % 5 === 0;

@@ -49,13 +49,14 @@ describe("v1.8.1 release", () => {
 });
 
 describe("v1.8.1 floors past Act V", () => {
-  it("floor 101 is the Sanctum; tower floor n is 101 + n; labels, no waypoints, Act V rules", () => {
+  it("floor 101 is the Sanctum; tower floor n is 101 + n; labels, tower waypoints every 5 floors (v1.23), Act V rules", () => {
     expect(SANCTUM_FLOOR).toBe(MAX_FLOOR + 1);
     expect(isSanctum(101) && !isTower(101) && isTower(102)).toBe(true);
     expect([towerLevel(102), towerLevel(150), towerFloor(1), towerFloor(7)]).toEqual([1, 49, 102, 108]);
     expect(whereLabel(101)).toBe("Sanctum of the Four");
     expect(whereLabel(towerFloor(12))).toBe("Tower · Floor 12");
-    expect([101, 102, 106, 111].some(hasWaypoint)).toBe(false);
+    expect([101, 102].some(hasWaypoint)).toBe(false); // Sanctum and tower floor 1 still have no stone
+    expect([106, 111, 116].filter(hasWaypoint)).toEqual([106, 111, 116]); // v1.23: tower floors 5, 10, 15
     expect(actOf(101)).toBe(5);
     expect(actOf(towerFloor(500))).toBe(5);
     expect(LEECH_ACT_DRAIN[actOf(towerFloor(3)) - 1]).toBe(0.25);

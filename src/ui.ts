@@ -14,7 +14,7 @@ import type { Settings } from "./save";
 import { type GuideSec, guideHtml } from "./guide";
 import { itemIconUrl } from "./sprites/items";
 import { artifactIcon } from "./sprites/artifacts";
-import { ACTS, ARTIFACTS, LEVELS_PER_ACT, SANCTUM_FLOOR, actDef, actOf, firstFloorOf, hasWaypoint, isFinalLevel, isSanctum, isTower, levelInAct, towerLevel, whereLabel } from "./data/acts";
+import { ACTS, ARTIFACTS, LEVELS_PER_ACT, SANCTUM_FLOOR, actDef, actOf, firstFloorOf, hasWaypoint, isFinalLevel, isSanctum, isTower, levelInAct, towerFloor, towerLevel, whereLabel } from "./data/acts";
 import { MONSTERS } from "./data/monsters";
 import { SPELL_ELEM, SORC_IDS, casterSpellDmg } from "./data/sorc";
 import { SPELL_K, type SorcHost, masteryPct, spellDamageText } from "./spells";
@@ -1665,10 +1665,20 @@ export class Ui {
     }).join("");
     // v1.8.1: the Sanctum of the Four, once reached, sits under the camp button
     const sanctum = g.maxFloor >= SANCTUM_FLOOR ? row(SANCTUM_FLOOR, "✧ Sanctum of the Four") : "";
+    // v1.23: Endless Tower waypoints every 5 floors, unlocked up to your best
+    let tower = "";
+    if (g.player.towerOpen) {
+      const best = g.player.towerBest ?? 0;
+      const trows: string[] = [];
+      for (let n = 5; n <= best; n += 5) trows.push(row(towerFloor(n), `Floor ${n}`));
+      const next = Math.ceil((Math.max(1, best) + (best % 5 === 0 && best > 0 ? 1 : 0)) / 5) * 5;
+      if (best < next) trows.push(`<div class="wpnext">Best: floor ${best} · next waypoint at ${next}</div>`);
+      tower = `<div class="wpact"><div class="wph">Endless Tower</div>${trows.join("") || `<div class="wpnext">Best: floor ${best} · next waypoint at 5</div>`}</div>`;
+    }
     return `
       <div class="wpwrap">
-        <div class="wpcamp">${row(0, "Ember Camp")}${sanctum}<small class="hint">Waypoints on level 1 and every 5th level of each act. Use ⌂ Town and the blue portal to come back to any other level. ☠ = the act's final boss (level ${LEVELS_PER_ACT}).</small></div>
-        <div class="wpacts">${cols}</div>
+        <div class="wpcamp">${row(0, "Ember Camp")}${sanctum}<small class="hint">Waypoints on level 1 and every 5th level of each act, and every 5 floors of the Endless Tower. Use ⌂ Town and the blue portal to come back to any other level. ☠ = the act's final boss (level ${LEVELS_PER_ACT}).</small></div>
+        <div class="wpacts">${cols}${tower}</div>
       </div>`;
   }
 
@@ -1687,7 +1697,7 @@ export class Ui {
       <div class="artwrap">
         <div class="arthead"><b>Artifacts</b> · ${p.artifacts.length} of ${ARTIFACTS.length} found<small> · The final bosses of Acts I–IV carry one each. They're kept here, not in your bag, and saved with your hero.</small></div>
         <div class="artgrid">${cards}</div>
-        <div class="artnote">${p.towerOpen ? `⟁ <b>Endless Tower</b> open · best floor ${p.towerBest ?? 0}. Its portal stands in camp, west of the campfire. A camp portal opened in the tower stays open 5 minutes; if it closes while you're away (or you fall), the run ends and the next one starts on floor 1.` : `Bring all four to the altar in the Sanctum of the Four, past Vorthak at the end of Act V, to summon Kharos, the First Flame.`}</div>
+        <div class="artnote">${p.towerOpen ? `⟁ <b>Endless Tower</b> open · best floor ${p.towerBest ?? 0}. Its portal stands in camp, west of the campfire. A camp portal opened in the tower stays open 5 minutes; if it closes while you're away (or you fall), that run ends. You can go back to any tower waypoint you've reached (every 5 floors) from camp.` : `Bring all four to the altar in the Sanctum of the Four, past Vorthak at the end of Act V, to summon Kharos, the First Flame.`}</div>
       </div>`;
   }
 
@@ -1922,7 +1932,7 @@ export class Ui {
         <p>Right side: tap or hold ⚔ to attack. The three small buttons use skills you learn: in Skills, pick a skill and tap 1–3 to put it on a button. ⌂ Town (top right) takes you back to camp.</p>
         <p>Kill monsters for experience. Each level gives 1 skill point and 5 stat points.</p>
         <p>Tap an item's name on the ground to pick it up. In the Bag, drag items around the grid or onto a slot to equip. Brann the Runesmith (northwest of the campfire) adds a random affix to an item you tap, for gold, up to 4 affixes. A Barbarian can put a one-handed weapon in the off-hand to dual wield; an Amazon or a Sorceress can't (like Diablo II): the Amazon's off-hand takes a shield, or a quiver with a bow; the Sorceress's a shield or an orb.</p>
-        <p>Kill the boss to open the stairs to the next level; the pale ↩ stairs by the entrance take you back up, to the spot you came down by. Each act has 20 levels; the 20th holds the act's final boss, who drops an artifact ✧ and opens the way to the next act. In camp, sell loot to Hilde and buy potions. The waypoint ✦ in camp takes you to any waypoint level you’ve reached: level 1 and every 5th level of each act. Only those levels have a waypoint stone, so that’s where your progress is kept.</p>
+        <p>Kill the boss to open the stairs to the next level; the pale ↩ stairs by the entrance take you back up, to the spot you came down by. Each act has 20 levels; the 20th holds the act's final boss, who drops an artifact ✧ and opens the way to the next act. In camp, sell loot to Hilde and buy potions. The waypoint ✦ in camp takes you to any waypoint level you’ve reached: level 1 and every 5th level of each act, and every 5 floors of the Endless Tower (once it is open). Only those levels have a waypoint stone, so that’s where your progress is kept. Your best tower floor is saved with your hero, so you can return to a tower waypoint after a later visit.</p>
         <p>Some monsters hit with fire, cold, lightning or poison. Resist gear cuts that damage (up to 75%). Cold slows you, poison hurts over time.</p>
         <p>Tap ⌂ Town (top right) any time in the crypt to return to camp. Stand still for a moment; monsters can’t interrupt it, walking cancels it. A blue portal ◎ in camp takes you back to the exact spot. Items never need identifying.</p>
         <p class="ver">Ember Crypt v${GAME_VERSION} · all art made in code for this game</p>

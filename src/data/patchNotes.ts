@@ -10,6 +10,16 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.23",
+    title: "Sorceress balance, tower waypoints, Valkyrie follows",
+    notes: [
+      "Lightning Mastery now starts at 25% and grows by 5% a level, like Cold Mastery. Chain Lightning still hits up to 7 enemies, but each hit is weaker, and Thunder Storm no longer melts bosses at high level.",
+      "Meteor comes down faster and hits a wider area. A burning effect that stays on enemies is still coming later.",
+      "The Endless Tower now has waypoints every 5 floors. Once you've reached one, you can return to it from camp. Your best floor was already saved with your hero.",
+      "The Valkyrie no longer gets stuck behind walls: she walks around them, and if she still can't reach you she catches up.",
+    ],
+  },
+  {
     version: "1.22",
     title: "Report button, auto mana potion and sound fixes",
     notes: [

@@ -263,6 +263,8 @@ export interface Ally {
   swingT: number;
   walkPhase: number;
   moving: boolean;
+  /** v1.23: seconds of no progress toward a walk target; used to unstick the Valkyrie */
+  stuckT?: number;
 }
 
 export interface Player {
@@ -3433,6 +3435,61 @@ export class Game {
     this.events.sound("poison");
   }
   /** Decoy and Valkyrie. */
+  /**
+   * v1.23: walk toward a point, using the shared floor path field when a straight line is blocked.
+   * Used by the Valkyrie (and any later follower) so minions don't get stuck behind walls.
+   */
+  private walkToward(a: Ally, x: number, y: number, stop: number, speed: number, dt: number, radius: number): number {
+    const dx0 = x - a.x;
+    const dy0 = y - a.y;
+    const dist = Math.hypot(dx0, dy0);
+    if (dist <= stop) {
+      a.stuckT = 0;
+      return dist;
+    }
+    let dx = dx0 / dist;
+    let dy = dy0 / dist;
+    if (!lineOfSight(this.level, a.x, a.y, x, y)) {
+      const field = bfs(this.level, Math.floor(x), Math.floor(y));
+      const st = this.flowStep(a, field);
+      if (st) {
+        const l = Math.hypot(st.x, st.y) || 1;
+        dx = st.x / l;
+        dy = st.y / l;
+      }
+    }
+    const ox = a.x;
+    const oy = a.y;
+    const sp = Math.min(speed * dt, Math.max(0, dist - stop));
+    this.moveEntity(a, dx * sp, dy * sp, radius);
+    a.fx = dx;
+    a.fy = dy;
+    a.moving = true;
+    a.walkPhase += dt * speed * 3.2;
+    const moved = Math.hypot(a.x - ox, a.y - oy);
+    a.stuckT = moved < speed * dt * 0.2 ? (a.stuckT ?? 0) + dt : 0;
+    return Math.hypot(x - a.x, y - a.y);
+  }
+
+  /** v1.23: snap a stuck or stranded follower beside the hero. */
+  private allyCatchUp(a: Ally, p: { x: number; y: number; fx: number; fy: number }) {
+    const spots: [number, number][] = [
+      [p.x - p.fx * 1.2, p.y - p.fy * 1.2],
+      [p.x + p.fy * 1.1, p.y - p.fx * 1.1],
+      [p.x - p.fy * 1.1, p.y + p.fx * 1.1],
+      [p.x, p.y],
+    ];
+    for (const [x, y] of spots) {
+      if (!this.blocked(x, y, 0.25)) {
+        a.x = x;
+        a.y = y;
+        a.stuckT = 0;
+        for (let k = 0; k < 8; k++) this.spark(a.x, a.y, "#bcd8ff", 2);
+        return;
+      }
+    }
+  }
+
   private updateAllies(dt: number) {
     const p = this.player;
     for (let i = this.allies.length - 1; i >= 0; i--) {
@@ -3458,20 +3515,7 @@ export class Game {
           tgt = m;
         }
       }
-      const goTo = (x: number, y: number, stop: number) => {
-        const dx = x - a.x;
-        const dy = y - a.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist > stop) {
-          const sp = 4.6 * dt;
-          this.moveEntity(a, (dx / dist) * Math.min(sp, dist - stop), (dy / dist) * Math.min(sp, dist - stop), 0.25);
-          a.fx = dx / dist;
-          a.fy = dy / dist;
-          a.moving = true;
-          a.walkPhase += dt * 4.6 * 3.2;
-        }
-        return dist;
-      };
+      const goTo = (x: number, y: number, stop: number) => this.walkToward(a, x, y, stop, 4.6, dt, 0.25);
       if (tgt) {
         const dist = goTo(tgt.x, tgt.y, tgt.def.radius + 0.75);
         a.atkT -= dt;
@@ -3489,6 +3533,8 @@ export class Game {
           this.playerHit(tgt, h, { knock: 1.5, noLeech: true });
         }
       } else goTo(p.x - p.fx * 1.2, p.y - p.fy * 1.2, 0.6);
+      // still boxed in (or left far behind): catch up beside the hero
+      if ((a.stuckT ?? 0) >= 0.7 || Math.hypot(a.x - p.x, a.y - p.y) > 10) this.allyCatchUp(a, p);
     }
   }
   /** v1.0: a Decoy pulls nearby normal monsters; the Valkyrie holds the monsters right next to her. */
@@ -5302,10 +5348,16 @@ export class Game {
     if (e && this.now() >= e) this.endTowerRun("The tower portal has closed");
   }
 
-  /** Waypoint travel: 0 = camp, n = crypt level n (if reached before). */
+  /** v1.23: a reached Endless Tower waypoint (every 5 floors, up to your best) can be opened from camp. */
+  canTowerWaypoint(floor: number): boolean {
+    return !!this.player.towerOpen && isTower(floor) && hasWaypoint(floor) && towerLevel(floor) <= (this.player.towerBest ?? 0);
+  }
+
+  /** Waypoint travel: 0 = camp, n = crypt level n (if reached before), or a reached tower waypoint. */
   travel(floor: number) {
     if (floor <= 0) this.goTown();
     else if (floor <= this.maxFloor && floor <= SANCTUM_FLOOR) this.goDungeon(floor);
+    else if (this.canTowerWaypoint(floor)) this.goDungeon(floor);
   }
 
   /** Take off an item, optionally to a chosen bag cell. */

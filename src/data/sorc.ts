@@ -57,8 +57,8 @@ export const enchantK = grow(0.45, 0.16); // fire added to each of your attacks
 export const enchantDur = (l: number) => 120 + l * 24;
 export const meteorK = grow(2.7, 0.21);
 export const meteorBurnK = grow(0.6, 0.16); // per second, the burning ground
-export const METEOR_DELAY = 0.9;
-export const METEOR_R = 2;
+export const METEOR_DELAY = 0.5; // v1.23: was 0.9, so the rock lands before packs close in
+export const METEOR_R = 2.6; // v1.23: was 2; matches Blizzard's area, a light Fire buff
 export const fireMastery = (l: number) => (l <= 0 ? 0 : 30 + (l - 1) * 7);
 export const hydraK = grow(0.75, 0.19);
 export const HYDRA_DUR = 10;
@@ -103,17 +103,18 @@ export const novaK = grow(0.95, 0.19);
 export const NOVA_R = 4.5;
 export const lightningK = grow(1.55, 0.21);
 export const LIGHTNING_RANGE = 9;
-export const chainK = grow(1.15, 0.19);
+export const chainK = grow(0.95, 0.16); // v1.23: was 1.15, 0.19; still hits up to 7, each hit is weaker
 export const chainHits = (l: number) => Math.min(7, 3 + Math.floor(l / 4));
 export const teleportRange = (l: number) => Math.min(10, 6 + l * 0.2);
-export const thunderK = grow(2.1, 0.2);
+export const thunderK = grow(1.05, 0.12); // v1.23: was 2.1, 0.2; a background boost, not a boss-delete
 export const thunderDur = (l: number) => 32 + l * 8;
 export const thunderRate = (l: number) => Math.max(1, 1.8 - l * 0.04);
 export const THUNDER_R = 7;
 export const esAbsorb = (l: number) => (l <= 0 ? 0 : Math.min(80, 20 + (l - 1) * 4)); // % of damage taken goes to mana
 export const ES_MANA_PER_LIFE = 1.5;
 export const esDur = (l: number) => 144 + l * 16;
-export const lightMastery = (l: number) => (l <= 0 ? 0 : 50 + (l - 1) * 12);
+/** v1.23: same curve as Cold Mastery. Lightning already wins on time-to-kill (instant hits, up to 7 chains). */
+export const lightMastery = (l: number) => (l <= 0 ? 0 : 25 + (l - 1) * 5);
 /** cooldowns in seconds (D2 has them on the big area spells) */
 export const SORC_COOLDOWN: Record<string, number> = { meteor: 1.2, blizzard: 1.8, fire_wall: 1.4, frozen_orb: 1.0, hydra: 0.6 };
 /** seconds a spell cast takes at 0% faster cast rate (D2 sorceress at 0% faster cast rate is about 0.55 s) */
