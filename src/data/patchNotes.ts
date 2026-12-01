@@ -10,6 +10,13 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.19",
+    title: "Mic fix for the iPhone Home Screen app",
+    notes: [
+      "Fixed the 🎤 dictate button freezing in the iPhone (and iPad) Home Screen app: it couldn't be stopped and didn't record anything. It's now hidden there. Use your keyboard's mic key to dictate in that app. The mic works as before in Safari tabs and on Android.",
+    ],
+  },
+  {
     version: "1.18",
     title: "Portrait feedback, dictation, and version announcements",
     notes: [

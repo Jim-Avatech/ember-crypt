@@ -3,6 +3,12 @@
 A small Diablo II–style isometric action RPG for phones, played in landscape. Play it at
 **https://jim-avatech.github.io/ember-crypt/** (on iPhone: Share → Add to Home Screen for full screen).
 
+## v1.19: No 🎤 in the iPhone Home Screen app
+
+- **Bug (in-game report 8efd0e13…, v1.18, iOS Safari 26.5 standalone):** dictation froze in the Home Screen app: it couldn't be stopped and recorded nothing. Per James, the mic is simply hidden there; nothing else about it changed.
+- `isIosStandalone()` (`src/speech.ts`): `navigator.standalone === true` (iOS only), or `display-mode: standalone` on an iPhone / iPad UA, or on an iPad that reports as a Mac (`MacIntel` with touch). `createDictation` reports `supported: false` there, so the form shows no 🎤 and the existing hint ("your keyboard's mic key can dictate"); typing and Send are untouched. Safari tabs, Android (installed or not) and desktop keep the mic exactly as in v1.18.
+- Tests: `tests/v119.test.ts`, `scripts/v119-shots.mjs` (Chromium + WebKit at 852x393, iOS standalone emulated three ways plus four "still shown" contexts; screenshots/v119). SW cache v57.
+
 ## v1.18: Portrait feedback, dictation, and "a new version is live"
 
 - **Feedback form in portrait** (`src/feedbackUi.ts`): open the form (landscape), turn the phone upright, and the same form (never rebuilt, so typed text, the category and the dictation stay) switches to a portrait layout (`.fbp`): category chips across the top, a full-width tall text box, Send / Cancel at the bottom. It is sized to the **visual viewport** (`fitRect`: `visualViewport` width/height/offset, re-fit on its `resize` and `scroll`), so on iOS Safari and the Home Screen app Send / Cancel stay above the keyboard; when the keyboard is up (`.fbkb`) the long "what is attached" text drops to one line. Orientation is re-decided only when the width changes (`nextPortrait`), so a keyboard that shrinks the height never flips the layout. The game stays paused while the form is open; the rest of the game is still landscape only (manifest `orientation: landscape` is unchanged), and closing the form in portrait lands on the usual rotate-to-landscape screen.

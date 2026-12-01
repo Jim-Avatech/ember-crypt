@@ -84,7 +84,7 @@ for (const [engine, ename] of [[chromium, "chromium"], [webkit, "webkit"]]) {
       tutorial: document.getElementById("tutorial").hidden,
     }));
     const cur = a.head.match(/v([\d.]+)/)?.[1];
-    C("heading names the new version; notes newest first (current, then the one skipped)", /^A new version is live: v1\.\d+/.test(a.head) && a.vers[0] === `v${cur}` && a.vers.length === 2 && a.vers[1] === "v1.17", JSON.stringify(a));
+    C("heading names the new version; notes newest first (current first, the oldest unseen last)", /^A new version is live: v1\.\d+/.test(a.head) && a.vers[0] === `v${cur}` && a.vers.length >= 2 && a.vers[a.vers.length - 1] === "v1.17", JSON.stringify(a));
     C("the note at the bottom: all patch notes can be viewed in Settings", a.foot === "All patch notes can be viewed in Settings.", a.foot);
     C("it fits 852x393 with a big Play button always visible", a.box.bottom <= 393 && a.box.top >= 0 && a.play.height >= 52 && a.play.bottom <= 393 && a.play.width > 300, JSON.stringify([a.box, a.play]));
     C("the notes area scrolls when long", a.sc.h > a.sc.c, JSON.stringify(a.sc));
@@ -133,7 +133,7 @@ for (const [engine, ename] of [[chromium, "chromium"], [webkit, "webkit"]]) {
     await page.goto(`${base}?debug&slot=2&announce`);
     await page.waitForTimeout(1500);
     const a = await page.evaluate(() => ({ box: document.querySelector(".annbox").getBoundingClientRect().toJSON(), play: document.querySelector("#ann-play").getBoundingClientRect().toJSON(), n: document.querySelectorAll(".annver").length }));
-    C("portrait: the announcement fits 393x852, Play reachable", a.box.right <= 393 && a.box.bottom <= 852 && a.play.bottom <= 852 && a.play.height >= 52 && a.n === 3, JSON.stringify(a));
+    C("portrait: the announcement fits 393x852, Play reachable", a.box.right <= 393 && a.box.bottom <= 852 && a.play.bottom <= 852 && a.play.height >= 52 && a.n >= 3, JSON.stringify(a));
     await page.screenshot({ path: `${out}/02-announcement-portrait${sfx}.png` });
     await tap(page, "#ann-play");
     await page.waitForTimeout(250);

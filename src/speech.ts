@@ -37,6 +37,27 @@ export function appendDictation(text: string, piece: string, max: number): { tex
   return { text: out, full: out.length >= max };
 }
 
+/**
+ * v1.19: iPhone / iPad Home Screen apps (standalone). Dictation there froze (it could not be stopped and recorded nothing),
+ * so the mic is not offered in that mode; the keyboard's own mic key is the way to dictate. Detected by `navigator.standalone`
+ * (iOS only), or display-mode: standalone on an iOS / iPadOS WebKit UA (an iPad that reports itself as a Mac counts: it has touch).
+ */
+export function isIosStandalone(win: unknown = typeof window !== "undefined" ? window : undefined): boolean {
+  try {
+    const w = win as { navigator?: any; matchMedia?: (q: string) => { matches: boolean } } | undefined;
+    const nav = w?.navigator ?? (typeof navigator !== "undefined" ? navigator : undefined);
+    if (!nav) return false;
+    if (nav.standalone === true) return true;
+    const ua = String(nav.userAgent ?? "");
+    const ios = /iPhone|iPad|iPod/.test(ua) || (nav.platform === "MacIntel" && Number(nav.maxTouchPoints) > 1);
+    if (!ios) return false;
+    const mm = w?.matchMedia ?? (typeof matchMedia !== "undefined" ? matchMedia : undefined);
+    return !!mm?.call(w, "(display-mode: standalone)")?.matches;
+  } catch {
+    return false;
+  }
+}
+
 export interface DictationOpts {
   /** the window to look in (tests pass a fake) */
   win?: unknown;
@@ -59,7 +80,7 @@ export interface Dictation {
 }
 
 export function createDictation(o: DictationOpts): Dictation {
-  const Ctor = speechCtor(o.win);
+  const Ctor = isIosStandalone(o.win) ? null : speechCtor(o.win); // not offered in an iPhone/iPad Home Screen app
   let rec: any = null;
   let on = false;
   let have = "";
