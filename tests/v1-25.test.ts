@@ -41,12 +41,12 @@ function finishCast(g: Game, frames = 40) {
 
 describe("v1.25 release", () => {
   it("version, patch note on top, cache v62+, save version unchanged", () => {
-    expect(GAME_VERSION).toBe("1.25");
-    expect(PATCH_NOTES[0].version).toBe("1.25");
-    expect(PATCH_NOTES[0].title).toMatch(/Wizard/i);
-    expect(PATCH_NOTES[0].notes.join(" ")).toMatch(/Arcane/);
-    expect(PATCH_NOTES[0].notes.join(" ")).toMatch(/bolts/i);
-    expect(swSrc).toMatch(/ember-crypt-shell-v62/);
+    expect(GAME_VERSION).toMatch(/^1\.(2[5-9]|[3-9]\d)/);
+    const note = PATCH_NOTES.find((n) => n.version === "1.25")!;
+    expect(note.title).toMatch(/Wizard/i);
+    expect(note.notes.join(" ")).toMatch(/Arcane/);
+    expect(note.notes.join(" ")).toMatch(/bolts/i);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(62|6[3-9]|[7-9][0-9])/);
     expect(SAVE_VERSION).toBe(7);
   });
 });

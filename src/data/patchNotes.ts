@@ -10,6 +10,14 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.26",
+    title: "Burning and mixed floors",
+    notes: [
+      "Enemies can burn: a fire damage-over-time that stays on them. Meteor's impact and burning ground apply it, and so do Fire Wall, Blaze and Immolation Arrow. Bosses and elites take it.",
+      "Floors have more variety: Acts II and III open into wider halls, later acts mix open rooms with tunnels, and the Endless Tower is more linear so you backtrack less. Act I stays mostly the familiar rooms and corridors.",
+    ],
+  },
+  {
     version: "1.25",
     title: "The Wizard",
     notes: [

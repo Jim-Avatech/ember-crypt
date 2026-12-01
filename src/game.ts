@@ -124,6 +124,14 @@ export const POISON_STACKS = 12;
 /** Poison Javelin: its trail of gas along the flight and its puff where it lands, as a share of the poison rate */
 export const PJ_TRAIL_MUL = 0.5;
 export const PJ_BURST_MUL = 0.5;
+/**
+ * v1.26: burning is a shared fire damage-over-time that follows the monster (not class-specific).
+ * Fire on the ground (Meteor's burning ground, Fire Wall, Blaze, Immolation Arrow) applies it, and
+ * Meteor's impact does too. One burn at a time: a stronger rate wins, a new apply refreshes the timer.
+ * Bosses and elites take it. Ticks every BURN_TICK s for BURN_DUR s after the last apply.
+ */
+export const BURN_DUR = 3;
+export const BURN_TICK = 0.5;
 export const BOSS_EASE0 = 0.35; // v1.14: bosses must be worth watching (v1.12: 0.225, v1.7.3: 0.45)
 export const bossEase = (floor: number) => BOSS_EASE0 + (1 - BOSS_EASE0) * floorTaper(floor, BOSS_REAL_ACTS, CURVE_END);
 export const bossHitShare = (floor: number) =>
@@ -410,6 +418,9 @@ export interface Monster {
   /** v1.15: poison on this monster: each source deals dps for t more seconds (a cast stacks with other casts; a cloud refreshes its own) */
   poisons?: { key: number; t: number; dps: number }[];
   poisonTick?: number;
+  /** v1.26: a single fire burn that follows the monster */
+  burn?: { t: number; dps: number };
+  burnTick?: number;
   /** v1.3: game time until which a thawed champion/unique/boss can't be frozen again */
   freezeImmuneUntil?: number;
   /** v1.3: the camp's training dummy (never dies, never fights, gives nothing) */
@@ -1581,7 +1592,7 @@ export class Game {
     else this.player.towerBest = Math.max(this.player.towerBest ?? 0, towerLevel(floor));
     if (!kept || !isSanctum(floor)) this.altar = null;
     this.mEnter(floor, !!kept, prev === 0 ? "town" : Math.abs(prev - floor) === 1 ? "stairs" : "other");
-    this.level = kept ? kept.level : generateLevel(this.seed + floor * 7919);
+    this.level = kept ? kept.level : generateLevel(this.seed + floor * 7919, floor);
     this.monsters = [];
     this.ground = [];
     this.floaters = [];
@@ -2256,6 +2267,7 @@ export class Game {
     if (this.spells.length || this.player.sb) updateSorc(this as unknown as SorcHost, dt);
     this.updatePatches(dt);
     this.updatePoison(dt);
+    this.updateBurn(dt);
     if (this.allies.length) this.updateAllies(dt);
     this.updateShots(dt, d);
     this.updateNovas(dt, d);
@@ -3349,6 +3361,36 @@ export class Game {
       if (dmg >= 1) this.elemHit(m, dmg, "poison", { quiet: true });
     }
   }
+  /**
+   * v1.26: put a fire burn on a monster. Shared (any skill or class can call it). One status: the stronger
+   * rate is kept and the timer is refreshed. Bosses and elites are not exempt.
+   */
+  applyBurn(m: Monster, dps: number, t = BURN_DUR) {
+    if (m.state === "dead" || dps <= 0) return;
+    const cur = m.burn;
+    if (cur && cur.t > 0) {
+      cur.t = Math.max(cur.t, t);
+      cur.dps = Math.max(cur.dps, dps);
+    } else m.burn = { t, dps };
+    m.burnTick ??= BURN_TICK;
+  }
+  private updateBurn(dt: number) {
+    for (const m of this.monsters) {
+      if (!m.burn || m.burn.t <= 0 || m.state === "dead") {
+        if (m.burn && (m.state === "dead" || m.burn.t <= 0)) m.burn = undefined;
+        continue;
+      }
+      m.burnTick = (m.burnTick ?? BURN_TICK) - dt;
+      if (m.burnTick > 0) continue;
+      m.burnTick += BURN_TICK;
+      const step = Math.min(BURN_TICK, m.burn.t);
+      const dmg = m.burn.dps * step;
+      m.burn.t -= BURN_TICK;
+      if (dmg >= 1) this.elemHit(m, dmg, "fire", { quiet: true });
+      if (Math.random() < 0.5) this.spark(m.x, m.y, ELEM_COLOR.fire, 1.3);
+      if (m.burn.t <= 0) m.burn = undefined;
+    }
+  }
   private updatePatches(dt: number) {
     for (let i = this.patches.length - 1; i >= 0; i--) {
       const pa = this.patches[i];
@@ -3358,6 +3400,7 @@ export class Game {
         pa.tick += 0.5;
         for (const m of [...this.monsters]) if (m.state !== "dead" && Math.hypot(m.x - pa.x, m.y - pa.y) < pa.r + m.def.radius) {
           if (pa.elem === "poison") this.poisonOn(m, -(pa.id ?? 1), pa.dps, POISON_LINGER + POISON_TICK); // v1.15: the poison stays on the monster
+          else if (pa.elem === "fire") this.applyBurn(m, pa.dps, BURN_DUR); // v1.26: fire ground applies a following burn
           else this.elemHit(m, pa.dps * 0.5, pa.elem, { quiet: true });
         }
       }

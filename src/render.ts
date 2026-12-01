@@ -1424,6 +1424,12 @@ export class Renderer {
       ctx.fillStyle = frozen ? "rgba(170,220,255,0.45)" : "rgba(110,170,255,0.22)";
       ctx.fillRect(sx - Math.round(fr.c.width * 0.22), top + 3, Math.round(fr.c.width * 0.44), fr.ay - 3);
     }
+    if (m.burn && m.burn.t > 0) {
+      // v1.26: burning (orange flicker that follows the monster)
+      const flicker = 0.22 + 0.12 * Math.abs(Math.sin(performance.now() / 90));
+      ctx.fillStyle = `rgba(255,110,30,${flicker})`;
+      ctx.fillRect(sx - Math.round(fr.c.width * 0.22), top + 3, Math.round(fr.c.width * 0.44), fr.ay - 3);
+    }
     if (m.sight && m.sight.t > 0) {
       ctx.strokeStyle = "rgba(255,240,170,0.8)";
       ctx.lineWidth = 1;

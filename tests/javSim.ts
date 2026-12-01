@@ -5,6 +5,7 @@ import { MAX_FLOOR, mlvlOf } from "../src/data/acts";
 import { makeItem } from "../src/data/items";
 import { SKILL_BY_ID, skillCap } from "../src/data/skills";
 import { Game, type GameEvents, type Monster } from "../src/game";
+import { packLine } from "./furySim";
 
 const events: GameEvents = { sound() {}, toast() {}, changed() {}, died() {}, levelUp() {}, shake() {} };
 const press = { mx: 0, my: 0, mag: 0, attack: false, skills: [true, false, false] };
@@ -25,10 +26,10 @@ export function javSim(skill: JavSkill, hero: number, want: number, pack: number
   g.goDungeon(floor);
   p.skills = { [skill]: lvl, ...(pierce ? { pierce } : {}) }; // pierce: levels of the Pierce passive (hard points or +skills)
   p.slots = [skill, "", ""];
-  const R = [...g.level.rooms].sort((a, b) => b.w * b.h - a.w * a.h)[0];
   const proto = g.monsters.find((m) => m.def.rank === "normal" && !m.elite)!;
-  const cx = R.cx + 0.5;
-  const cy = R.cy + 0.5;
+  const reach = MELEE.has(skill) ? 1.5 : 5;
+  const walkDist = walk ? 8 : reach;
+  const { px, py, cx, cy } = packLine(g.level, walkDist);
   const spots = [{ x: cx, y: cy }, ...Array.from({ length: 4 }, (_, i) => ({ x: cx + Math.cos(i * 1.57 + 0.4), y: cy + Math.sin(i * 1.57 + 0.4) }))];
   const ms: Monster[] = spots.slice(0, pack).map((s, i) => {
     const m = { ...proto, id: 9e6 + i, fuse: -1, x: s.x, y: s.y, state: "chase", hp: 1e9, maxHp: 1e9, kx: 0, ky: 0, frozenT: 0, chillT: 0, stunT: 0 } as Monster;
@@ -42,16 +43,15 @@ export function javSim(skill: JavSkill, hero: number, want: number, pack: number
   let casts = 0;
   const push = g.hitLog.push.bind(g.hitLog);
   g.hitLog.push = (...a) => { casts++; return push(...a); };
-  const px = MELEE.has(skill) ? cx - 1.5 : cx - 5;
   // walk: the pack starts 8 tiles away and walks at the player at its real speed; when it reaches melee range it starts over
-  const startOf = (i: number) => ({ x: px + 8 + (spots[i].x - cx), y: cy + (spots[i].y - cy) });
+  const startOf = (i: number) => ({ x: px + walkDist + (spots[i].x - cx), y: py + (spots[i].y - cy) });
   const WALK = 2.4; // tiles per second, a typical normal monster
   if (walk) ms.forEach((m, i) => { const s0 = startOf(i); m.x = s0.x; m.y = s0.y; });
   const dt = 1 / 60;
   const frames = Math.round(seconds / dt);
   let taken = 0;
   for (let f = 0; f < frames; f++) {
-    p.x = px; p.y = cy; p.mana = 999; p.hp = 1e6; p.moveTarget = null;
+    p.x = px; p.y = py; p.mana = 999; p.hp = 1e6; p.moveTarget = null;
     p.equip.main!.qty = 1e6;
     const before = ms.map((m) => m.hp);
     g.update(dt, press);
@@ -59,10 +59,10 @@ export function javSim(skill: JavSkill, hero: number, want: number, pack: number
     ms.forEach((m, i) => {
       m.kx = 0; m.ky = 0; m.state = "chase"; m.fuse = -1; m.hp = 1e9;
       if (!walk) { m.x = spots[i].x; m.y = spots[i].y; return; }
-      const d = Math.hypot(px - m.x, cy - m.y);
+      const d = Math.hypot(px - m.x, py - m.y);
       if (d < 1.4) { const s0 = startOf(i); m.x = s0.x; m.y = s0.y; return; }
       m.x += ((px - m.x) / d) * WALK * dt;
-      m.y += ((cy - m.y) / d) * WALK * dt;
+      m.y += ((py - m.y) / d) * WALK * dt;
     });
   }
   // let the DoT of the last casts finish (counted too)

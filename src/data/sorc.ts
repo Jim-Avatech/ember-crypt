@@ -145,7 +145,7 @@ export const SORC_SKILLS: SkillDef[] = [
   D({ id: "enchant", name: "Enchant", tab: "fire", reqLvl: 18, row: 3, col: 2, glyph: "✷", prereq: ["fire_ball", "warmth"], mana: (l) => 18 + l,
     blurb: "Sets your weapon aflame: your attacks deal extra fire damage for a long time.", effect: (l) => `+${pct(enchantK(l))} of your spell base as fire on each attack · ${enchantDur(l)} s` }),
   D({ id: "meteor", name: "Meteor", tab: "fire", reqLvl: 24, row: 4, col: 1, glyph: "☀", prereq: ["fire_wall", "fire_ball"], mana: (l) => 17 + Math.floor(l / 2),
-    blurb: "Calls a meteor down on your enemies; the ground keeps burning.", effect: (l) => `${pct(meteorK(l))} of your spell base, then burning ground ${pct(meteorBurnK(l))}/s · 1.2 s cooldown` }),
+    blurb: "Calls a meteor down on your enemies; the ground keeps burning, and enemies keep burning after they leave it.", effect: (l) => `${pct(meteorK(l))} of your spell base, then burn ${pct(meteorBurnK(l))}/s for 3s · 1.2 s cooldown` }),
   D({ id: "fire_mastery", name: "Fire Mastery", tab: "fire", reqLvl: 30, row: 5, col: 1, glyph: "♆", kind: "passive",
     blurb: "Passive: all your fire spells deal more damage.", effect: (l) => `+${fireMastery(l)}% fire spell damage` }),
   D({ id: "hydra", name: "Hydra", tab: "fire", reqLvl: 30, row: 5, col: 2, glyph: "⚚", prereq: ["enchant"], mana: (l) => 20 + Math.floor(l / 2),

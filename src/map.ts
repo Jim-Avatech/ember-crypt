@@ -1,3 +1,4 @@
+import { actOf, isSanctum, isTower } from "./data/acts";
 import { Rng } from "./rng";
 
 export const MAP_W = 60;
@@ -58,6 +59,8 @@ export interface Level {
   variant: Uint8Array;
   explored: Uint8Array;
   rooms: Room[];
+  /** v1.26: cluster is the original rooms-and-tunnels layout; open is wider halls; linear is a chain of rooms */
+  style?: MapStyle;
   start: Room;
   bossRoom: Room;
   decals: Decal[];
@@ -129,8 +132,238 @@ export function entranceStairs(level: Level): { x: number; y: number } {
   return out;
 }
 
-export function generateLevel(seed: number): Level {
-  const rng = new Rng(seed);
+
+/** v1.26 layout styles: the familiar rooms-and-tunnels cluster, more open halls, or a linear chain of rooms. */
+export type MapStyle = "cluster" | "open" | "linear";
+
+/**
+ * v1.26: pick a layout from the floor. Act I stays mostly the original cluster; Acts II and III open up more;
+ * later acts mix the three; the Endless Tower is linear (less backtracking). Deterministic for a given floor and rng.
+ */
+export function layoutStyleFor(floor: number, rng: Pick<Rng, "next">): MapStyle {
+  if (isTower(floor)) return "linear";
+  if (isSanctum(floor)) return "open";
+  const act = actOf(floor);
+  // Act I stays the original rooms-and-tunnels cluster (the first act stays familiar).
+  if (act <= 1) return "cluster";
+  const r = rng.next();
+  if (act === 2 || act === 3) {
+    if (r < 0.55) return "open";
+    if (r < 0.8) return "cluster";
+    return "linear";
+  }
+  if (r < 1 / 3) return "open";
+  if (r < 2 / 3) return "cluster";
+  return "linear";
+}
+
+const roomOf = (x: number, y: number, w: number, h: number): Room => ({
+  x, y, w, h, cx: Math.floor(x + w / 2), cy: Math.floor(y + h / 2),
+});
+
+const overlaps = (rooms: Room[], x: number, y: number, w: number, h: number, gap = 3) =>
+  rooms.some((r) => x < r.x + r.w + gap && x + w + gap > r.x && y < r.y + r.h + gap && y + h + gap > r.y);
+
+function fillRooms(tiles: Uint8Array, rooms: Room[]) {
+  for (const r of rooms) {
+    for (let yy = r.y; yy < r.y + r.h; yy++) for (let xx = r.x; xx < r.x + r.w; xx++) tiles[idx(xx, yy)] = 1;
+  }
+}
+
+/** Carve a width×width (default 3, same as CORRIDOR_W) block of floor around a point. */
+function carveAt(tiles: Uint8Array, x: number, y: number, width = CORRIDOR_W) {
+  for (let dy = -1; dy < width - 1; dy++)
+    for (let dx = -1; dx < width - 1; dx++) {
+      const xx = x + dx;
+      const yy = y + dy;
+      if (xx > 0 && yy > 0 && xx < MAP_W - 1 && yy < MAP_H - 1) tiles[idx(xx, yy)] = 1;
+    }
+}
+
+function connectL(tiles: Uint8Array, ax: number, ay: number, bx: number, by: number, horizFirst: boolean, width = CORRIDOR_W) {
+  let x = ax;
+  let y = ay;
+  const stepX = () => {
+    while (x !== bx) {
+      carveAt(tiles, x, y, width);
+      x += Math.sign(bx - x);
+    }
+  };
+  const stepY = () => {
+    while (y !== by) {
+      carveAt(tiles, x, y, width);
+      y += Math.sign(by - y);
+    }
+  };
+  if (horizFirst) {
+    stepX();
+    stepY();
+  } else {
+    stepY();
+    stepX();
+  }
+  carveAt(tiles, x, y, width);
+}
+
+function finishDungeon(rng: Rng, tiles: Uint8Array, rooms: Room[], style: MapStyle): Level {
+  const level: Level = {
+    kind: "dungeon",
+    solidKind: new Uint8Array(MAP_W * MAP_H),
+    props: [],
+    waypoint: { x: rooms[0].cx + 0.5, y: rooms[0].cy + 0.5 },
+    vendor: null,
+    stash: null,
+    spawn: { x: rooms[0].cx + 1.5, y: rooms[0].cy + 1.5 },
+    w: MAP_W,
+    h: MAP_H,
+    tiles,
+    variant: new Uint8Array(MAP_W * MAP_H).map(() => (rng.chance(0.75) ? 0 : rng.int(1, 3))),
+    explored: new Uint8Array(MAP_W * MAP_H),
+    rooms,
+    style,
+    start: rooms[0],
+    bossRoom: rooms[0],
+    decals: [],
+    torches: [],
+  };
+
+  const dist = bfs(level, rooms[0].cx, rooms[0].cy);
+  let far = rooms[0];
+  let farD = -1;
+  for (const r of rooms) {
+    const d = dist[idx(r.cx, r.cy)];
+    if (d > farD) {
+      farD = d;
+      far = r;
+    }
+  }
+  level.bossRoom = far;
+
+  for (let i = 0; i < 70; i++) {
+    const x = rng.int(1, MAP_W - 2);
+    const y = rng.int(1, MAP_H - 2);
+    if (!isFloor(level, x, y)) continue;
+    level.decals.push({
+      x: x + rng.range(0.2, 0.8),
+      y: y + rng.range(0.2, 0.8),
+      kind: rng.pick(["bones", "crack", "crack", "skull", "blood"] as const),
+      rot: rng.range(0, Math.PI * 2),
+    });
+  }
+  for (const r of rooms) {
+    for (let k = 0; k < 2; k++) {
+      if (rng.chance(0.5)) {
+        const tx = rng.int(r.x + 1, r.x + r.w - 2);
+        if (!isFloor(level, tx, r.y - 1)) level.torches.push({ x: tx, y: r.y - 1 });
+      } else {
+        const ty = rng.int(r.y + 1, r.y + r.h - 2);
+        if (!isFloor(level, r.x - 1, ty)) level.torches.push({ x: r.x - 1, y: ty });
+      }
+    }
+  }
+  return level;
+}
+
+
+/** Try to add more rooms up to `target` (cluster's 8–10) so pack density stays in band. */
+function padRooms(rng: Rng, rooms: Room[], target: number, minS: number, maxS: number, gap: number) {
+  for (let tries = 0; tries < 400 && rooms.length < target; tries++) {
+    const w = rng.int(minS, maxS);
+    const h = rng.int(minS, maxS);
+    const x = rng.int(2, MAP_W - w - 3);
+    const y = rng.int(2, MAP_H - h - 3);
+    if (overlaps(rooms, x, y, w, h, gap)) continue;
+    rooms.push(roomOf(x, y, w, h));
+  }
+}
+
+function tryLinear(rng: Rng): Level | null {
+  const tiles = new Uint8Array(MAP_W * MAP_H);
+  const target = rng.int(8, 10);
+  const rooms: Room[] = [];
+  const horizontal = rng.chance(0.5);
+  for (let i = 0; i < target; i++) {
+    const w = rng.int(6, 11);
+    const h = rng.int(6, 11);
+    const t = target === 1 ? 0.5 : i / (target - 1);
+    const alongSpan = (horizontal ? MAP_W : MAP_H) - (horizontal ? w : h) - 5;
+    const along = 2 + t * alongSpan;
+    const mid = ((horizontal ? MAP_H : MAP_W) - (horizontal ? h : w)) / 2;
+    const wander = rng.range(-12, 12);
+    let x = horizontal ? Math.round(along) : Math.round(mid + wander);
+    let y = horizontal ? Math.round(mid + wander) : Math.round(along);
+    x = Math.max(2, Math.min(MAP_W - w - 3, x));
+    y = Math.max(2, Math.min(MAP_H - h - 3, y));
+    let placed = false;
+    for (const nudge of [0, 4, -4, 8, -8, 12, -12, 16, -16, 20, -20]) {
+      const xx = horizontal ? x : Math.max(2, Math.min(MAP_W - w - 3, x + nudge));
+      const yy = horizontal ? Math.max(2, Math.min(MAP_H - h - 3, y + nudge)) : y;
+      if (overlaps(rooms, xx, yy, w, h)) continue;
+      rooms.push(roomOf(xx, yy, w, h));
+      placed = true;
+      break;
+    }
+    if (!placed) continue;
+  }
+  padRooms(rng, rooms, target, 6, 11, 3);
+  if (rooms.length < 8) return null;
+  fillRooms(tiles, rooms);
+  for (let i = 1; i < rooms.length; i++) {
+    const a = rooms[i - 1];
+    const b = rooms[i];
+    connectL(tiles, a.cx, a.cy, b.cx, b.cy, rng.chance(0.5));
+  }
+  return finishDungeon(rng, tiles, rooms, "linear");
+}
+
+function tryOpen(rng: Rng): Level | null {
+  const tiles = new Uint8Array(MAP_W * MAP_H);
+  const rooms: Room[] = [];
+  const target = rng.int(8, 10);
+  for (let tries = 0; tries < 500 && rooms.length < target; tries++) {
+    const w = rng.int(9, 15);
+    const h = rng.int(9, 15);
+    const x = rng.int(2, MAP_W - w - 3);
+    const y = rng.int(2, MAP_H - h - 3);
+    if (overlaps(rooms, x, y, w, h, 2)) continue;
+    rooms.push(roomOf(x, y, w, h));
+  }
+  padRooms(rng, rooms, target, 7, 12, 2);
+  if (rooms.length < 8) return null;
+  fillRooms(tiles, rooms);
+  const connected = [rooms[0]];
+  const rest = rooms.slice(1);
+  const width = 5;
+  while (rest.length) {
+    let best = 0;
+    let bestFrom = connected[0];
+    let bestD = Infinity;
+    rest.forEach((r, i) => {
+      for (const c of connected) {
+        const d = Math.abs(r.cx - c.cx) + Math.abs(r.cy - c.cy);
+        if (d < bestD) {
+          bestD = d;
+          best = i;
+          bestFrom = c;
+        }
+      }
+    });
+    const r = rest.splice(best, 1)[0];
+    connectL(tiles, bestFrom.cx, bestFrom.cy, r.cx, r.cy, rng.chance(0.5), width);
+    connected.push(r);
+  }
+  // a few extra corridors so the halls loop instead of being a single tree of tunnels
+  for (let i = 0; i < 3 && rooms.length > 2; i++) {
+    const a = rooms[rng.int(0, rooms.length - 1)];
+    let b = rooms[rng.int(0, rooms.length - 1)];
+    if (a === b) b = rooms[(rooms.indexOf(a) + 2) % rooms.length];
+    if (a !== b) connectL(tiles, a.cx, a.cy, b.cx, b.cy, rng.chance(0.5), width);
+  }
+  return finishDungeon(rng, tiles, rooms, "open");
+}
+
+/** The original rooms-and-tunnels generator (used when no floor is given, and as a fallback). Bit-identical to v1.25 when called on a fresh rng. */
+function carveCluster(rng: Rng): Level {
   const tiles = new Uint8Array(MAP_W * MAP_H);
   const rooms: Room[] = [];
   const target = rng.int(8, 10);
@@ -212,6 +445,7 @@ export function generateLevel(seed: number): Level {
     variant: new Uint8Array(MAP_W * MAP_H).map(() => (rng.chance(0.75) ? 0 : rng.int(1, 3))),
     explored: new Uint8Array(MAP_W * MAP_H),
     rooms,
+    style: "cluster",
     start: rooms[0],
     bossRoom: rooms[0],
     decals: [],
@@ -257,6 +491,21 @@ export function generateLevel(seed: number): Level {
   }
   return level;
 }
+
+export function generateLevel(seed: number, floor?: number): Level {
+  // Style is chosen on a side rng so a cluster floor uses the exact same room rolls as generateLevel(seed)
+  // (v1.25 and earlier), and so Act I and other cluster floors keep historical pack placement.
+  const style: MapStyle = floor != null ? layoutStyleFor(floor, new Rng(Math.imul(seed, 0x9e3779b1) ^ (floor * 104729))) : "cluster";
+  if (style === "linear") {
+    const L = tryLinear(new Rng(seed));
+    if (L) return L;
+  } else if (style === "open") {
+    const L = tryOpen(new Rng(seed));
+    if (L) return L;
+  }
+  return carveCluster(new Rng(seed));
+}
+
 
 /** Breadth-first distance field (8-way, no corner cutting). Unreachable = 65535. */
 export function bfs(level: Level, sx: number, sy: number, out?: Uint16Array): Uint16Array {

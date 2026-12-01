@@ -1,7 +1,7 @@
 /**
  * v1.25 Wizard (Sorc v2) shell: a new class, separate from the live Sorceress. Four skill tiers (Basic, Combat,
  * Utility, Ultimate), three skills each. v1.25 ships the Basic bolts and one simple Combat spender so the
- * build-and-spend bar has a use; the rest of Combat waits for v1.26, Utility and Ultimates for v1.27.
+ * build-and-spend bar has a use; the rest of Combat waits for v1.27, Utility and Ultimates for v1.28.
  *
  * Spell damage uses the shared base × skill-% rule (spellBaseParts × the skill's multiple). No class mastery
  * in this shell. The resource is not mana: basics generate it, spenders consume it, it does not regen, and
@@ -52,37 +52,37 @@ export const WIZ_SKILLS: SkillDef[] = [
     blurb: "An ice bolt that chills and builds Arcane. Single target.",
     effect: (l) => `Cold bolt, chills ${frostBoltChill(l).toFixed(1)}s · +${BASIC_GAIN} Arcane`,
   }),
-  // ---- Combat: one simple spender in v1.25; the other two land in v1.26 ----
+  // ---- Combat: one simple spender in v1.25; the other two land in v1.27 ----
   D({ id: "wiz_burst", name: "Arcane Burst", tab: "wcombat", reqLvl: 1, row: 0, col: 0, glyph: "✴",
     resCost: () => BURST_COST,
-    blurb: "Spend Arcane to ignite the air around you. A falling meteor is coming later.",
+    blurb: "Spend Arcane to ignite the air around you. A falling meteor is coming in v1.27.",
     effect: () => `Fire burst, radius ${BURST_R} · ${BURST_COST} Arcane`,
   }),
   D({ id: "wiz_chain", name: "Chain Lightning", tab: "wcombat", reqLvl: 1, row: 0, col: 1, glyph: "ϟ", implemented: false,
-    blurb: "Lightning jumps between enemies. Later hits deal a flat 25% more, capped. Coming in v1.26.",
+    blurb: "Lightning jumps between enemies. Later hits deal a flat 25% more, capped. Coming in v1.27.",
   }),
   D({ id: "wiz_frost_orb", name: "Frost Orb", tab: "wcombat", reqLvl: 1, row: 0, col: 2, glyph: "◉", implemented: false,
-    blurb: "A controllable orb that slows and cuts damage. Coming in v1.26.",
+    blurb: "A controllable orb that slows and cuts damage. Coming in v1.27.",
   }),
-  // ---- Utility (v1.27) ----
+  // ---- Utility (v1.28) ----
   D({ id: "wiz_familiar", name: "Familiar", tab: "wutility", reqLvl: 1, row: 0, col: 0, glyph: "◇", implemented: false,
-    blurb: "An auto-firing familiar above your head. Coming in v1.27.",
+    blurb: "An auto-firing familiar above your head. Coming in v1.28.",
   }),
   D({ id: "wiz_ward", name: "Energy Ward", tab: "wutility", reqLvl: 1, row: 0, col: 1, glyph: "✱", implemented: false,
-    blurb: "A ward that absorbs hits or strikes back. Coming in v1.27.",
+    blurb: "A ward that absorbs hits or strikes back. Coming in v1.28.",
   }),
   D({ id: "wiz_ice_wall", name: "Ice Wall", tab: "wutility", reqLvl: 1, row: 0, col: 2, glyph: "▤", implemented: false,
-    blurb: "A wall that raises defense and chills attackers. Coming in v1.27.",
+    blurb: "A wall that raises defense and chills attackers. Coming in v1.28.",
   }),
-  // ---- Ultimate (v1.27): short cooldown, every few seconds ----
+  // ---- Ultimate (v1.28): short cooldown, every few seconds ----
   D({ id: "wiz_rain", name: "Rain of Fire", tab: "wultimate", reqLvl: 1, row: 0, col: 0, glyph: "♨", implemented: false,
-    blurb: "A short-cooldown rain of fire. Coming in v1.27.",
+    blurb: "A short-cooldown rain of fire. Coming in v1.28.",
   }),
   D({ id: "wiz_storm", name: "Thunderstorm", tab: "wultimate", reqLvl: 1, row: 0, col: 1, glyph: "⛈", implemented: false,
-    blurb: "A short-cooldown thunderstorm. Coming in v1.27.",
+    blurb: "A short-cooldown thunderstorm. Coming in v1.28.",
   }),
   D({ id: "wiz_hail", name: "Hail", tab: "wultimate", reqLvl: 1, row: 0, col: 2, glyph: "❅", implemented: false,
-    blurb: "A short-cooldown hailstorm. Coming in v1.27.",
+    blurb: "A short-cooldown hailstorm. Coming in v1.28.",
   }),
 ];
 

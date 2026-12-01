@@ -92,6 +92,8 @@ export interface SorcHost {
   blocked(x: number, y: number, r: number): boolean;
   zap(x1: number, y1: number, x2: number, y2: number): void;
   addPatch(x: number, y: number, r: number, life: number, dps: number, elem: Elem): void;
+  /** v1.26: shared fire burn that follows the monster */
+  applyBurn(m: Monster, dps: number, t?: number): void;
   nearestMonster(maxDist: number, requireLos?: boolean): Monster | null;
   skillLevel(id: string): number;
   /** v1.9.1: skill level a lasting effect was cast at (0 if none); see Game.buffLevel */
@@ -511,6 +513,8 @@ export function updateSorc(g: SorcHost, dt: number) {
       case "meteor":
         if (s.t >= s.delay) {
           blast(g, s.x, s.y, METEOR_R, s.dmg, "fire");
+          // v1.26: the impact applies the shared burn (so packs at the edge still burn), and the ground refreshes it
+          for (const m of [...g.monsters]) if (alive(m) && Math.hypot(m.x - s.x, m.y - s.y) < METEOR_R + m.def.radius) g.applyBurn(m, s.burn);
           g.addPatch(s.x, s.y, 1.5, 3, s.burn, "fire");
           g.events.shake(5);
           g.events.sound("nova");
@@ -554,7 +558,7 @@ export function updateSorc(g: SorcHost, dt: number) {
         s.tick -= dt;
         if (s.tick <= 0) {
           s.tick += 0.5;
-          for (const m of [...g.monsters]) if (alive(m) && segDist(m.x, m.y, s) < 0.45 + m.def.radius) g.elemHit(m, roll(s.dps * 0.5), "fire", { quiet: true });
+          for (const m of [...g.monsters]) if (alive(m) && segDist(m.x, m.y, s) < 0.45 + m.def.radius) g.applyBurn(m, s.dps);
         }
         if (Math.random() < dt * 18) {
           const t = Math.random();
@@ -718,7 +722,7 @@ export function spellDps(g: Pick<SorcHost, "player" | "skillLevel" | "castTime" 
     case "blaze": return h(blazeK(lvl)) * 1;
     case "fire_ball": return h(fireBallK(lvl)) / per;
     case "fire_wall": return (h(fireWallK(lvl)) * FIRE_WALL_DUR) / per / 2; // a monster walks through it in about half its life
-    case "meteor": return (h(meteorK(lvl)) + spellHit(g, "fire", meteorBurnK(lvl)) * 1.5) / per;
+    case "meteor": return (h(meteorK(lvl)) + spellHit(g, "fire", meteorBurnK(lvl)) * 3) / per; // v1.26: impact burn lasts BURN_DUR (3s)
     case "hydra": return (HYDRA_MAX * h(hydraK(lvl))) / HYDRA_RATE;
     case "ice_bolt": return h(iceBoltK(lvl)) / per;
     case "frost_nova": return h(frostNovaK(lvl)) / per;

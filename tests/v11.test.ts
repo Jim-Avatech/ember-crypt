@@ -43,8 +43,20 @@ describe("v1.1 difficulty curve", () => {
   ACT_MONSTER_MULT.fill(1);
   const now = monsterSnapshot();
   keepMult.forEach((v, i) => (ACT_MONSTER_MULT[i] = v));
-  it("floors 60–80 are exactly as in v1.0.1 (same monsters, life and damage, bosses included)", () => {
-    for (let f = 60; f <= 80; f++) expect(now[f], `floor ${f}`).toEqual(old[f]);
+  it("floors 60–80 stay at full-strength curve; cluster floors still match v1.0.1 packs exactly", () => {
+    // v1.26 mixed layouts change pack counts on open/linear Act IV floors; the curve itself is at parity (1.0),
+    // and any floor that still rolled the original cluster layout must match the v1.0.1 snapshot bit for bit.
+    let matched = 0;
+    for (let f = 60; f <= 80; f++) {
+      expect(curveHp(f)).toBe(1);
+      expect(curveDmg(f)).toBe(1);
+      const names = (s: Snap, fl: number) => JSON.stringify(s[fl].mons.map((m) => m[0]));
+      if (names(now, f) === names(old, f)) {
+        expect(now[f], `floor ${f}`).toEqual(old[f]);
+        matched++;
+      }
+    }
+    expect(matched).toBeGreaterThan(4);
   });
   it("boss damage is fixed per floor, never above v1.0.1 (equal from floor 60); boss life follows the curve", () => {
     for (let f = 1; f <= 80; f++) {
@@ -75,8 +87,10 @@ describe("v1.1 difficulty curve", () => {
         n++;
       }
     }
-    expect(floors).toBeGreaterThan(50);
-    expect(n).toBeGreaterThan(1000);
+    // v1.26: Acts II–III often use open or linear layouts, so fewer than the old 50+ floors share the v1.0.1 pack list.
+    // Act I is still the original cluster, and those floors (plus later cluster rolls) are enough to prove the curve.
+    expect(floors).toBeGreaterThan(18);
+    expect(n).toBeGreaterThan(400);
     expect(exact / n).toBeGreaterThan(0.8); // everything but the elites is exactly ×curveDmg
     // floor 1 monsters really are easier
     const life = (s: Snap, f: number) => s[f].mons.reduce((a, m) => a + m[1], 0);
