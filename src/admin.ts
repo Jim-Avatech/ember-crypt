@@ -14,10 +14,10 @@ import { SKILL_BY_ID } from "./data/skills";
 
 export interface AdminApi {
   /** what this device knows (the server has the final say) */
-  who(): { joined: boolean; nickname: string };
+  who(): { joined: boolean; nickname: string; admin?: boolean };
   /** ask the server whether this account's key is still known. state: ok | offline | unjoined (no account, or the server no longer knows the key) | error */
-  refresh(): Promise<{ state: "ok" | "offline" | "unjoined" | "error"; detail: string }>;
-  call(fn: "admin_overview" | "admin_players" | "admin_hero" | "admin_balance", args?: Record<string, unknown>): Promise<{ ok: true; data: any } | { ok: false; error: string }>;
+  refresh(): Promise<{ state: "ok" | "offline" | "unjoined" | "error"; detail: string; admin?: boolean }>;
+  call(fn: "admin_overview" | "admin_players" | "admin_hero" | "admin_balance" | "admin_feedback" | "admin_feedback_set", args?: Record<string, unknown>): Promise<{ ok: true; data: any } | { ok: false; error: string }>;
 }
 export interface AdminDeps {
   api: AdminApi | null;
@@ -104,6 +104,22 @@ const CSS = `
 #admin .item b.n{color:#e8d9a0}
 #admin .item i{display:block;font-style:normal;font-size:13px;color:#9ab;margin-left:8px}
 #admin .err{color:#e08060}
+#admin .chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+#admin .chip{min-height:40px;padding:0 12px;font-size:14px}
+#admin .chip.on{background:#5a3a14;border-color:var(--gold2);color:#fff0c0}
+#admin .fbc{border:1px solid #3a2e1e;border-radius:10px;padding:8px 10px;margin:0 0 10px;background:#14100c}
+#admin .fbh{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+#admin .fbh .muted{font-size:13px;flex:1;min-width:140px}
+#admin .fbh select{min-height:40px;font-size:14px}
+#admin .tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;background:#2a2016;color:#d8ccb0}
+#admin .t-bug{background:#4a1c14;color:#ffb8a0}
+#admin .t-balance{background:#3a3010;color:#ffe08a}
+#admin .t-idea{background:#14323a;color:#a0e0f0}
+#admin .fbm{margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px}
+#admin details summary{cursor:pointer;color:#a89a7c;min-height:32px;display:flex;align-items:center}
+#admin .fblog,#admin .fbua{font-size:12px;overflow-wrap:anywhere;margin:4px 0}
+#admin .fbr{display:flex;gap:8px;margin-top:6px}
+#admin .fbreply{flex:1;min-width:0;min-height:44px;font:15px var(--serif);background:#0a0705;color:#e8d9a0;border:1px solid #5a4a32;border-radius:8px;padding:0 10px}
 #admin .err button{margin-top:8px}
 `;
 
@@ -215,13 +231,46 @@ function renderBalance(b: any) {
   }
 
 
-type Tab = "overview" | "players" | "balance";
+type Tab = "overview" | "players" | "balance" | "feedback";
 type Slot = { state: "idle" | "loading" | "ready" | "error"; data?: any; err?: string };
-const TABS: { id: Tab; icon: string; label: string; fn: "admin_overview" | "admin_players" | "admin_balance" }[] = [
+const TABS: { id: Tab; icon: string; label: string; fn: "admin_overview" | "admin_players" | "admin_balance" | "admin_feedback" }[] = [
   { id: "overview", icon: "📈", label: "Overview", fn: "admin_overview" },
   { id: "players", icon: "🧙", label: "Players", fn: "admin_players" },
   { id: "balance", icon: "⚖️", label: "Balance", fn: "admin_balance" },
+  // v1.17: player reports. Shown to admins only (the server refuses everyone else too).
+  { id: "feedback", icon: "✉", label: "Feedback", fn: "admin_feedback" },
 ];
+
+const FB_STATUS = ["new", "triaged", "planned", "fixed", "wontfix"];
+/** v1.17: the Feedback tab: reports newest first, each with what the game attached */
+function renderFeedback(d: any, filter: string) {
+  const all: any[] = Array.isArray(d?.items) ? d.items : [];
+  const counts: Record<string, number> = d?.counts ?? {};
+  const items = filter ? all.filter((r) => r.status === filter) : all;
+  const chip = (id: string, label: string, n: number) => `<button class="chip ${filter === id ? "on" : ""}" data-fbf="${id}">${esc(label)} ${n}</button>`;
+  const chips = `<div class="chips">${chip("", "All", all.length)}${FB_STATUS.map((s) => chip(s, s, num(counts[s]))).join("")}</div>`;
+  const card = (r: any) => {
+    const c = r.context ?? {};
+    const gear = Object.entries((c.gear ?? {}) as Record<string, string>).map(([k, v]) => `<div><span class="muted">${esc(slotName[k] ?? k)}</span><span>${esc(v)}</span></div>`).join("");
+    const rec = ((c.recent ?? []) as any[]).map((e) => `${num(e.s)}s ago · ${esc(e.type)}${Object.entries(e).filter(([k]) => k !== "s" && k !== "type").map(([k, v]) => ` ${esc(k)}=${esc(v)}`).join("")}`).join("<br>");
+    const dv = c.device ?? {};
+    const dth = c.death ? `<div><span class="muted">Last death</span><span>${esc(Object.entries(c.death).map(([k, v]) => `${k}=${v}`).join(" "))}</span></div>` : "";
+    const where = c.where === "town" ? "town" : c.where === "tower" ? `tower ${num(c.tower_floor)}` : `act ${num(c.act)} · level ${num(c.level)} · floor ${num(c.floor)}`;
+    return `<div class="fbc" data-fid="${esc(r.id)}">
+      <div class="fbh"><span class="tag t-${esc(r.category)}">${esc(r.category)}</span><b>${esc(r.nickname || "anonymous")}</b><span class="muted">${esc(clsName(r.cls))} L${num(r.lvl)} · v${esc(r.ver)} · ${esc(where)} · ${ago(r.created_at)}</span>
+        <select class="fbs" data-fid="${esc(r.id)}" aria-label="Status">${FB_STATUS.map((s) => `<option ${s === r.status ? "selected" : ""}>${s}</option>`).join("")}</select></div>
+      <p class="fbm">${esc(r.message)}</p>
+      <details><summary>Attached context</summary>
+        <div class="kv"><div><span class="muted">Life / mana</span><span>${esc(c.life)} · ${esc(c.mana)}</span></div><div><span class="muted">Skills</span><span>${esc(((c.skills ?? []) as string[]).join(", ") || "–")}</span></div>${dth}${gear}
+        <div><span class="muted">Device</span><span>${esc(dv.w)}×${esc(dv.h)} @${esc(dv.dpr)}</span></div></div>
+        <p class="muted fbua">${esc(dv.ua)}</p>
+        <p class="fblog">${rec || '<span class="muted">no recent moments</span>'}</p>
+      </details>
+      <div class="fbr"><input class="fbreply" data-fid="${esc(r.id)}" maxlength="1000" placeholder="Reply (kept for a later “thanks” message)" value="${esc(r.reply ?? "")}"/><button data-a="fb-save" data-fid="${esc(r.id)}">Save</button></div>
+    </div>`;
+  };
+  return `${chips}${items.length ? items.map(card).join("") : `<p class="muted">${all.length ? "No reports with this status." : "No reports yet."}</p>`}`;
+}
 
 export function openAdmin(deps: AdminDeps) {
   if (document.getElementById("admin")) return;
@@ -242,8 +291,12 @@ export function openAdmin(deps: AdminDeps) {
   let sort = "level";
   /** bumped whenever the filter changes or a refresh is asked, so a slow answer for the old filter is ignored */
   let gen = 0;
-  const slots: Record<Tab, Slot> = { overview: { state: "idle" }, players: { state: "idle" }, balance: { state: "idle" } };
-  const scrollAt: Record<Tab, number> = { overview: 0, players: 0, balance: 0 };
+  const slots: Record<Tab, Slot> = { overview: { state: "idle" }, players: { state: "idle" }, balance: { state: "idle" }, feedback: { state: "idle" } };
+  const scrollAt: Record<Tab, number> = { overview: 0, players: 0, balance: 0, feedback: 0 };
+  /** v1.17: the Feedback tab exists for admins only */
+  let canReadFeedback = false;
+  let fbFilter = "";
+  const tabs = () => TABS.filter((t) => t.id !== "feedback" || canReadFeedback);
   let sheet: HTMLElement | null = null;
   let sheetGen = 0;
   let closed = false;
@@ -254,7 +307,7 @@ export function openAdmin(deps: AdminDeps) {
     root.remove();
     deps.onClose();
   };
-  const args = () => (ver ? { p_ver: ver } : {});
+  const args = (t?: Tab) => (ver && t !== "feedback" ? { p_ver: ver } : {});
 
   // ------------------------------------------------------------------ the shell (drawn once; only .body changes)
   function drawLocked(kind: "join" | "offline" | "error", detail = "") {
@@ -275,7 +328,7 @@ export function openAdmin(deps: AdminDeps) {
           <select id="ad-ver" aria-label="Game version"></select><button data-a="refresh" aria-label="Refresh">⟳</button></div>
         <div class="body" id="ad-body"></div>
       </div>
-      <div class="nav" role="tablist">${TABS.map((t) => `<button role="tab" data-tab="${t.id}" class="${t.id === tab ? "on" : ""}"><i>${t.icon}</i><span>${t.label}</span></button>`).join("")}<button class="x" data-a="close"><i>✕</i><span>Close</span></button></div>`;
+      <div class="nav" role="tablist">${tabs().map((t) => `<button role="tab" data-tab="${t.id}" class="${t.id === tab ? "on" : ""}"><i>${t.icon}</i><span>${t.label}</span></button>`).join("")}<button class="x" data-a="close"><i>✕</i><span>Close</span></button></div>`;
     fillVersions();
   }
   function fillVersions() {
@@ -287,7 +340,7 @@ export function openAdmin(deps: AdminDeps) {
 
   function html(t: Tab): string {
     const sl = slots[t];
-    if (sl.state === "ready") return t === "overview" ? renderOverview(sl.data) : t === "players" ? renderPlayers(sl.data, plFilter, sort) : renderBalance(sl.data);
+    if (sl.state === "ready") return t === "overview" ? renderOverview(sl.data) : t === "players" ? renderPlayers(sl.data, plFilter, sort) : t === "feedback" ? renderFeedback(sl.data, fbFilter) : renderBalance(sl.data);
     if (sl.state === "error") return `<div class="err"><p>${esc(sl.err)}</p><button data-a="retry">Try again</button></div>`;
     return `<p class="muted">Loading…</p>`;
   }
@@ -305,15 +358,15 @@ export function openAdmin(deps: AdminDeps) {
     if (sl.state === "loading" || (sl.state === "ready" && !force)) return;
     const mine = gen;
     sl.state = "loading";
-    const r = await api!.call(TABS.find((x) => x.id === t)!.fn, args());
+    const r = await api!.call(TABS.find((x) => x.id === t)!.fn, args(t));
     if (mine !== gen || closed) return;
     if (!r.ok) {
-      if (r.error === "bad_key" || r.error === "forbidden") {
+      if (r.error === "bad_key" || (r.error === "forbidden" && t !== "feedback")) {
         drawLocked("join", "the server doesn't recognise this account");
         return;
       }
       sl.state = "error";
-      sl.err = r.error === "offline" ? "Couldn't reach the stats server." : `The server said: ${r.error}`;
+      sl.err = r.error === "offline" ? "Couldn't reach the stats server." : r.error === "forbidden" ? "Only admins can read reports." : `The server said: ${r.error}`;
     } else {
       sl.state = "ready";
       sl.data = r.data;
@@ -326,7 +379,7 @@ export function openAdmin(deps: AdminDeps) {
     if (t === tab) paint(t, false);
   }
   async function prefetch() {
-    for (const t of TABS) {
+    for (const t of tabs()) {
       if (closed) return;
       await load(t.id);
     }
@@ -376,7 +429,13 @@ export function openAdmin(deps: AdminDeps) {
     const el = e.target as HTMLElement;
     const tabBtn = el.closest<HTMLElement>("[data-tab]");
     if (tabBtn) return show(tabBtn.dataset.tab as Tab);
+    const fbf = el.closest<HTMLElement>("[data-fbf]");
+    if (fbf) {
+      fbFilter = fbf.dataset.fbf ?? "";
+      return paint("feedback", true);
+    }
     const act = el.closest<HTMLElement>("[data-a]")?.dataset.a;
+    if (act === "fb-save") return void saveFeedback(el.closest<HTMLElement>("[data-fid]")!.dataset.fid!, root.querySelector<HTMLSelectElement>(`.fbs[data-fid="${el.closest<HTMLElement>("[data-fid]")!.dataset.fid}"]`)?.value, root.querySelector<HTMLInputElement>(`.fbreply[data-fid="${el.closest<HTMLElement>("[data-fid]")!.dataset.fid}"]`)?.value, el);
     if (act === "close") return close();
     if (act === "back") return back();
     if (act === "refresh") return reload();
@@ -398,6 +457,8 @@ export function openAdmin(deps: AdminDeps) {
     if (t.id === "ad-ver") {
       ver = (t as HTMLSelectElement).value;
       reload();
+    } else if (t.classList.contains("fbs")) {
+      void saveFeedback(t.dataset.fid!, (t as HTMLSelectElement).value, undefined, t);
     } else if (t.id === "ad-sort") {
       sort = (t as HTMLSelectElement).value;
       paint("players", false);
@@ -407,6 +468,26 @@ export function openAdmin(deps: AdminDeps) {
     if (e.key === "Escape") sheet ? back() : close();
   });
 
+  /** v1.17: change a report's status and/or reply (the server checks admin again) */
+  async function saveFeedback(id: string, status: string | undefined, reply: string | undefined, btn: HTMLElement) {
+    if (!api) return;
+    const b = btn as HTMLButtonElement;
+    b.disabled = true;
+    const r = await api.call("admin_feedback_set", { p_id: id, p_status: status ?? null, p_reply: reply ?? null });
+    b.disabled = false;
+    if (closed) return;
+    const it = (slots.feedback.data?.items as any[] | undefined)?.find((x) => x.id === id);
+    if (r.ok && it) {
+      if (status) it.status = status;
+      if (reply !== undefined) it.reply = reply.trim() || null;
+    }
+    if (btn.tagName === "BUTTON") {
+      const old = btn.textContent;
+      btn.textContent = r.ok ? "Saved ✓" : "Failed";
+      setTimeout(() => (btn.textContent = old), 1400);
+    }
+  }
+
   async function start() {
     if (!api || !api.who().joined) return drawLocked("join");
     root.innerHTML = `<div class="main"><div class="top"><h1>📊 Ember Crypt stats</h1></div><div class="body"><p class="muted">Loading…</p></div></div>`;
@@ -415,6 +496,7 @@ export function openAdmin(deps: AdminDeps) {
     if (who.state === "unjoined") return drawLocked("join", who.detail);
     if (who.state === "offline") return drawLocked("offline", "offline");
     if (who.state === "error") return drawLocked("error", who.detail);
+    canReadFeedback = who.admin === true || api.who().admin === true;
     gen++;
     drawShell();
     paint(tab, false);

@@ -112,6 +112,8 @@ export interface SaveTools {
 
 export interface UiHooks {
   settingsChanged(): void;
+  /** v1.17: open the Report / Feedback form (absent when this build has no server to send to) */
+  report?(): void;
   newGame(): void;
   /** v1.0: open the hero select (change hero / new hero) */
   heroes(): void;
@@ -588,6 +590,7 @@ export class Ui {
       <div class="pbox">
         <div class="ptabs">
           ${tabs.map(([t, n]) => `<button class="ptab ${t === tab ? "on" : ""}" data-act="tab" data-tab="${t}">${n}</button>`).join("")}
+          ${this.hooks.report ? `<button class="prep" data-act="report" aria-label="Report or feedback" title="Report / Feedback">✉</button>` : ""}
           <button class="pclose" data-act="close" aria-label="Close">✕</button>
         </div>
         <div class="pbody pbody-${tab}">${body}</div>
@@ -648,6 +651,9 @@ export class Ui {
         break;
       case "close":
         this.close();
+        return;
+      case "report":
+        this.hooks.report?.();
         return;
       case "wset": {
         const k = Number(el.dataset.set) === 1 ? 1 : 0;
@@ -1891,6 +1897,7 @@ export class Ui {
       <div class="set-col">
         ${this.game().inTown ? "" : `<button class="gbtn town" data-act="recall">⌂ Return to Town</button>`}
         <div class="srow2"><button class="gbtn guide" data-act="tab" data-tab="guide">📖 Item Guide</button><button class="gbtn arts" data-act="tab" data-tab="arts">✧ Artifacts ${this.game().player.artifacts.length}/${ARTIFACTS.length}</button></div>
+        ${this.hooks.report ? `<button class="gbtn" data-act="report">✉ Report / Feedback</button>` : ""}
         ${t("autoHp", "Auto health potion", `Drinks one when life is at or below ${this.settings.autoHpAt}%`)}
         ${this.settings.autoHp ? `<div class="stepper"><span>Auto health at</span><button class="gbtn" data-act="hpat" data-d="-5" aria-label="Lower">−</button><b>${this.settings.autoHpAt}%</b><button class="gbtn" data-act="hpat" data-d="5" aria-label="Higher">+</button></div>` : ""}
         ${t("autoMp", "Auto mana potion", "Press a skill again within 1.5 s while out of mana to drink one")}

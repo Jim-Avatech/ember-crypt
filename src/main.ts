@@ -19,6 +19,8 @@ import { Cloud, cloudConfig } from "./cloud";
 import { Telemetry } from "./telemetry";
 import { MetricsClient, joinError, metricsConfig } from "./metrics";
 import { nickPromptOpen, openNickPrompt } from "./nickPrompt";
+import { ActionLog, FeedbackQueue, FeedbackService, PromptGate, buildContext, makeReport, type FbCategory } from "./feedback";
+import { feedbackOpen, openReportForm, showFeedbackCard, showFeedbackToast, type CardKind } from "./feedbackUi";
 import { GAME_VERSION } from "./data/patchNotes";
 import { Ui } from "./ui";
 
@@ -55,10 +57,18 @@ function syncSender() {
   tele.setSender(mclient && mclient.joined && tele.sharing ? mclient.sender() : null);
 }
 syncSender();
+// v1.17: Report / Feedback. The action log is a short in-memory ring that only leaves the device inside a report the player sends.
+const actionLog = new ActionLog();
+const fbSvc = mclient ? new FeedbackService(new FeedbackQueue(tele.storage), (r) => mclient.sendFeedback(r as unknown as Record<string, unknown>)) : null;
+const fbGate = new PromptGate(tele.storage);
+let fbPending: { kind: CardKind; at: number } | null = null;
 let adminOpen = false;
 let dirty = false;
 const events: GameEvents = {
-  metric: (type, ctx, data) => tele.track(type, ctx, data),
+  metric: (type, ctx, data) => {
+    actionLog.push(type, data);
+    tele.track(type, ctx, data);
+  },
   sound: (n) => sfx.play(n),
   toast: (t) => ui.toast(t),
   changed: () => {
@@ -68,6 +78,7 @@ const events: GameEvents = {
   },
   died: () => {
     input.reset();
+    if (fbSvc) fbPending = { kind: "death", at: Date.now() };
     setTimeout(() => ui.showDeath(), 900);
   },
   levelUp: (lvl) => {
@@ -75,7 +86,10 @@ const events: GameEvents = {
     setTimeout(() => doSave(true), 0);
     remindBackup(3500);
   },
-  bossKilled: () => remindBackup(4500),
+  bossKilled: () => {
+    remindBackup(4500);
+    if (fbSvc && !fbPending) fbPending = { kind: "boss", at: Date.now() };
+  },
   shake: (a) => (renderer.shake = Math.max(renderer.shake, a)),
 };
 
@@ -123,6 +137,7 @@ syncStash();
 tele.setHero(game.player.hid, game.player.cls);
 
 const ui = new Ui(app, () => game, input, settings, {
+  report: fbSvc ? () => openFeedback("bug") : undefined,
   settingsChanged: () => {
     saveSettings(settings);
     sfx.enabled = settings.sound;
@@ -436,6 +451,41 @@ if (cloud) {
   document.addEventListener("visibilitychange", () => void cloudSync());
 }
 
+// ---- v1.17: Report / Feedback
+function openFeedback(category: FbCategory = "bug") {
+  if (!fbSvc || feedbackOpen()) return;
+  input.reset();
+  const acct = mclient?.account;
+  // what gets attached is captured now, the moment the player chose to report
+  const ctx = buildContext({ game, ver: GAME_VERSION, log: actionLog, account: acct ? { player: acct.player, nickname: acct.nickname } : null });
+  openReportForm({
+    category,
+    submit: (cat, msg) => fbSvc.submit(makeReport(cat, msg, ctx, GAME_VERSION)),
+    done: (d) => showFeedbackToast(d === "sent" ? "Thanks, logged!" : "Thanks, logged! It sends when you're back online."),
+  });
+}
+/** "Anything feel off?" after a death (once the player is back up) or a boss kill: small, never pauses, at most once per 10 minutes */
+function pumpFeedbackPrompt() {
+  const p = fbPending;
+  if (!p || !fbSvc) return;
+  const age = Date.now() - p.at;
+  if (age > 90_000) return void (fbPending = null);
+  if (age < (p.kind === "boss" ? 2500 : 0)) return;
+  const deathUp = game.player.dead || document.getElementById("death")?.hidden === false;
+  if (deathUp || portrait || document.hidden || ui.openTab !== null || heroSelect.open || adminOpen || nickPromptOpen() || feedbackOpen()) return;
+  fbPending = null;
+  if (!fbGate.due()) return;
+  fbGate.mark();
+  showFeedbackCard({ kind: p.kind, onReport: () => openFeedback("balance") });
+}
+setInterval(pumpFeedbackPrompt, 700);
+// queued reports go out later: at start, when the connection comes back, and every few minutes
+if (fbSvc) {
+  setTimeout(() => void fbSvc.flush(true), 4000);
+  window.addEventListener("online", () => void fbSvc.flush(true));
+  setInterval(() => void fbSvc.flush(), 3 * 60_000);
+}
+
 /** v0.8.3: a gentle nudge to back up to Files when the last file backup is over a day old. */
 function remindBackup(delay: number) {
   if (!takeBackupReminder(game.player.level)) return;
@@ -547,7 +597,7 @@ document.addEventListener(
     const t = e.target as HTMLElement;
     // v0.8.2: the compare sheet's cards scroll by touch too
     // v1.11: the dashboard and the nickname prompt scroll by touch too (this was why parts of the dashboard would not scroll on iPhone)
-    if (!t.closest?.(".pbody, .ccard, .hbox, #admin, .nickprompt")) e.preventDefault();
+    if (!t.closest?.(".pbody, .ccard, .hbox, #admin, .nickprompt, .fbform")) e.preventDefault();
   },
   { passive: false },
 );
@@ -615,7 +665,7 @@ function step(now: number) {
     fpsAcc = 0;
     fpsN = 0;
   }
-  const paused = portrait || ui.openTab !== null || document.hidden || heroSelect.open || adminOpen || nickPromptOpen();
+  const paused = portrait || ui.openTab !== null || document.hidden || heroSelect.open || adminOpen || nickPromptOpen() || feedbackOpen();
   if (!paused) {
     // taps on the world: pick up items
     for (const t of input.taps) {
@@ -739,15 +789,15 @@ function route() {
         ? (await import("./adminMock")).mockApi(mock)
         : mclient
           ? {
-              who: () => ({ joined: mclient.joined, nickname: mclient.account?.nickname ?? "" }),
+              who: () => ({ joined: mclient.joined, nickname: mclient.account?.nickname ?? "", admin: mclient.canReadFeedback }),
               refresh: async () => {
                 const r = await mclient.refresh();
-                if (r.ok) return { state: "ok" as const, detail: "ok" };
+                if (r.ok) return { state: "ok" as const, detail: "ok", admin: mclient.canReadFeedback };
                 if (r.error === "offline") return { state: "offline" as const, detail: "offline" };
                 if (r.error === "bad_key") return { state: "unjoined" as const, detail: "key not recognised (choose a nickname again)" };
                 return { state: "error" as const, detail: r.error };
               },
-              call: (fn: "admin_overview" | "admin_players" | "admin_hero" | "admin_balance", args?: Record<string, unknown>) => mclient.read<any>(fn, args).then((r) => (r.ok ? { ok: true as const, data: r.data } : r)),
+              call: (fn: "admin_overview" | "admin_players" | "admin_hero" | "admin_balance" | "admin_feedback" | "admin_feedback_set", args?: Record<string, unknown>) => mclient.read<any>(fn, args).then((r) => (r.ok ? { ok: true as const, data: r.data } : r)),
             }
           : null;
       openAdmin({
@@ -777,6 +827,7 @@ if (DEBUG) (window as unknown as { __ec: unknown }).__ec = {
   ui,
   settings,
   tele,
+  fb: { svc: fbSvc, log: actionLog, gate: fbGate, open: openFeedback, pending: (k: CardKind) => (fbPending = { kind: k, at: Date.now() }) },
   items: { makeItem, enchant, rollDrop, migrateItem, craftAffix },
   data: { ITEM_BASES, AFFIXES, SKILLS },
   get fps() {

@@ -10,6 +10,15 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.17",
+    title: "Report a problem or an idea",
+    notes: [
+      "New ✉ Report / Feedback: tap ✉ at the top of the menu, or the button in Settings. Pick Bug, Balance, Idea or Other, write up to 1000 characters and press Send. You'll see \"Thanks, logged!\".",
+      "A report goes with a few facts so it can be understood: game version, your nickname, class, level and where you are, your gear and skills, life and mana, the last few things that happened, and your device and screen size. Never your save code. Sending is always your choice, even if you turned play stats off. If you're offline it waits and goes out later.",
+      "After you die, or after a boss falls, a small \"Anything feel off?\" card appears for a few seconds with Report and ×. It never pauses the game, goes away on its own, and shows at most once every 10 minutes.",
+    ],
+  },
+  {
     version: "1.16",
     title: "Plague Javelin pierces",
     notes: [

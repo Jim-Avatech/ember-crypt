@@ -17,8 +17,9 @@ afterEach(() => vi.restoreAllMocks());
 describe("v1.16 release", () => {
   it("version, patch note on top, cache v54+, free respec kept, save shape untouched, damage constants unchanged", () => {
     expect(GAME_VERSION).toMatch(/^1\.1[6-9]/);
-    expect(PATCH_NOTES[0].version).toBe("1.16");
-    const txt = PATCH_NOTES[0].notes.join(" ");
+    const note = PATCH_NOTES.find((n) => n.version === "1.16")!;
+    expect(note).toBeTruthy();
+    const txt = note.notes.join(" ");
     expect(txt).toMatch(/Plague Javelin/);
     expect(txt).toMatch(/pierce/i);
     expect(txt).not.toMatch(/invite|key|secret/i);

@@ -97,6 +97,18 @@ export class MetricsClient {
     }
     return Math.random().toString(36).slice(2, 10).padEnd(8, "x");
   }
+  /** v1.17: the random device id (made and kept if there is none yet): reports use it to rate-limit and to tell devices apart. */
+  deviceId(): string {
+    const d = this.device();
+    try {
+      if (this.store && !this.store.getItem(DEVICE_KEY)) this.store.setItem(DEVICE_KEY, d);
+    } catch {
+      /* private mode: a fresh id each time is fine */
+    }
+    return d;
+  }
+  /** v1.17: whether the last whoami said this player is an admin (never trusted for access: the server checks every read) */
+  canReadFeedback = false;
 
   // ------------------------------------------------------------------ calls
   private async call<T = Record<string, unknown>>(fn: string, body: Record<string, unknown>, ms = 15000): Promise<{ status: number; j: T & { ok?: boolean; error?: string } } | null> {
@@ -164,18 +176,19 @@ export class MetricsClient {
   async refresh(): Promise<Result<{ account: Account }>> {
     const a = this.acct;
     if (!a) return { ok: false, error: "bad_key" };
-    const r = await this.call<{ nickname?: string }>("whoami", { p_key: a.key });
+    const r = await this.call<{ nickname?: string; admin?: boolean }>("whoami", { p_key: a.key });
     if (!r) return { ok: false, error: "offline" };
     if (r.j.ok !== true) {
       if (r.j.error === "bad_key") this.write(null);
       return { ok: false, error: r.j.error ?? "unavailable" };
     }
     this.write({ ...a, nickname: r.j.nickname ?? a.nickname });
+    this.canReadFeedback = r.j.admin === true;
     return { ok: true, account: this.acct! };
   }
 
   /** A dashboard read (admin_overview / admin_players / admin_hero / admin_balance): any player with a key may read. */
-  async read<T = unknown>(fn: "admin_overview" | "admin_players" | "admin_hero" | "admin_balance", args: Record<string, unknown> = {}): Promise<Result<{ data: T }>> {
+  async read<T = unknown>(fn: "admin_overview" | "admin_players" | "admin_hero" | "admin_balance" | "admin_feedback" | "admin_feedback_set", args: Record<string, unknown> = {}): Promise<Result<{ data: T }>> {
     const a = this.acct;
     if (!a) return { ok: false, error: "bad_key" };
     const r = await this.call<Record<string, unknown>>(fn, { p_key: a.key, ...args }, 30000);
@@ -185,6 +198,25 @@ export class MetricsClient {
       return { ok: false, error: r.j.error ?? "unavailable" };
     }
     return { ok: true, data: r.j as T };
+  }
+
+  // ------------------------------------------------------------------ v1.17 feedback
+  /** Send one report. Works for anyone (no nickname or stats sharing needed): a valid key attributes it, otherwise it is anonymous. */
+  async sendFeedback(report: Record<string, unknown>): Promise<SendResult> {
+    const a = this.acct;
+    const r = await this.call("submit_feedback", { p_report: { ...report, device: this.deviceId() }, ...(a ? { p_key: a.key } : {}) });
+    if (!r) return { ok: false };
+    const j = r.j;
+    if (j.ok === true) return { ok: true };
+    switch (j.error) {
+      case "rate_limited":
+        return { ok: false, retryMs: 15 * 60_000 };
+      case "bad_report":
+        return { ok: false, drop: true };
+    }
+    if (r.status === 400) return { ok: false, drop: true };
+    if (r.status === 401 || r.status === 403 || r.status === 404) return { ok: false, retryMs: 30 * 60_000 };
+    return { ok: false };
   }
 
   // ------------------------------------------------------------------ the Telemetry sender

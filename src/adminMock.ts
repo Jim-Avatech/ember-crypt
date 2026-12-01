@@ -38,7 +38,21 @@ const SNAP = {
   },
   life: { deaths: 22, bossKills: 6, crafts: 14, goldSpent: 182000 },
 };
+const FB_CTX = {
+  ver: "1.17", where: "dungeon", act: 2, level: 3, floor: 8, tower_floor: null, life: "212/540", mana: "40/120", hero: { cls: "sorceress", level: 24 },
+  gear: { main: "Wand of Spite (rare, ilvl 22)", chest: "Plain Mail (normal, ilvl 14)" }, skills: ["Fire Bolt L9", "Frost Nova L5"],
+  death: { cause: "monster", cause_name: "Cave Brute", boss: false, ago_s: 20 },
+  recent: [{ s: 40, type: "kill", mon: "cave_brute" }, { s: 22, type: "hit_taken", dmg: 96 }, { s: 20, type: "death", cause_name: "Cave Brute" }],
+  device: { ua: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)", w: 393, h: 852, vw: 852, vh: 393, dpr: 3 },
+};
+const FB_ITEMS = [
+  { id: "00000000-0000-4000-8000-0000000000f1", created_at: new Date(Date.now() - 12 * 60000).toISOString(), category: "balance", message: "Cave Brutes hit way too hard on floor 8 for a level 24 sorceress.\nTwo hits and I'm gone.", status: "new", reply: null, nickname: "Tess", ver: "1.17", cls: "sorceress", lvl: 24, floor: 8, context: FB_CTX },
+  { id: "00000000-0000-4000-8000-0000000000f2", created_at: new Date(Date.now() - 5 * 3600000).toISOString(), category: "bug", message: "Stash tab flickers when I sell.", status: "triaged", reply: "Looking at it, thanks!", nickname: "Brom", ver: "1.16", cls: "barbarian", lvl: 31, floor: 0, context: { ...FB_CTX, where: "town", floor: 0 } },
+  { id: "00000000-0000-4000-8000-0000000000f3", created_at: new Date(Date.now() - 2 * 86400000).toISOString(), category: "idea", message: "Let me rename my hero.", status: "planned", reply: null, nickname: null, ver: "1.16", cls: "amazon", lvl: 12, floor: 3, context: FB_CTX },
+];
 const DATA: Record<string, any> = {
+  admin_feedback: { ok: true, counts: { new: 1, triaged: 1, planned: 1 }, items: FB_ITEMS },
+  admin_feedback_set: { ok: true },
   admin_overview: {
     ok: true, players: 3, heroes: 4, active_7d: 3, sessions: 54, play_s: 69500, play_today_s: 4800, deaths: 57, kills: 18420, versions: ["1.10", "1.9.2"],
     days: Array.from({ length: 14 }, (_, i) => ({ day: day(13 - i), players: 1 + ((i * 7) % 3), play_s: 1200 + ((i * 2791) % 6000), deaths: (i * 5) % 9 })),
@@ -65,9 +79,10 @@ const DATA: Record<string, any> = {
 export function mockApi(mode: string): AdminApi {
   const DELAY = mode === "slow" ? 1200 : 0;
   return {
-    who: () => ({ joined: mode !== "nojoin", nickname: "Tess" }),
-    refresh: async () => (mode === "offline" ? { state: "offline" as const, detail: "offline" } : { state: "ok" as const, detail: "ok" }),
+    who: () => ({ joined: mode !== "nojoin", nickname: "Tess", admin: mode !== "nonadmin" }),
+    refresh: async () => (mode === "offline" ? { state: "offline" as const, detail: "offline" } : { state: "ok" as const, detail: "ok", admin: mode !== "nonadmin" }),
     call: async (fn) => {
+      if (fn === "admin_feedback" && mode === "nonadmin") return { ok: false, error: "forbidden" };
       if (DELAY) await new Promise((r) => setTimeout(r, DELAY));
       return { ok: true, data: DATA[fn] };
     },

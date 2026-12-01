@@ -195,7 +195,7 @@ describe("the app wiring", () => {
     expect(mainSrc).not.toMatch(/p_code|redeem_invite|mx-rename|isAdmin/);
   });
   it("the game-wide touchmove rule lets the dashboard and the nickname prompt scroll (this was the 'can't scroll' bug)", () => {
-    expect(mainSrc).toMatch(/closest\?\.\("\.pbody, \.ccard, \.hbox, #admin, \.nickprompt"\)/);
+    expect(mainSrc).toMatch(/closest\?\.\("\.pbody, \.ccard, \.hbox, #admin, \.nickprompt(, \.fbform)?"\)/);
   });
   it("the dashboard keeps its nav out of the redraw path and uses dvh + safe areas", () => {
     expect(adminSrc).toMatch(/100dvh/);
