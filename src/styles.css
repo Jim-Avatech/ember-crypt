@@ -1820,3 +1820,6 @@ body.portrait #rotate {
 .annfoot p { margin: 6px 0 0; text-align: center; font-size: 12.5px; color: #a89a7c; }
 .fbform.fbkb:not(.fbp) { padding-top: calc(var(--sat) + 3px); padding-bottom: 3px; }
 .fbform.fbkb:not(.fbp) .nbox { padding: 4px 12px; gap: 4px; }
+
+/* v1.22: "Tap for sound": only when the audio is silent after a resume + rebuild; one tap rebuilds it */
+.sndhint { position: fixed; z-index: 95; left: 50%; bottom: calc(var(--sab, 0px) + 10px); transform: translateX(-50%); min-height: 44px; padding: 0 14px; font: 15px var(--serif); color: #e8d9a0; background: rgba(12,8,5,.92); border: 1px solid var(--edge); border-radius: 8px; touch-action: manipulation; }

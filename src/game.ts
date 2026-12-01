@@ -870,6 +870,8 @@ export const GUIDED_RANGE_MUL = 2.5;
 export const RESPEC_GOLD_PER_LEVEL = 50;
 export const respecCost = (level: number) => RESPEC_GOLD_PER_LEVEL * Math.max(1, level);
 /** v1.7.2: temporarily free for testing. Set false to restore gold costs; respecCost is unchanged. */
+/** v1.22: how long a held skill / ⚔ must stay short of mana before the auto mana potion is drunk (seconds) */
+export const AUTO_MP_HOLD_S = 0.3;
 export const RESPEC_FREE = true;
 export const respecCharge = (level: number) => (RESPEC_FREE ? 0 : respecCost(level));
 
@@ -1165,6 +1167,11 @@ export class Game {
   private prevSkills = Array(SKILL_SLOTS).fill(false) as boolean[];
   private castSlot = -1;
   private noMana = { key: "", t: -99 };
+  /** v1.22: holding a skill / ⚔ while short of mana: when this shortage began, the last warning, the cost, drunk yet? */
+  private shortFirst = -1;
+  private shortAt = -99;
+  private shortCost = 0;
+  private shortDrank = false;
   private autoHpT = -99;
   /** Return to Town channel in progress (seconds done / total). Monster hits don't stop it; walking does. */
   recall: { t: number; dur: number } | null = null;
@@ -2307,6 +2314,18 @@ export class Game {
         this.autoHpT = this.time;
         this.usePotion("hp");
         this.floatAt(p.x, p.y, "Auto potion", "#ff8a7a", 12);
+      }
+    }
+
+    // v1.22 auto mana potion for a HELD skill or ⚔: still short of mana 0.3 s after the first "Not enough mana" drinks one
+    // potion (once per shortage, never while a mana potion is still restoring). Taps keep the second-press rule below.
+    if (this.shortFirst >= 0) {
+      const holding = input.attack || input.skills.some(Boolean);
+      if (!holding || p.dead || p.mana >= this.shortCost || this.time - this.shortAt > 1) this.shortFirst = -1;
+      else if (this.auto.mp && !this.shortDrank && this.time - this.shortFirst >= AUTO_MP_HOLD_S && p.manaLeft <= 0 && this.hasMpPotion()) {
+        this.shortDrank = true;
+        this.usePotion("mp");
+        this.floatAt(p.x, p.y - 0.4, "Auto mana potion", "#8ab8ff", 12);
       }
     }
 
@@ -3492,6 +3511,11 @@ export class Game {
     this.floatAt(this.player.x, this.player.y, text, "#ccc", 12);
   }
 
+  private hasMpPotion(): boolean {
+    const p = this.player;
+    return p.mpPots > 0 || p.bag.some((q) => BASE_BY_ID[q.item.baseId].potion === "mp");
+  }
+
   castSkill(id: string, d: Derived): boolean {
     const p = this.player;
     if (isBasic(id)) return this.castBasic(id, d);
@@ -3533,13 +3557,21 @@ export class Game {
     if (p.mana < cost) {
       this.floatAt(p.x, p.y, "Not enough mana", "#6aa6ff", 13);
       this.events.sound("nomana");
+      // v1.22: remember the shortage so a held button can auto-drink after 0.3 s (see update)
+      if (this.shortFirst < 0 || this.time - this.shortAt > 1) {
+        this.shortFirst = this.time;
+        this.shortDrank = false;
+      }
+      this.shortAt = this.time;
+      this.shortCost = cost;
       // auto mana: a second, separate press within 1.5 s while still short drinks a mana potion
       if (this.castSlot >= 0) {
         const key = `${this.castSlot}:${this.pressSeq[this.castSlot]}`;
         if (key !== this.noMana.key) {
           const again = this.time - this.noMana.t < 1.5;
           this.noMana = { key, t: this.time };
-          if (again && this.auto.mp && p.manaLeft <= 0 && (p.mpPots > 0 || p.bag.some((q) => BASE_BY_ID[q.item.baseId].potion === "mp"))) {
+          if (again && this.auto.mp && p.manaLeft <= 0 && this.hasMpPotion()) {
+            this.shortDrank = true;
             this.usePotion("mp");
             this.floatAt(p.x, p.y - 0.4, "Auto mana potion", "#8ab8ff", 12);
           }

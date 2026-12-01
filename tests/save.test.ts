@@ -211,7 +211,7 @@ describe("auto potions", () => {
     expect(g.player.hpPots).toBe(2);
   });
 
-  it("auto mana: second separate press within 1.5 s drinks a mana potion", () => {
+  it("auto mana: second separate press within 1.5 s drinks a mana potion (a quick tap, not held)", () => {
     const g = new Game(events, null, 9);
     g.goDungeon(1);
     g.monsters = [];
@@ -223,7 +223,7 @@ describe("auto potions", () => {
     const down = { ...up, skills: [true, false, false] };
     g.update(0.02, down); // first press: "not enough mana"
     g.player.mana = 0;
-    g.update(0.6, down); // still holding: no drink
+    g.update(0.2, down); // held for less than 0.3 s: no drink (v1.22: holding drinks after 0.3 s, see v1-22.test.ts)
     expect(g.player.mpPots).toBe(2);
     g.update(0.02, up);
     g.player.mana = 0;

@@ -3,8 +3,14 @@ export class Sfx {
   private ctx: AudioContext | null = null;
   private noise: AudioBuffer | null = null;
   private master: GainNode | null = null;
+  /** v1.22: use setEnabled(): turning sound back on rebuilds the audio from scratch */
   enabled = true;
   private last = new Map<string, number>();
+  /** v1.22: a check after resume found the context still not running: the next tap rebuilds it instead of resuming */
+  private stuck = false;
+  private checkT: ReturnType<typeof setTimeout> | null = null;
+  /** v1.22: told when the context is silent after a resume + rebuild (show "tap for sound") and when it runs again */
+  onSilent: ((silent: boolean) => void) | null = null;
 
   /** for the Settings "Test sound" readout */
   get state(): string {
@@ -25,6 +31,7 @@ export class Sfx {
     } catch {
       /* not supported */
     }
+    if (this.ctx && this.stuck) this.dispose(); // v1.22: resuming didn't work last time: start over, inside this tap
     if (!this.ctx) {
       const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AC) return;
@@ -49,12 +56,67 @@ export class Sfx {
       src.connect(c.destination);
       src.start(0);
     }
+    this.verify();
+  }
+
+  /** v1.22: ~0.3 s after an unlock / return to the app: is it really running? If not, the next tap rebuilds it. */
+  static readonly VERIFY_MS = 300;
+  private verify() {
+    if (!this.ctx) return;
+    if (this.checkT) clearTimeout(this.checkT);
+    const c = this.ctx;
+    this.checkT = setTimeout(() => {
+      this.checkT = null;
+      if (this.ctx !== c) return;
+      if (c.state === "running") {
+        this.stuck = false;
+        this.onSilent?.(false);
+      } else if (this.enabled) {
+        this.stuck = true;
+        this.onSilent?.(true);
+      }
+    }, Sfx.VERIFY_MS);
+  }
+
+  /** v1.22: throw the old context away (close is best-effort) so the next unlock() builds a fresh one */
+  private dispose() {
+    const old = this.ctx;
+    this.ctx = null;
+    this.master = null;
+    this.noise = null;
+    this.stuck = false;
+    this.last.clear();
+    if (this.checkT) clearTimeout(this.checkT);
+    this.checkT = null;
+    try {
+      void old?.close().catch(() => {});
+    } catch {
+      /* already closed */
+    }
+  }
+
+  /**
+   * v1.22: full rebuild: a new AudioContext, unlocked right now (call it inside a tap). Settings → Sound off then on does
+   * this, because a context stuck "silent" after backgrounding is otherwise only fixed by closing the app.
+   */
+  rebuild() {
+    this.dispose();
+    this.unlock();
+  }
+
+  /** v1.22: the Sound switch: turning it back on (off → on) rebuilds the audio from scratch inside that tap */
+  setEnabled(on: boolean) {
+    const was = this.enabled;
+    this.enabled = on;
+    if (on && !was) this.rebuild();
+    if (!on) this.onSilent?.(false);
   }
 
   /** Called when the page is hidden / shown. */
   visibility(visible: boolean) {
-    if (!visible) return;
-    if (this.ctx && this.ctx.state !== "running") void this.ctx.resume().catch(() => {});
+    if (!visible || !this.ctx) return;
+    if (this.ctx.state !== "running") void this.ctx.resume().catch(() => {});
+    this.verify(); // v1.22: back in the app: check it is really running 0.3 s from now
   }
 
   /** Settings "Test sound": unlock (we're inside the tap) and play a short chime even if sound is off. */

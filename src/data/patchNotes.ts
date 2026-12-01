@@ -10,6 +10,15 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.22",
+    title: "Report button, auto mana potion and sound fixes",
+    notes: [
+      "The Report button (and ×) on the \"Anything feel off?\" card now works while your other thumb is still holding attack.",
+      "Auto mana potion: hold a skill or ⚔ while out of mana and it drinks one after 0.3 s (once per shortage, never while one is still restoring). Tapping twice still works.",
+      "Sound: coming back to the app, the game checks that audio is really running and rebuilds it if not, with a small \"Tap for sound\" hint if it is still silent. Switching Sound off and on in Settings now rebuilds the audio from scratch.",
+    ],
+  },
+  {
     version: "1.21",
     title: "Helms roll your class's skills",
     notes: [

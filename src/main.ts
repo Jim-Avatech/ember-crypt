@@ -150,7 +150,7 @@ const ui = new Ui(app, () => game, input, settings, {
   report: fbSvc ? () => openFeedback("bug") : undefined,
   settingsChanged: () => {
     saveSettings(settings);
-    sfx.enabled = settings.sound;
+    sfx.setEnabled(settings.sound); // v1.22: off → on rebuilds the audio inside this tap
     renderer.shakeOn = settings.shake;
     applyAuto();
     scheduleSave();
@@ -606,6 +606,24 @@ input.onFirstTouch = () => {
 for (const ev of ["touchend", "pointerup", "click", "keydown"]) document.addEventListener(ev, () => sfx.unlock(), { capture: true, passive: true });
 document.addEventListener("visibilitychange", () => sfx.visibility(document.visibilityState === "visible"));
 window.addEventListener("pageshow", () => sfx.visibility(true));
+// v1.22: if the audio is still silent 0.3 s after a tap / coming back to the app (and a rebuild didn't help), say so: one tap on this
+// hint is the gesture that rebuilds it. It goes away by itself as soon as the audio runs.
+let sndHint: HTMLButtonElement | null = null;
+sfx.onSilent = (silent) => {
+  if (silent && settings.sound) {
+    if (!sndHint) {
+      sndHint = document.createElement("button");
+      sndHint.type = "button";
+      sndHint.className = "sndhint";
+      sndHint.textContent = "🔇 Tap for sound";
+      sndHint.setAttribute("aria-label", "Sound is silent. Tap to turn it back on.");
+      document.body.appendChild(sndHint);
+    }
+  } else if (sndHint) {
+    sndHint.remove();
+    sndHint = null;
+  }
+};
 
 // ---- iOS hardening: no zoom, no scroll, no callouts
 for (const ev of ["gesturestart", "gesturechange", "gestureend", "dblclick", "contextmenu"]) {

@@ -1900,7 +1900,7 @@ export class Ui {
         ${this.hooks.report ? `<button class="gbtn" data-act="report">✉ Report / Feedback</button>` : ""}
         ${t("autoHp", "Auto health potion", `Drinks one when life is at or below ${this.settings.autoHpAt}%`)}
         ${this.settings.autoHp ? `<div class="stepper"><span>Auto health at</span><button class="gbtn" data-act="hpat" data-d="-5" aria-label="Lower">−</button><b>${this.settings.autoHpAt}%</b><button class="gbtn" data-act="hpat" data-d="5" aria-label="Higher">+</button></div>` : ""}
-        ${t("autoMp", "Auto mana potion", "Press a skill again within 1.5 s while out of mana to drink one")}
+        ${t("autoMp", "Auto mana potion", "Out of mana: keep holding a skill for 0.3 s, or press it again within 1.5 s, to drink one")}
         ${t("showJoystick", "Show joystick", "Debug: draw the movement stick where your thumb lands")}
         ${t("sound", "Sound", "Sound effects")}
         <div class="sndrow"><button class="gbtn" data-act="testsnd">🔊 Test sound</button><small id="sndstate">${this.soundText(this.hooks.soundState())}</small></div>

@@ -270,13 +270,15 @@ export function showFeedbackCard(o: CardOpts) {
     card = null;
     o.onClose?.();
   };
-  root.querySelector(".fbx")!.addEventListener("click", hide);
-  root.querySelector(".fbgo")!.addEventListener("click", () => {
+  // v1.22: fire on finger-lift, not on "click": a browser sends no click when another finger is still down (holding the
+  // attack button with one thumb and tapping Report with the other did nothing). The click that follows is ignored.
+  onTap(root.querySelector(".fbx")!, hide);
+  onTap(root.querySelector(".fbgo")!, () => {
     hide();
     o.onReport();
   });
   // the whole card is tiny: a tap anywhere on its text also dismisses it
-  root.querySelector(".fbq")!.addEventListener("click", hide);
+  onTap(root.querySelector(".fbq")!, hide);
 }
 export function hideFeedbackCard() {
   const b = card?.querySelector<HTMLElement>(".fbx");
@@ -285,6 +287,36 @@ export function hideFeedbackCard() {
     card?.remove();
     card = null;
   }
+}
+
+/**
+ * v1.22: run `fn` once per tap: on pointerup after a pointerdown on the same element (works with another finger held down),
+ * or on a plain click (keyboard, assistive tech, a mouse without pointer events); the click that a pointerup tap is followed
+ * by is swallowed, so it never fires twice. A drag off the element (pointercancel / pointerup elsewhere) does nothing.
+ */
+export const TAP_DEDUPE_MS = 800;
+export function onTap(el: EventTarget, fn: () => void, now: () => number = () => Date.now()) {
+  let down = false;
+  let firedAt = -1e9;
+  el.addEventListener("pointerdown", () => {
+    down = true;
+  });
+  el.addEventListener("pointercancel", () => {
+    down = false;
+  });
+  el.addEventListener("pointerup", () => {
+    if (!down) return;
+    down = false;
+    firedAt = now();
+    fn();
+  });
+  el.addEventListener("click", (e) => {
+    if (now() - firedAt < TAP_DEDUPE_MS) {
+      (e as Event).preventDefault?.();
+      return;
+    }
+    fn();
+  });
 }
 
 let toastEl: HTMLElement | null = null;

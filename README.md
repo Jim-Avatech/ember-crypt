@@ -3,6 +3,15 @@
 A small Diablo II–style isometric action RPG for phones, played in landscape. Play it at
 **https://jim-avatech.github.io/ember-crypt/** (on iPhone: Share → Add to Home Screen for full screen).
 
+## v1.22: Report button, auto mana potion and sound fixes
+
+From the three in-game reports of the first digest (all from James, v1.18).
+
+- **Report on the "Anything feel off?" card did nothing** while the other thumb held attack: browsers send no `click` when another finger is down. The card's Report, × and text now fire on `pointerup` (`onTap` in `src/feedbackUi.ts`), and the click that follows a tap is ignored so nothing fires twice. A lone click (keyboard) still works.
+- **Auto mana potion** only worked for two separate presses, never for a held button (and never for ⚔). Now a held skill or ⚔ that is still short of mana 0.3 s after the first "Not enough mana" drinks one potion (once per shortage, never while one is restoring; `AUTO_MP_HOLD_S`). The two-press tap rule is unchanged. Settings text updated.
+- **Sound**: 0.3 s after a tap or coming back to the app, the game checks the audio is really running. If not, the next tap closes it and builds a new `AudioContext`; if it is still silent a small "🔇 Tap for sound" button shows (one tap rebuilds, it disappears when audio runs). Settings → Sound off then on now rebuilds the audio from scratch inside that tap (`Sfx.setEnabled`). The game has no music, only sound effects.
+- Tests: `tests/v1-22.test.ts` (named v1-22 because `v122` is v1.2.2), `scripts/v1-22-shots.mjs` (Chromium + WebKit at 852x393: held-finger Report/×, held-skill auto mana, Sound off/on rebuild, silent audio hint). SW cache v60. `tests/save.test.ts`'s old "held 0.6 s: no drink" assertion became "held 0.2 s: no drink".
+
 ## v1.21: Helms roll your class's skills
 
 - Per James (in chat): "I keep getting Barbarian skills on helmets, and haven't seen Amazon or Sorceress." Helms were tied to the Barbarian's three trees.
