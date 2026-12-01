@@ -16,7 +16,7 @@ const press = { mx: 0, my: 0, mag: 0, attack: false, skills: [false, false, fals
 
 describe("v1.15 release", () => {
   it("version, patch note on top, cache v53+, free respec kept, save shape untouched", () => {
-    expect(GAME_VERSION).toMatch(/^1\.1[5-9]/);
+    expect(GAME_VERSION).toMatch(/^1\.(1[5-9]|[2-9]\d)/);
     const note = PATCH_NOTES.find((n) => n.version === "1.15")!;
     expect(note).toBeTruthy();
     const txt = note.notes.join(" ");

@@ -45,7 +45,7 @@ function life(cls: HeroClass, L: number) {
 
 describe("v1.14 release", () => {
   it("version, patch note on top, cache v52+, free respec kept, save shape untouched", () => {
-    expect(GAME_VERSION).toMatch(/^1\.1[4-9]/);
+    expect(GAME_VERSION).toMatch(/^1\.(1[4-9]|[2-9]\d)/);
     const note = PATCH_NOTES.find((n) => n.version === "1.14")!;
     expect(note).toBeTruthy();
     expect(note.notes.length).toBe(2);

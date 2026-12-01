@@ -34,7 +34,7 @@ const walkTo = (g: Game, p: { x: number; y: number }) => { g.player.x = p.x; g.p
 
 describe("v1.13 release", () => {
   it("version, patch note on top, cache v51+, free respec kept, save shape untouched", () => {
-    expect(GAME_VERSION).toMatch(/^1\.1[3-9]/);
+    expect(GAME_VERSION).toMatch(/^1\.(1[3-9]|[2-9]\d)/);
     const note = PATCH_NOTES.find((n) => n.version === "1.13")!;
     expect(note).toBeTruthy();
     const txt = note.notes.join(" ");

@@ -40,7 +40,7 @@ beforeEach(() => {
 
 describe("v1.11 release", () => {
   it("version, patch note, cache v49+, data notice v3", () => {
-    expect(GAME_VERSION).toMatch(/^1\.1[1-9]/);
+    expect(GAME_VERSION).toMatch(/^1\.(1[1-9]|[2-9]\d)/);
     const n = PATCH_NOTES.find((x) => x.version === "1.11")!;
     expect(n.notes.join(" ")).toMatch(/nickname/i);
     expect(n.notes.join(" ")).toMatch(/no invite code/i);

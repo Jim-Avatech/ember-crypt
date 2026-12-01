@@ -1,7 +1,49 @@
 # Feedback triage: how a daily digest reads the `feedback` table
 
-Spec only. No routine exists yet; this is what one would do. Project `jruamgtlxpvrjaclmgct`, table `public.feedback`
-(migration `supabase/migrations/20261130180000_feedback.sql`).
+How the daily digest reads the `feedback` table, and how every report is tracked through to the release that fixed it.
+Project `jruamgtlxpvrjaclmgct`, table `public.feedback` (migrations `supabase/migrations/20261130180000_feedback.sql` and
+`20261130190500_feedback_tracking.sql`).
+
+## Status lifecycle
+
+```
+new  ->  triaged  ->  planned  ->  fixed (fixed_in + resolved_at)
+                          \------>  wontfix (resolved_at)
+```
+
+| Status | Who sets it | When | Also set |
+| --- | --- | --- | --- |
+| `new` | the game (`submit_feedback`) or whoever logs it | a report arrives | `source` (see below) |
+| `triaged` | the daily digest | the row was included in a digest | `triaged_at` (a trigger fills it if the update doesn't) |
+| `planned` | whoever works on the project, **after James approves it in chat** | he said "do it" / it's on the list | |
+| `fixed` | the release that ships the fix | **in the same release**, as part of shipping | `fixed_in` = `'v1.xx'` and `resolved_at` (the trigger fills `resolved_at` if it is left out) |
+| `wontfix` | after a decision | James declines it, or it can't be done | `resolved_at`, and a `reply` saying why |
+
+Open = `new` + `triaged` + `planned` (the dashboard's **Open** chip). Digests only ever move rows `new` -> `triaged`; they
+never touch `planned` / `fixed` / `wontfix`, and never write `reply`.
+
+**Release checklist line: mark fixed feedback rows with `fixed_in`.** When a release fixes or ships something that has a row,
+in the same release run (project owner's SQL or the dashboard's Save):
+
+```sql
+update public.feedback set status = 'fixed', fixed_in = 'v1.xx' where id = any('{<ids>}'::uuid[]);  -- resolved_at is stamped by the trigger
+```
+
+and add anything James asked for that has no row yet (below) as a row, already `fixed`.
+
+## Source: log chat and Discord reports too
+
+`source` says where a report came from: `in-game` (the form, the default), `chat` (James or a tester asked for it in chat),
+`discord` (a Discord message). Anything reported outside the game is still logged here so nothing is lost:
+
+```sql
+insert into public.feedback (id, category, message, status, nickname, source, context)
+values (gen_random_uuid(), 'bug' /* bug | balance | idea | other */, 'Short, accurate message (max 1000 chars)', 'planned', 'pangolin',
+        'chat' /* chat | discord */, '{"logged_from":"chat"}');
+```
+
+Keep the message short and don't invent details. `nickname` is the reporter's nickname (`pangolin` for James). Backfilled
+rows carry `context.backfilled = true`; their `created_at` / `resolved_at` are the ship time of the fix.
 
 ## Access
 
@@ -16,7 +58,7 @@ Spec only. No routine exists yet; this is what one would do. Project `jruamgtlxp
 ## The query (new reports since the last digest, newest first)
 
 ```sql
-select id, created_at, category, message, nickname, ver, cls, lvl, floor,
+select id, created_at, category, source, message, nickname, ver, cls, lvl, floor,
        context->>'where'                       as where_,
        (context->>'act')::int                  as act,
        (context->>'level')::int                as level_in_act,
@@ -55,7 +97,9 @@ select category, status, count(*) from public.feedback
 | `context.gear`, `skills` | one line each (slot → "name (quality, ilvl)", "Skill Lnn") |
 | `context.recent` | the last ~30 moments, `[{s: seconds ago, type, ...}]`: read when a bug report is unclear |
 | `context.device` | `ua`, screen and viewport size: for "only on iPhone / small screens" bugs |
-| `status`, `reply` | `new` → `triaged` → `planned` / `fixed` / `wontfix`; `reply` is kept for a later "thanks" message |
+| `source` | `in-game` / `chat` / `discord`: say so in the digest when it isn't in-game |
+| `status`, `reply` | see the lifecycle above; `reply` is kept for a later "thanks" message |
+| `triaged_at`, `fixed_in`, `resolved_at` | when it was first digested, the release that fixed it (`v1.xx`), when it was resolved |
 
 ## Grouping duplicates
 
@@ -80,9 +124,9 @@ Rank a group by: number of distinct devices, then how recent, then `bug` over `b
 - **Per group:** one line (theme, count, who, version spread), a quote of the clearest message, and the one context line that
   matters (floor, class/level, cause of death). Link nothing sensitive.
 - **Quiet days:** if there are none, say so in one line, or send nothing.
-- **After sending:** mark what was included as `triaged` (a plain `update public.feedback set status = 'triaged' where id = any(...)`)
-  so the next digest only sees new ones. Do not change `fixed` / `planned` / `wontfix` automatically, and do not write
-  `reply` automatically.
+- **After sending:** mark what was included as `triaged` (a plain `update public.feedback set status = 'triaged' where id = any(...)`;
+  `triaged_at` is stamped by a trigger) so the next digest only sees new ones. Do not change `planned` / `fixed` /
+  `wontfix` automatically, and do not write `reply` automatically.
 - **Test reports:** the release test report is marked `wontfix` with a reply of "test"; ignore anything with that reply.
 
 ## Housekeeping

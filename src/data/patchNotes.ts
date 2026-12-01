@@ -10,6 +10,11 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.20",
+    title: "Behind-the-scenes: feedback tracking",
+    notes: ["Behind the scenes, every bug report and idea is now tracked through to the release that fixed it. Nothing changes in the game itself."],
+  },
+  {
     version: "1.19",
     title: "Mic fix for the iPhone Home Screen app",
     notes: [

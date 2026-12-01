@@ -119,6 +119,9 @@ const CSS = `
 #admin details summary{cursor:pointer;color:#a89a7c;min-height:32px;display:flex;align-items:center}
 #admin .fblog,#admin .fbua{font-size:12px;overflow-wrap:anywhere;margin:4px 0}
 #admin .fbr{display:flex;gap:8px;margin-top:6px}
+#admin .t-src{background:#1c2430;color:#a8c4e8}
+#admin .t-fixed{background:#16341c;color:#a8e8b0}
+#admin .fbfix{width:110px;flex:none;min-height:44px;font:15px var(--serif);background:#0a0705;color:#e8d9a0;border:1px solid #5a4a32;border-radius:8px;padding:0 10px}
 #admin .fbreply{flex:1;min-width:0;min-height:44px;font:15px var(--serif);background:#0a0705;color:#e8d9a0;border:1px solid #5a4a32;border-radius:8px;padding:0 10px}
 #admin .err button{margin-top:8px}
 `;
@@ -242,13 +245,17 @@ const TABS: { id: Tab; icon: string; label: string; fn: "admin_overview" | "admi
 ];
 
 const FB_STATUS = ["new", "triaged", "planned", "fixed", "wontfix"];
+/** v1.20: "open" = not resolved yet */
+const FB_OPEN = ["new", "triaged", "planned"];
 /** v1.17: the Feedback tab: reports newest first, each with what the game attached */
-function renderFeedback(d: any, filter: string) {
+export function renderFeedback(d: any, filter: string) {
   const all: any[] = Array.isArray(d?.items) ? d.items : [];
   const counts: Record<string, number> = d?.counts ?? {};
-  const items = filter ? all.filter((r) => r.status === filter) : all;
+  const isOpen = (r: any) => FB_OPEN.includes(r.status);
+  const items = filter === "open" ? all.filter(isOpen) : filter ? all.filter((r) => r.status === filter) : all;
   const chip = (id: string, label: string, n: number) => `<button class="chip ${filter === id ? "on" : ""}" data-fbf="${id}">${esc(label)} ${n}</button>`;
-  const chips = `<div class="chips">${chip("", "All", all.length)}${FB_STATUS.map((s) => chip(s, s, num(counts[s]))).join("")}</div>`;
+  const openN = FB_OPEN.reduce((n, s) => n + num(counts[s]), 0);
+  const chips = `<div class="chips">${chip("open", "Open", openN)}${chip("", "All", all.length)}${FB_STATUS.map((s) => chip(s, s, num(counts[s]))).join("")}</div>`;
   const card = (r: any) => {
     const c = r.context ?? {};
     const gear = Object.entries((c.gear ?? {}) as Record<string, string>).map(([k, v]) => `<div><span class="muted">${esc(slotName[k] ?? k)}</span><span>${esc(v)}</span></div>`).join("");
@@ -257,7 +264,7 @@ function renderFeedback(d: any, filter: string) {
     const dth = c.death ? `<div><span class="muted">Last death</span><span>${esc(Object.entries(c.death).map(([k, v]) => `${k}=${v}`).join(" "))}</span></div>` : "";
     const where = c.where === "town" ? "town" : c.where === "tower" ? `tower ${num(c.tower_floor)}` : `act ${num(c.act)} · level ${num(c.level)} · floor ${num(c.floor)}`;
     return `<div class="fbc" data-fid="${esc(r.id)}">
-      <div class="fbh"><span class="tag t-${esc(r.category)}">${esc(r.category)}</span><b>${esc(r.nickname || "anonymous")}</b><span class="muted">${esc(clsName(r.cls))} L${num(r.lvl)} · v${esc(r.ver)} · ${esc(where)} · ${ago(r.created_at)}</span>
+      <div class="fbh"><span class="tag t-${esc(r.category)}">${esc(r.category)}</span><b>${esc(r.nickname || "anonymous")}</b><span class="tag t-src">${esc(r.source || "in-game")}</span>${r.fixed_in ? `<span class="tag t-fixed">fixed in ${esc(r.fixed_in)}</span>` : ""}<span class="muted">${esc(clsName(r.cls))} L${num(r.lvl)} · v${esc(r.ver)} · ${esc(where)} · ${ago(r.created_at)}</span>
         <select class="fbs" data-fid="${esc(r.id)}" aria-label="Status">${FB_STATUS.map((s) => `<option ${s === r.status ? "selected" : ""}>${s}</option>`).join("")}</select></div>
       <p class="fbm">${esc(r.message)}</p>
       <details><summary>Attached context</summary>
@@ -266,7 +273,7 @@ function renderFeedback(d: any, filter: string) {
         <p class="muted fbua">${esc(dv.ua)}</p>
         <p class="fblog">${rec || '<span class="muted">no recent moments</span>'}</p>
       </details>
-      <div class="fbr"><input class="fbreply" data-fid="${esc(r.id)}" maxlength="1000" placeholder="Reply (kept for a later “thanks” message)" value="${esc(r.reply ?? "")}"/><button data-a="fb-save" data-fid="${esc(r.id)}">Save</button></div>
+      <div class="fbr"><input class="fbfix" data-fid="${esc(r.id)}" maxlength="12" placeholder="fixed in v1.xx" aria-label="Fixed in version" value="${esc(r.fixed_in ?? "")}"/><input class="fbreply" data-fid="${esc(r.id)}" maxlength="1000" placeholder="Reply (kept for a later “thanks” message)" value="${esc(r.reply ?? "")}"/><button data-a="fb-save" data-fid="${esc(r.id)}">Save</button></div>
     </div>`;
   };
   return `${chips}${items.length ? items.map(card).join("") : `<p class="muted">${all.length ? "No reports with this status." : "No reports yet."}</p>`}`;
@@ -295,7 +302,7 @@ export function openAdmin(deps: AdminDeps) {
   const scrollAt: Record<Tab, number> = { overview: 0, players: 0, balance: 0, feedback: 0 };
   /** v1.17: the Feedback tab exists for admins only */
   let canReadFeedback = false;
-  let fbFilter = "";
+  let fbFilter = "open";
   const tabs = () => TABS.filter((t) => t.id !== "feedback" || canReadFeedback);
   let sheet: HTMLElement | null = null;
   let sheetGen = 0;
@@ -435,7 +442,7 @@ export function openAdmin(deps: AdminDeps) {
       return paint("feedback", true);
     }
     const act = el.closest<HTMLElement>("[data-a]")?.dataset.a;
-    if (act === "fb-save") return void saveFeedback(el.closest<HTMLElement>("[data-fid]")!.dataset.fid!, root.querySelector<HTMLSelectElement>(`.fbs[data-fid="${el.closest<HTMLElement>("[data-fid]")!.dataset.fid}"]`)?.value, root.querySelector<HTMLInputElement>(`.fbreply[data-fid="${el.closest<HTMLElement>("[data-fid]")!.dataset.fid}"]`)?.value, el);
+    if (act === "fb-save") return void saveFeedback(el.closest<HTMLElement>("[data-fid]")!.dataset.fid!, root.querySelector<HTMLSelectElement>(`.fbs[data-fid="${el.closest<HTMLElement>("[data-fid]")!.dataset.fid}"]`)?.value, root.querySelector<HTMLInputElement>(`.fbreply[data-fid="${el.closest<HTMLElement>("[data-fid]")!.dataset.fid}"]`)?.value, el, root.querySelector<HTMLInputElement>(`.fbfix[data-fid="${el.closest<HTMLElement>("[data-fid]")!.dataset.fid}"]`)?.value);
     if (act === "close") return close();
     if (act === "back") return back();
     if (act === "refresh") return reload();
@@ -469,17 +476,18 @@ export function openAdmin(deps: AdminDeps) {
   });
 
   /** v1.17: change a report's status and/or reply (the server checks admin again) */
-  async function saveFeedback(id: string, status: string | undefined, reply: string | undefined, btn: HTMLElement) {
+  async function saveFeedback(id: string, status: string | undefined, reply: string | undefined, btn: HTMLElement, fixedIn?: string) {
     if (!api) return;
     const b = btn as HTMLButtonElement;
     b.disabled = true;
-    const r = await api.call("admin_feedback_set", { p_id: id, p_status: status ?? null, p_reply: reply ?? null });
+    const r = await api.call("admin_feedback_set", { p_id: id, p_status: status ?? null, p_reply: reply ?? null, p_fixed_in: fixedIn === undefined ? null : fixedIn.trim() });
     b.disabled = false;
     if (closed) return;
     const it = (slots.feedback.data?.items as any[] | undefined)?.find((x) => x.id === id);
     if (r.ok && it) {
       if (status) it.status = status;
       if (reply !== undefined) it.reply = reply.trim() || null;
+      if (fixedIn !== undefined) it.fixed_in = fixedIn.trim() || null;
     }
     if (btn.tagName === "BUTTON") {
       const old = btn.textContent;

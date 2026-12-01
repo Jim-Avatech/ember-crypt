@@ -23,7 +23,7 @@ const CLASSES: HeroClass[] = ["barbarian", "amazon", "sorceress"];
 
 describe("v1.12 release", () => {
   it("version, patch note on top, cache v50+, free respec and the save shape untouched", () => {
-    expect(GAME_VERSION).toMatch(/^1\.1[2-9]/);
+    expect(GAME_VERSION).toMatch(/^1\.(1[2-9]|[2-9]\d)/);
     const note = PATCH_NOTES.find((n) => n.version === "1.12")!;
     expect(note).toBeTruthy();
     const txt = note.notes.join(" ");

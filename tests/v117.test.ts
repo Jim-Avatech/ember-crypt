@@ -42,7 +42,7 @@ const rep = (n = 1): FeedbackReport => makeReport("bug", `report ${n}`, { floor:
 
 describe("v1.17 release", () => {
   it("version, patch note on top, cache v55+, no save migration, free respec kept", () => {
-    expect(GAME_VERSION).toMatch(/^1\.1[7-9]/);
+    expect(GAME_VERSION).toMatch(/^1\.(1[7-9]|[2-9]\d)/);
     const n = PATCH_NOTES.find((x) => x.version === "1.17")!;
     expect(n).toBeTruthy();
     const txt = n.notes.join(" ");

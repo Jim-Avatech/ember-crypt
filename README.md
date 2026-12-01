@@ -3,6 +3,16 @@
 A small Diablo II–style isometric action RPG for phones, played in landscape. Play it at
 **https://jim-avatech.github.io/ember-crypt/** (on iPhone: Share → Add to Home Screen for full screen).
 
+## v1.20: Feedback tracking (behind the scenes)
+
+Nothing changes in the game; every report and idea is now tracked through to the release that fixed it.
+
+- **Migration** `supabase/migrations/20261130190500_feedback_tracking.sql` (already applied): `public.feedback` gets `source` (`in-game` default / `chat` / `discord`), `triaged_at`, `fixed_in` (`v1.xx`) and `resolved_at`. A trigger stamps `triaged_at` / `resolved_at` when the status changes, so a plain status update is enough. RLS stays on with no policies and no table grants; `admin_feedback()` returns the new columns and `admin_feedback_set()` takes `p_fixed_in` (admin key only, as before).
+- **Backfill:** 14 requests James made in chat (v1.11 to v1.18 shipped, plus Discord mirror and Settings cleanup as `planned`) were logged as `source = chat`, and the v1.19 mic report was marked `fixed_in v1.19`.
+- **Dashboard (`#/admin` → ✉ Feedback):** each report shows its source and "fixed in vX.Y"; a new **Open** chip (new + triaged + planned) is the default view; the Save row has a "fixed in" box.
+- **Process:** `docs/feedback-triage.md` has the lifecycle (new → triaged → planned → fixed / wontfix) and the release checklist line "mark fixed feedback rows with `fixed_in`".
+- Tests: `tests/v120.test.ts`, `scripts/v120-shots.mjs` (Chromium + WebKit at 852x393; screenshots/v120). SW cache v58. Older release tests' version pins were widened to allow 1.2x.
+
 ## v1.19: No 🎤 in the iPhone Home Screen app
 
 - **Bug (in-game report 8efd0e13…, v1.18, iOS Safari 26.5 standalone):** dictation froze in the Home Screen app: it couldn't be stopped and recorded nothing. Per James, the mic is simply hidden there; nothing else about it changed.

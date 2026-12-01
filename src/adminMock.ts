@@ -48,10 +48,11 @@ const FB_CTX = {
 const FB_ITEMS = [
   { id: "00000000-0000-4000-8000-0000000000f1", created_at: new Date(Date.now() - 12 * 60000).toISOString(), category: "balance", message: "Cave Brutes hit way too hard on floor 8 for a level 24 sorceress.\nTwo hits and I'm gone.", status: "new", reply: null, nickname: "Tess", ver: "1.17", cls: "sorceress", lvl: 24, floor: 8, context: FB_CTX },
   { id: "00000000-0000-4000-8000-0000000000f2", created_at: new Date(Date.now() - 5 * 3600000).toISOString(), category: "bug", message: "Stash tab flickers when I sell.", status: "triaged", reply: "Looking at it, thanks!", nickname: "Brom", ver: "1.16", cls: "barbarian", lvl: 31, floor: 0, context: { ...FB_CTX, where: "town", floor: 0 } },
+  { id: "00000000-0000-4000-8000-0000000000f4", created_at: new Date(Date.now() - 1 * 86400000).toISOString(), category: "balance", message: "Poison javelins feel weak next to lightning.", status: "fixed", reply: null, nickname: "pangolin", source: "chat", fixed_in: "v1.15", resolved_at: new Date(Date.now() - 0.5 * 86400000).toISOString(), ver: null, cls: null, lvl: null, floor: null, context: { backfilled: true } },
   { id: "00000000-0000-4000-8000-0000000000f3", created_at: new Date(Date.now() - 2 * 86400000).toISOString(), category: "idea", message: "Let me rename my hero.", status: "planned", reply: null, nickname: null, ver: "1.16", cls: "amazon", lvl: 12, floor: 3, context: FB_CTX },
 ];
 const DATA: Record<string, any> = {
-  admin_feedback: { ok: true, counts: { new: 1, triaged: 1, planned: 1 }, items: FB_ITEMS },
+  admin_feedback: { ok: true, counts: { new: 1, triaged: 1, planned: 1, fixed: 1 }, items: FB_ITEMS },
   admin_feedback_set: { ok: true },
   admin_overview: {
     ok: true, players: 3, heroes: 4, active_7d: 3, sessions: 54, play_s: 69500, play_today_s: 4800, deaths: 57, kills: 18420, versions: ["1.10", "1.9.2"],
