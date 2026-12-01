@@ -252,14 +252,14 @@ describe("v1.4 crafting (Brann the Runesmith)", () => {
     (odd as unknown as { q: string }).q = "unique";
     expect(craftBlock(odd)).toMatch(/Only normal, magic and rare/);
   });
-  it("level-appropriate tiers and +skill locks by item (bows: Bow skills; helms: Barbarian skills)", () => {
+  it("level-appropriate tiers and +skill locks by item (bows: Bow skills; helms: any class since v1.21, mostly the finder's)", () => {
     const r = rng(18);
     for (let i = 0; i < 400; i++) {
       const h = makeItem("helm", 1);
       for (let k = 0; k < 4; k++) craftAffix(h, r, "amazon");
       expect((h.mods ?? []).some((m) => m.s === "skill")).toBe(false); // +skill tiers need item level 6
     }
-    let seen = 0;
+    let seen = 0, helmSk = 0, helmAmazon = 0;
     for (let i = 0; i < 600; i++) {
       const bow = makeItem("long_bow", 30);
       for (let k = 0; k < 4; k++) craftAffix(bow, r, "barbarian");
@@ -269,9 +269,11 @@ describe("v1.4 crafting (Brann the Runesmith)", () => {
       }
       const helm = makeItem("helm", 30);
       for (let k = 0; k < 4; k++) craftAffix(helm, r, "amazon");
-      for (const m of helm.mods ?? []) if (m.s === "skill") expect(SKILL_BY_ID[m.sk!].cls).toBe("barbarian");
+      for (const m of helm.mods ?? []) if (m.s === "skill") { helmSk++; if (SKILL_BY_ID[m.sk!].cls === "amazon") helmAmazon++; }
     }
     expect(seen).toBeGreaterThan(10);
+    expect(helmSk).toBeGreaterThan(10);
+    expect(helmAmazon / helmSk).toBeGreaterThan(0.6); // v1.21: an Amazon crafting a helm mostly gets Amazon skills
     expect(skillPoolFor("long_bow").every((id) => SKILL_BY_ID[id].tab === "bow")).toBe(true);
     // every crafted affix fits the item type
     const ring = makeItem("ring", 30);

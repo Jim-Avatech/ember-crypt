@@ -31,15 +31,16 @@ describe("v1.9 one rule: a skill tree declares the items it can roll on", () => 
     for (const id of Object.values(TREE_FIT).flatMap((f) => f.bases)) expect(BASE_BY_ID[id], id).toBeTruthy();
   });
 
-  it("the mapping: bows Bow & Crossbow, javelins/spears Javelin & Spear, Barbarian weapons and helms Barbarian trees, Sorceress items fire/cold/lightning, amulets all", () => {
+  it("the mapping: bows Bow & Crossbow, javelins/spears Javelin & Spear, Barbarian weapons Barbarian trees (helms: like amulets since v1.21), Sorceress items fire/cold/lightning, amulets all", () => {
     for (const id of ["short_bow", "long_bow"]) expect(HERO_CLASSES.flatMap((c) => CLASS_TABS[c]).filter((t) => treeFitsBase(t, id)), id).toEqual(["bow"]);
     for (const id of ["javelin", "spear"]) expect(HERO_CLASSES.flatMap((c) => CLASS_TABS[c]).filter((t) => treeFitsBase(t, id)), id).toEqual(["javelin"]);
-    for (const id of ["sword", "axe", "mace", "great_sword", "quarterstaff", "throwing_knife", "throwing_axe", "helm"])
+    for (const id of ["sword", "axe", "mace", "great_sword", "quarterstaff", "throwing_knife", "throwing_axe"])
       expect(HERO_CLASSES.flatMap((c) => CLASS_TABS[c]).filter((t) => treeFitsBase(t, id, BASE_BY_ID[id].slot)), id).toEqual(["combat", "masteries", "warcries"]);
     for (const id of ["battle_staff", "wand", "orb"]) expect(HERO_CLASSES.flatMap((c) => CLASS_TABS[c]).filter((t) => treeFitsBase(t, id)), id).toEqual(["fire", "cold", "lightning"]);
     expect(HERO_CLASSES.flatMap((c) => CLASS_TABS[c]).filter((t) => t !== "basic" && treeFitsBase(t, "amulet", "amulet")).length).toBe(9);
     expect(classesFor("javelin")).toEqual(["amazon"]);
     expect(classesFor("amulet").length).toBe(3);
+    expect(HERO_CLASSES.flatMap((c) => CLASS_TABS[c]).filter((t) => t !== "basic" && treeFitsBase(t, "helm", "helm")).length).toBe(9);
     expect(itemClassFor("spear", rnd, "sorceress")).toBe("amazon");
   });
 

@@ -10,6 +10,14 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.21",
+    title: "Helms roll your class's skills",
+    notes: [
+      "Helms now roll mostly your own class's +skills, like amulets: a single +skill, +Class skills and +tab skills. Amazons and Sorceresses can finally find them, and any class is still possible.",
+      "Helms you already have keep their rolls.",
+    ],
+  },
+  {
     version: "1.20",
     title: "Behind-the-scenes: feedback tracking",
     notes: ["Behind the scenes, every bug report and idea is now tracked through to the release that fixed it. Nothing changes in the game itself."],

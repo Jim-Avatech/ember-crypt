@@ -43,7 +43,8 @@ export const TAB_NAMES: Record<Tab, string> = {
  * v1.9: the ONE rule for "+to skills" rolls. Every skill tree declares which items it can roll on: weapon bases (by id)
  * and body slots. A single "+N to [Skill]" rolls only on items that fit that skill's tree, "+N to [Tree]" only on items
  * that fit that tree, and "+N to [Class] Skills" on items that fit any tree of that class. Helms and amulets are the
- * generic slots: helms follow the Barbarian (as before), amulets fit every tree.
+ * generic slots and fit every tree (v1.21: helms used to follow the Barbarian only; now they roll like amulets: mostly
+ * the finder's class, else any class).
  */
 export interface TreeFit {
   /** weapon / off-hand base ids that can roll this tree */
@@ -57,12 +58,12 @@ export const TREE_FIT: Record<Tab, TreeFit> = {
   combat: { bases: BARB_BASES, slots: ["helm", "amulet"] },
   masteries: { bases: BARB_BASES, slots: ["helm", "amulet"] },
   warcries: { bases: BARB_BASES, slots: ["helm", "amulet"] },
-  bow: { bases: ["short_bow", "long_bow"], slots: ["amulet"] },
-  javelin: { bases: ["javelin", "spear"], slots: ["amulet"] },
-  passive: { bases: [], slots: ["amulet"] }, // Passive & Magic: amulets only (no weapon is its tree)
-  fire: { bases: SORC_BASES, slots: ["amulet"] },
-  cold: { bases: SORC_BASES, slots: ["amulet"] },
-  lightning: { bases: SORC_BASES, slots: ["amulet"] },
+  bow: { bases: ["short_bow", "long_bow"], slots: ["helm", "amulet"] },
+  javelin: { bases: ["javelin", "spear"], slots: ["helm", "amulet"] },
+  passive: { bases: [], slots: ["helm", "amulet"] }, // Passive & Magic: helms and amulets only (no weapon is its tree)
+  fire: { bases: SORC_BASES, slots: ["helm", "amulet"] },
+  cold: { bases: SORC_BASES, slots: ["helm", "amulet"] },
+  lightning: { bases: SORC_BASES, slots: ["helm", "amulet"] },
   basic: { bases: [], slots: [] },
 };
 /** v1.9: can a skill tree roll on this item base? (`slot` is the base's slot: "helm", "amulet", ...) */

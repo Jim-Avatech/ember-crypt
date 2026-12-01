@@ -125,7 +125,7 @@ export const CLASS_USE: Record<string, string> = {
   orb: "Sorceress off-hand: little defense, but rolls +Sorceress skills, mana and Energy. Goes where a shield goes.",
   arrows: "A quiver of 600 arrows for the off-hand. Bows need it to shoot. Refilled free in camp.",
   armor: "Most defense of any slot.",
-  helm: "Defense. Can roll +skills, mana and magic find.",
+  helm: "Defense. Can roll +skills (mostly your own class's), mana and magic find.",
   shield: "Off-hand defense for one-handed fighters. Can roll all resistances.",
   gloves: "Light defense. Attack rating, attack speed and leech rolls.",
   boots: "Light defense. The place for Faster Run/Walk.",

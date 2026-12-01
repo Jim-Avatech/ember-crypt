@@ -3,6 +3,13 @@
 A small Diablo II–style isometric action RPG for phones, played in landscape. Play it at
 **https://jim-avatech.github.io/ember-crypt/** (on iPhone: Share → Add to Home Screen for full screen).
 
+## v1.21: Helms roll your class's skills
+
+- Per James (in chat): "I keep getting Barbarian skills on helmets, and haven't seen Amazon or Sorceress." Helms were tied to the Barbarian's three trees.
+- Now helms behave like amulets: a single **+skill**, **+Class skills** and **+tab skills** are mostly the finder's class (`AMULET_OWN_CLASS`, 70% own class plus a third of the rest, so about 80% own and 10% each other class), else any class. One-line change in the single skill-tree table (`TREE_FIT` in `src/data/skills.ts`: every class tree now lists `helm`); `skillPoolFor` / `itemClassFor` follow it. Other slots are untouched.
+- Save-safe: existing helms keep their rolls (a Barbarian skill on a helm still fits). Helm description in the Item Guide updated.
+- Tests: `tests/v1-21.test.ts`, `scripts/v1-21-shots.mjs` (Chromium + WebKit at 852x393; screenshots/v1-21). SW cache v59. (Named v1-21 because `v121` is v1.2.1.) The feedback row is logged as fixed in v1.21.
+
 ## v1.20: Feedback tracking (behind the scenes)
 
 Nothing changes in the game; every report and idea is now tracked through to the release that fixed it.

@@ -112,12 +112,14 @@ describe("v1.1 class-leaning loot", () => {
 describe("v1.1 +skill rolls match the item", () => {
   const tabOf = (ids: string[]) => new Set(ids.map((id) => SKILL_BY_ID[id].tab));
   const clsOf = (ids: string[]) => new Set(ids.map((id) => SKILL_BY_ID[id].cls));
-  it("bows: Bow & Crossbow; javelins and spears: Javelin & Spear; other weapons and helms: Barbarian", () => {
+  it("bows: Bow & Crossbow; javelins and spears: Javelin & Spear; other weapons: Barbarian (helms like amulets since v1.21)", () => {
     for (const id of ["short_bow", "long_bow"]) expect([...tabOf(skillPoolFor(id))]).toEqual(["bow"]);
     for (const id of ["javelin", "spear"]) expect([...tabOf(skillPoolFor(id))]).toEqual(["javelin"]);
-    for (const id of ["sword", "axe", "mace", "great_sword", "quarterstaff", "throwing_axe", "throwing_knife", "helm"]) expect([...clsOf(skillPoolFor(id))]).toEqual(["barbarian"]);
+    for (const id of ["sword", "axe", "mace", "great_sword", "quarterstaff", "throwing_axe", "throwing_knife"]) expect([...clsOf(skillPoolFor(id))]).toEqual(["barbarian"]);
   });
-  it("amulets: mostly the finder's class, sometimes any class", () => {
+  it("amulets and helms (v1.21): mostly the finder's class, sometimes any class", () => {
+    expect([...clsOf(skillPoolFor("helm", () => 0, "amazon"))]).toEqual(["amazon"]);
+    expect(clsOf(skillPoolFor("helm", () => 0.99, "amazon")).size).toBe(3);
     expect([...clsOf(skillPoolFor("amulet", () => 0, "amazon"))]).toEqual(["amazon"]);
     expect(clsOf(skillPoolFor("amulet", () => 0.99, "amazon")).size).toBe(3); // v1.6: three classes
     expect(clsOf(skillPoolFor("amulet")).size).toBe(3);
@@ -134,6 +136,7 @@ describe("v1.1 +skill rolls match the item", () => {
         const b = BASE_BY_ID[it.baseId];
         if (b.kind === "bow") expect(sd.tab).toBe("bow");
         else if (b.kind === "spear") expect(sd.tab).toBe("javelin");
+        else if (b.slot === "helm") expect(["barbarian", "amazon", "sorceress"]).toContain(sd.cls); // v1.21: like amulets
         else expect(sd.cls).toBe("barbarian");
         checked++;
       }
