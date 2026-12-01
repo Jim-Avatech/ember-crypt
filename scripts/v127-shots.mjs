@@ -55,29 +55,43 @@ for (const [engine, ename] of [[chromium, "chromium"], [webkit, "webkit"]]) {
 
   const fight = await page.evaluate(() => {
     const g = __ec.game;
-    __ec.ui.close?.() || __ec.ui.open(null);
-    g.startFloor(1);
+    __ec.ui.close();
+    __ec.ui.showTutorial(false);
+    const toast = document.querySelector("#toast");
+    if (toast) toast.classList.remove("on");
+    g.maxFloor = Math.max(g.maxFloor ?? 0, 20);
+    g.startFloor(8);
     const p = g.player;
     const room = g.level.start;
     p.x = room.cx + 0.5;
     p.y = room.cy + 0.5;
     const m = g.monsters.find((q) => q.def.rank === "normal" && !q.elite && q.state !== "dead");
     if (m) {
-      m.x = p.x + 1.5;
+      m.x = p.x + 2.2;
       m.y = p.y;
       m.hp = m.maxHp = 1e5;
       m.def = { ...m.def, speed: 0 };
     }
     p.resource = 100;
-    g.spells.push({ k: "meteor", x: p.x + 1.3, y: p.y, t: 0, delay: 0.05, dmg: 90, burn: 45, r: 2.6, burnT: 3 });
-    for (let i = 0; i < 24; i++) g.update(1 / 60, { mx: 0, my: 0, mag: 0, attack: false, skills: [false, false, false] });
+    g.spells.push({ k: "meteor", x: p.x + 2.0, y: p.y, t: 0, delay: 0.05, dmg: 90, burn: 45, r: 2.8, burnT: 3.8 });
+    for (let i = 0; i < 36; i++) g.update(1 / 60, { mx: 0, my: 0, mag: 0, attack: false, skills: [false, false, false] });
     __ec.ui.updateHud();
+    const toast2 = document.querySelector("#toast");
+    if (toast2) toast2.classList.remove("on");
     return {
       burning: g.monsters.filter((q) => q.burn && q.burn.t > 0 && q.state !== "dead").length,
       patches: g.patches.filter((q) => q.elem === "fire").length,
+      inTown: g.inTown,
+      floor: g.floor,
     };
   });
   C("Meteor fight left burning ground or a burning enemy", fight.burning > 0 || fight.patches > 0, JSON.stringify(fight));
+  await page.evaluate(() => {
+    __ec.ui.showTutorial(false);
+    const t = document.querySelector("#toast");
+    if (t) { t.classList.remove("on"); t.style.display = "none"; t.textContent = ""; }
+  });
+  await page.waitForTimeout(80);
   await page.screenshot({ path: `${out}/meteor-burn${sfx}.png` });
   C("page still error-free", errs.length === 0, errs.slice(-2).join(" | "));
   await br.close();
