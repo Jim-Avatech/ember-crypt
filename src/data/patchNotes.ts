@@ -10,6 +10,15 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.25",
+    title: "The Wizard",
+    notes: [
+      "A new class, the Wizard, is selectable when you make a hero: a caster apart from the Sorceress, with his own robe look, and the same staves, wands and orbs.",
+      "His skills use a new Arcane bar under your feet (HUD option C), not mana. Basic fire, lightning and cold bolts build it; Arcane Burst spends it. Combat, Utility and Ultimate trees are visible and coming soon.",
+      "Existing heroes are unchanged. Burning damage-over-time and mixed rooms are still planned for later.",
+    ],
+  },
+  {
     version: "1.23",
     title: "Sorceress balance, tower waypoints, Valkyrie follows",
     notes: [

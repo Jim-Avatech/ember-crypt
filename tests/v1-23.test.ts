@@ -53,12 +53,12 @@ function dmg(g: Game, id: "lightning" | "chain_lightning" | "thunder_storm" | "m
 
 describe("v1.23 release", () => {
   it("version, patch note on top, cache v61+, save shape untouched", () => {
-    expect(GAME_VERSION).toBe("1.23");
-    expect(PATCH_NOTES[0].version).toBe("1.23");
-    expect(PATCH_NOTES[0].notes.join(" ")).toMatch(/Lightning Mastery/);
-    expect(PATCH_NOTES[0].notes.join(" ")).toMatch(/waypoints every 5/);
-    expect(PATCH_NOTES[0].notes.join(" ")).toMatch(/Valkyrie/);
-    expect(PATCH_NOTES[0].notes.join(" ")).toMatch(/Meteor/);
+    expect(GAME_VERSION).toMatch(/^1\.(2[3-9]|[3-9]\d)/);
+    const n23 = PATCH_NOTES.find((n) => n.version === "1.23")!;
+    expect(n23.notes.join(" ")).toMatch(/Lightning Mastery/);
+    expect(n23.notes.join(" ")).toMatch(/waypoints every 5/);
+    expect(n23.notes.join(" ")).toMatch(/Valkyrie/);
+    expect(n23.notes.join(" ")).toMatch(/Meteor/);
     expect(swSrc).toMatch(/ember-crypt-shell-v(61|[6-9][2-9]|[7-9][0-9])/);
     expect(SAVE_VERSION).toBe(7);
   });

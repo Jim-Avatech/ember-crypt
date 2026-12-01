@@ -271,31 +271,37 @@ export const QUALITY_LABEL: Record<Quality, string> = { normal: "Normal", magic:
  * v1.1 class-leaning weapon drops: 40% of the other classes' weapon weight moves to your own class's weapons, so
  * each class's total weapon weight is unchanged and armor/jewelry keep exactly the same share. Quarterstaff,
  * throwing knives/axes and arrows stay shared. Bases not listed use their normal weight.
- * v1.6: three classes (the Sorceress's battle staff and wand join), built by the same rule; her orb leans the same
- * way against the shield (the shield slot keeps its total weight).
+ * v1.6: three classes (the Sorceress's battle staff and wand join), built by the same rule; v1.25 adds the Wizard
+ * with the same caster weapons, and the orb leans to caster classes against the shield (the shield slot keeps its total weight).
  */
-export const CLASS_WEAPON_BASES: Record<"barbarian" | "amazon" | "sorceress", string[]> = {
+export const CLASS_WEAPON_BASES: Record<"barbarian" | "amazon" | "sorceress" | "wizard", string[]> = {
   barbarian: ["sword", "axe", "mace", "great_sword"],
   amazon: ["javelin", "spear", "short_bow", "long_bow"],
   sorceress: ["battle_staff", "wand"],
+  wizard: ["battle_staff", "wand"],
 };
 export const CLASS_LEAN = 0.4;
 function leanWeights(cls: keyof typeof CLASS_WEAPON_BASES): Record<string, number> {
   const out: Record<string, number> = {};
   const w = (id: string) => BASE_BY_ID[id].weight;
   const mine = CLASS_WEAPON_BASES[cls];
+  const seen = new Set(mine);
   let moved = 0;
   for (const [c, ids] of Object.entries(CLASS_WEAPON_BASES)) {
     if (c === cls) continue;
     for (const id of ids) {
+      // each foreign base once: two caster classes sharing staves must not double-move that weight
+      if (seen.has(id)) continue;
+      seen.add(id);
       out[id] = w(id) * (1 - CLASS_LEAN);
       moved += w(id) * CLASS_LEAN;
     }
   }
   const ownSum = mine.reduce((a, id) => a + w(id), 0);
   for (const id of mine) out[id] = w(id) + (moved * w(id)) / ownSum;
-  // the off-hand: the orb leans to the Sorceress, the shield to everyone else
-  if (cls === "sorceress") {
+  // the off-hand: the orb leans to classes that use caster weapons, the shield to everyone else
+  const caster = mine.some((id) => id === "battle_staff" || id === "wand" || id === "orb");
+  if (caster) {
     out.shield = w("shield") * (1 - CLASS_LEAN);
     out.orb = w("orb") + w("shield") * CLASS_LEAN;
   } else {
@@ -304,10 +310,11 @@ function leanWeights(cls: keyof typeof CLASS_WEAPON_BASES): Record<string, numbe
   }
   return out;
 }
-export const CLASS_DROP_WEIGHTS: Record<"barbarian" | "amazon" | "sorceress", Record<string, number>> = {
+export const CLASS_DROP_WEIGHTS: Record<"barbarian" | "amazon" | "sorceress" | "wizard", Record<string, number>> = {
   barbarian: leanWeights("barbarian"),
   amazon: leanWeights("amazon"),
   sorceress: leanWeights("sorceress"),
+  wizard: leanWeights("wizard"),
 };
 export const dropWeight = (b: ItemBase, cls?: string): number => (cls ? CLASS_DROP_WEIGHTS[cls as "amazon"]?.[b.id] : undefined) ?? b.weight;
 

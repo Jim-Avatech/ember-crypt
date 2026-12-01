@@ -31,11 +31,13 @@ const CLASS_BLURB: Record<HeroClass, string> = {
   barbarian: "A towering warrior of the high steppes. Masters every weapon, fights two-handed or with one in each hand, and shouts to turn the tide.",
   amazon: "A swift huntress from the Skovos Isles. Bows and javelins, dodging and evading blows, with fire, cold and lightning in her missiles.",
   sorceress: "A mage of the Zann Esu. Fire, cold and lightning spells from a staff, wand or orb; frail, but with deep mana.",
+  wizard: "A new caster, apart from the Sorceress. Basic bolts build Arcane; spend it on bursts. Shares staves, wands and orbs.",
 };
 const START_LOOK: Record<HeroClass, Look> = {
   barbarian: { main: "short_sword", off: "buckler", chest: "quilted_armor" },
   amazon: { main: "short_bow", off: "arrows", chest: "leather_armor" },
   sorceress: { main: "battle_staff", chest: "quilted_armor" },
+  wizard: { main: "battle_staff", chest: "quilted_armor" },
 };
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -150,7 +152,7 @@ export class HeroSelect {
       <div class="hbox">
         <div class="htitle">Choose your hero <small class="hcount">${heroes.length}/${MAX_HEROES}</small></div>
         <div class="hlist">${list}
-          <button class="hcard new" data-hact="new" ${canNew ? "" : "disabled"}><span class="plus">+</span><span class="hinfo"><b>New hero</b><small>${canNew ? "Barbarian, Amazon or Sorceress" : `All ${MAX_HEROES} hero slots are used: delete one (🗑) to make room`}</small></span></button>
+          <button class="hcard new" data-hact="new" ${canNew ? "" : "disabled"}><span class="plus">+</span><span class="hinfo"><b>New hero</b><small>${canNew ? "Barbarian, Amazon, Sorceress or Wizard" : `All ${MAX_HEROES} hero slots are used: delete one (🗑) to make room`}</small></span></button>
         </div>
         <div class="hnote">The stash chest in camp is shared by all your heroes.</div>
         ${this.closable ? `<div class="hbtns"><button class="gbtn dim" data-hact="close">Cancel</button></div>` : ""}

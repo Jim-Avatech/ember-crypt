@@ -36,11 +36,11 @@ describe("v1.9 one rule: a skill tree declares the items it can roll on", () => 
     for (const id of ["javelin", "spear"]) expect(HERO_CLASSES.flatMap((c) => CLASS_TABS[c]).filter((t) => treeFitsBase(t, id)), id).toEqual(["javelin"]);
     for (const id of ["sword", "axe", "mace", "great_sword", "quarterstaff", "throwing_knife", "throwing_axe"])
       expect(HERO_CLASSES.flatMap((c) => CLASS_TABS[c]).filter((t) => treeFitsBase(t, id, BASE_BY_ID[id].slot)), id).toEqual(["combat", "masteries", "warcries"]);
-    for (const id of ["battle_staff", "wand", "orb"]) expect(HERO_CLASSES.flatMap((c) => CLASS_TABS[c]).filter((t) => treeFitsBase(t, id)), id).toEqual(["fire", "cold", "lightning"]);
-    expect(HERO_CLASSES.flatMap((c) => CLASS_TABS[c]).filter((t) => t !== "basic" && treeFitsBase(t, "amulet", "amulet")).length).toBe(9);
+    for (const id of ["battle_staff", "wand", "orb"]) expect(HERO_CLASSES.flatMap((c) => CLASS_TABS[c]).filter((t) => treeFitsBase(t, id)), id).toEqual(["fire", "cold", "lightning", "wbasic", "wcombat", "wutility", "wultimate"]);
+    expect(HERO_CLASSES.flatMap((c) => CLASS_TABS[c]).filter((t) => t !== "basic" && treeFitsBase(t, "amulet", "amulet")).length).toBe(13);
     expect(classesFor("javelin")).toEqual(["amazon"]);
-    expect(classesFor("amulet").length).toBe(3);
-    expect(HERO_CLASSES.flatMap((c) => CLASS_TABS[c]).filter((t) => t !== "basic" && treeFitsBase(t, "helm", "helm")).length).toBe(9);
+    expect(classesFor("amulet").length).toBe(4);
+    expect(HERO_CLASSES.flatMap((c) => CLASS_TABS[c]).filter((t) => t !== "basic" && treeFitsBase(t, "helm", "helm")).length).toBe(13);
     expect(itemClassFor("spear", rnd, "sorceress")).toBe("amazon");
   });
 

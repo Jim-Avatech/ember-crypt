@@ -33,15 +33,15 @@ describe("helms fit every tree, like amulets", () => {
   it("other items are unchanged: weapons keep their one class, other slots have no skill rolls", () => {
     for (const id of ["sword", "axe", "mace", "great_sword", "quarterstaff", "throwing_knife", "throwing_axe"]) expect(classesFor(id), id).toEqual(["barbarian"]);
     for (const id of ["short_bow", "long_bow", "javelin", "spear"]) expect(classesFor(id), id).toEqual(["amazon"]);
-    for (const id of ["battle_staff", "wand", "orb"]) expect(classesFor(id), id).toEqual(["sorceress"]);
-    expect(classesFor("amulet").length).toBe(3);
+    for (const id of ["battle_staff", "wand", "orb"]) expect(classesFor(id), id).toEqual(["sorceress", "wizard"]);
+    expect(classesFor("amulet").length).toBe(HERO_CLASSES.length);
     for (const b of ITEM_BASES.filter((x) => x.kind !== "orb" && ["armor", "gloves", "boots", "belt", "shield", "quiver"].includes(x.slot))) expect(classesFor(b.id), b.id).toEqual([]);
   });
 });
 
 describe("the finder's class decides, like amulets", () => {
   const dist = (_cls: HeroClass, fn: () => HeroClass[]) => {
-    const n: Record<string, number> = { barbarian: 0, amazon: 0, sorceress: 0 };
+    const n: Record<string, number> = Object.fromEntries(HERO_CLASSES.map((c) => [c, 0]));
     let t = 0;
     for (let i = 0; i < N; i++) for (const c of fn()) { n[c]++; t++; }
     return Object.fromEntries(Object.entries(n).map(([k, v]) => [k, v / t])) as Record<HeroClass, number>;
@@ -49,26 +49,25 @@ describe("the finder's class decides, like amulets", () => {
   for (const cls of HERO_CLASSES) {
     it(`${cls}: single +skill, +Class and +Tree on helms are mostly ${cls}, all classes possible`, () => {
       // expected own share: 0.7 + 0.3 / 3 = 0.8; each other class 0.1
-      const own = AMULET_OWN_CLASS + (1 - AMULET_OWN_CLASS) / 3;
+      const own = AMULET_OWN_CLASS + (1 - AMULET_OWN_CLASS) / HERO_CLASSES.length;
       const single = dist(cls, () => [SKILL_BY_ID[skillPoolFor("helm", rnd, cls)[0]].cls as HeroClass]);
-      // pick a random skill from the pool, as rollAffixes does
+      // pick a random skill from the pool, as rollAffixes does (class shares follow tree size, so they are not even)
       const picked = dist(cls, () => { const p = skillPoolFor("helm", rnd, cls); return [SKILL_BY_ID[p[Math.floor(rnd() * p.length)]].cls as HeroClass]; });
       const cl = dist(cls, () => [itemClassFor("helm", rnd, cls)]);
-      for (const d of [picked, cl]) {
-        expect(d[cls], JSON.stringify(d)).toBeGreaterThan(own - 0.04);
-        expect(d[cls]).toBeLessThan(own + 0.04);
-        for (const o of HERO_CLASSES) if (o !== cls) expect(d[o], JSON.stringify(d)).toBeGreaterThan(0.05);
-      }
+      expect(cl[cls], JSON.stringify(cl)).toBeGreaterThan(own - 0.04);
+      expect(cl[cls]).toBeLessThan(own + 0.04);
+      for (const o of HERO_CLASSES) if (o !== cls) expect(cl[o], JSON.stringify(cl)).toBeGreaterThan(0.04);
+      expect(picked[cls], JSON.stringify(picked)).toBeGreaterThan(0.5);
       expect(single[cls]).toBeGreaterThan(0.5); // the first pool entry is always the same class's skill for that pool
     });
   }
   it("no finder class known: any class, evenly-ish", () => {
     const d = dist("barbarian", () => [itemClassFor("helm", rnd)]);
-    for (const c of HERO_CLASSES) expect(d[c]).toBeGreaterThan(0.28);
+    for (const c of HERO_CLASSES) expect(d[c]).toBeGreaterThan(0.15);
   });
   it("real drops: helms from Amazon and Sorceress finders carry their own class's skills most of the time, and all three classes show up", () => {
     for (const cls of ["amazon", "sorceress"] as HeroClass[]) {
-      const n: Record<string, number> = { barbarian: 0, amazon: 0, sorceress: 0 };
+      const n: Record<string, number> = Object.fromEntries(HERO_CLASSES.map((c) => [c, 0]));
       let helms = 0;
       for (let i = 0; i < 60000 && helms < 1500; i++) {
         const it = rollDrop(60, 300, i % 2 === 0, rnd, cls);

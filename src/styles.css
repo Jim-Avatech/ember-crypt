@@ -173,6 +173,9 @@ button {
 .globe.life .fill {
   background: radial-gradient(circle at 40% 35%, #ff5a40, #b0160c 45%, #4a0402);
 }
+.globe.mana.resource .fill {
+  background: #d450ff;
+}
 .globe.mana .fill {
   background: radial-gradient(circle at 40% 35%, #6aa0ff, #1840c0 45%, #050f40);
 }
@@ -1431,16 +1434,16 @@ body.portrait #rotate {
 }
 .hclasses {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
 }
 .hcls {
   flex-direction: column;
   text-align: center;
-  padding: 10px;
+  padding: 6px 6px 8px;
 }
 .hcls b {
-  font-size: 20px;
+  font-size: 16px;
 }
 .hcls.on {
   border-color: #e0b050;
@@ -1448,8 +1451,12 @@ body.portrait #rotate {
   box-shadow: 0 0 0 2px #e0b050, 0 2px 8px #000;
 }
 .hcls img {
-  width: 75px;
-  height: 110px;
+  width: 56px;
+  height: 82px;
+}
+.hcls small {
+  font-size: 10px;
+  line-height: 1.25;
 }
 .hname {
   display: flex;

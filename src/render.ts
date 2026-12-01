@@ -588,7 +588,11 @@ export class Renderer {
       f.fillText(mods ? `${b.def.name} · ${mods}` : b.def.name, this.W / 2, y + 14, w - 8);
     }
     const maxHp = game.derived().maxHp;
-    if (!p.dead) this.drawVitalRing(game, p.hp / maxHp, p.mana / game.derived().maxMana);
+    if (!p.dead) {
+      const bar = game.hasResourceBar();
+      const sec = bar ? (game.resourceMax() ? p.resource / game.resourceMax() : 0) : p.mana / game.derived().maxMana;
+      this.drawVitalRing(game, p.hp / maxHp, sec, bar ? game.resourceColor() : "#3a78ff");
+    }
     if (!p.dead && p.hp / maxHp < LOW_LIFE) {
       // mockup low-life warning: a heartbeat (double thump) red edge, stronger the lower you are
       const ph = (game.time % 1.0) / 1.0;
@@ -689,7 +693,7 @@ export class Renderer {
    * The number goes right, left or below, whichever side no monster stands on; the ring is kept on screen.
    */
   lastRing: { x: number; y: number; rx: number; ry: number; num: { l: number; t: number; r: number; b: number } } | null = null;
-  private drawVitalRing(game: Game, hp: number, mp: number) {
+  private drawVitalRing(game: Game, hp: number, mp: number, mpColor = "#3a78ff") {
     const f = this.fctx;
     const p = game.player;
     const as = this.ascale;
@@ -709,7 +713,7 @@ export class Renderer {
     arc(1, 1, 8, "rgba(0,0,0,.7)");
     arc(hp, 1, 5.5, hp < LOW_LIFE ? "#ff3020" : "#e0281c");
     arc(1, 1.25, 5.5, "rgba(0,0,0,.65)");
-    arc(mp, 1.25, 3.5, "#3a78ff");
+    arc(mp, 1.25, 3.5, mpColor);
     // the life number: bold, black outline + shadow, on the side away from monsters
     const t = `${Math.ceil(p.hp)}`;
     f.font = "800 14px system-ui, sans-serif";

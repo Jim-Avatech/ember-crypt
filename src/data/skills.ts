@@ -1,11 +1,12 @@
 import { SORC_SKILLS } from "./sorc";
+import { WIZ_SKILLS } from "./wizard";
 
 /** Barbarian and Amazon skill trees modeled on Diablo II: Lord of Destruction (names, tabs, level gates, prerequisites). */
-export type Tab = "combat" | "masteries" | "warcries" | "bow" | "passive" | "javelin" | "fire" | "cold" | "lightning" | "basic";
-/** v1.0 hero classes (v1.6: the Sorceress) */
-export type HeroClass = "barbarian" | "amazon" | "sorceress";
-export const CLASS_NAME: Record<HeroClass, string> = { barbarian: "Barbarian", amazon: "Amazon", sorceress: "Sorceress" };
-export const HERO_CLASSES: HeroClass[] = ["barbarian", "amazon", "sorceress"];
+export type Tab = "combat" | "masteries" | "warcries" | "bow" | "passive" | "javelin" | "fire" | "cold" | "lightning" | "basic" | "wbasic" | "wcombat" | "wutility" | "wultimate";
+/** v1.0 hero classes (v1.6: the Sorceress; v1.25: the Wizard, a new class, not a Sorceress replacement) */
+export type HeroClass = "barbarian" | "amazon" | "sorceress" | "wizard";
+export const CLASS_NAME: Record<HeroClass, string> = { barbarian: "Barbarian", amazon: "Amazon", sorceress: "Sorceress", wizard: "Wizard" };
+export const HERO_CLASSES: HeroClass[] = ["barbarian", "amazon", "sorceress", "wizard"];
 
 export interface SkillDef {
   id: string;
@@ -19,6 +20,10 @@ export interface SkillDef {
   implemented: boolean;
   glyph: string;
   mana?: (lvl: number) => number;
+  /** resource generated when the skill is successfully begun (build-and-spend bar; not mana) */
+  resGain?: (lvl: number) => number;
+  /** resource spent to begin the skill */
+  resCost?: (lvl: number) => number;
   /** one-line summary */
   blurb: string;
   /** effect text at a given skill level */
@@ -38,6 +43,10 @@ export const TAB_NAMES: Record<Tab, string> = {
   cold: "Cold Spells",
   lightning: "Lightning Spells",
   basic: "Basic",
+  wbasic: "Basic",
+  wcombat: "Combat",
+  wutility: "Utility",
+  wultimate: "Ultimate",
 };
 /**
  * v1.9: the ONE rule for "+to skills" rolls. Every skill tree declares which items it can roll on: weapon bases (by id)
@@ -64,6 +73,11 @@ export const TREE_FIT: Record<Tab, TreeFit> = {
   fire: { bases: SORC_BASES, slots: ["helm", "amulet"] },
   cold: { bases: SORC_BASES, slots: ["helm", "amulet"] },
   lightning: { bases: SORC_BASES, slots: ["helm", "amulet"] },
+  // v1.25: Wizard trees share Sorceress weapons (staves, wands, orbs) plus helms and amulets
+  wbasic: { bases: SORC_BASES, slots: ["helm", "amulet"] },
+  wcombat: { bases: SORC_BASES, slots: ["helm", "amulet"] },
+  wutility: { bases: SORC_BASES, slots: ["helm", "amulet"] },
+  wultimate: { bases: SORC_BASES, slots: ["helm", "amulet"] },
   basic: { bases: [], slots: [] },
 };
 /** v1.9: can a skill tree roll on this item base? (`slot` is the base's slot: "helm", "amulet", ...) */
@@ -75,6 +89,7 @@ export const CLASS_TABS: Record<HeroClass, Tab[]> = {
   barbarian: ["combat", "masteries", "warcries", "basic"],
   amazon: ["bow", "passive", "javelin", "basic"],
   sorceress: ["fire", "cold", "lightning", "basic"],
+  wizard: ["wbasic", "wcombat", "wutility", "wultimate"],
 };
 /** v1.0: basic attacks (no points needed) that can go on a skill button or the main attack button */
 export const BASIC_IDS = ["basic_attack", "basic_throw", "basic_shoot"] as const;
@@ -598,7 +613,7 @@ export const SKILLS: SkillDef[] = [
   }),
 ];
 
-SKILLS.splice(SKILLS.findIndex((s) => s.tab === "basic"), 0, ...SORC_SKILLS);
+SKILLS.splice(SKILLS.findIndex((s) => s.tab === "basic"), 0, ...SORC_SKILLS, ...WIZ_SKILLS);
 
 export const SKILL_BY_ID: Record<string, SkillDef> = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
 

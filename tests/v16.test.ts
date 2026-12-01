@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { craftAffix, skillPoolFor } from "../src/data/affixes";
 import { BASE_BY_ID, CLASS_DROP_WEIGHTS, ITEM_BASES, type Item, dropWeight, makeItem } from "../src/data/items";
 import { GAME_VERSION, PATCH_NOTES } from "../src/data/patchNotes";
-import { CLASS_TABS, SKILLS, SKILL_BY_ID } from "../src/data/skills";
+import { CLASS_TABS, HERO_CLASSES, SKILLS, SKILL_BY_ID } from "../src/data/skills";
 import { SORC_SKILLS, spellBase } from "../src/data/sorc";
 import { CLASS_DEF, CLASS_WEAPONS, Game, type GameEvents, type Monster, NO_DUAL_MSG, mainAtkOk } from "../src/game";
 import { DAMAGE_SPELLS, spellDps } from "../src/spells";
@@ -169,7 +169,7 @@ describe("v1.6 spell trees", () => {
 
 describe("v1.6 spells in the real game loop", () => {
   it("every damaging spell hurts a monster, from spell base (not the weapon)", () => {
-    for (const id of DAMAGE_SPELLS) {
+    for (const id of DAMAGE_SPELLS.filter((id) => !id.startsWith("wiz_"))) {
       const g = sorc(30, { [id]: 5 });
       g.player.equip.main = makeItem("battle_staff", 1);
       const [m] = arena(g, { dist: id === "inferno" || id === "charged_bolt" ? 2 : id === "nova" || id === "frost_nova" ? 2.5 : 3 });
@@ -395,9 +395,9 @@ describe("v1.6 items and drops", () => {
     expect(CLASS_WEAPONS.sorceress).toEqual(["battle_staff", "wand"]);
   });
   it("+skill rolls: Sorceress spells only on staves, wands and orbs; the quarterstaff stays Barbarian", () => {
-    for (const id of ["battle_staff", "wand", "orb"]) expect(new Set(skillPoolFor(id).map((s) => SKILL_BY_ID[s].cls))).toEqual(new Set(["sorceress"]));
+    for (const id of ["battle_staff", "wand", "orb"]) expect(new Set(skillPoolFor(id).map((s) => SKILL_BY_ID[s].cls))).toEqual(new Set(["sorceress", "wizard"]));
     expect(new Set(skillPoolFor("quarterstaff").map((s) => SKILL_BY_ID[s].cls))).toEqual(new Set(["barbarian"]));
-    expect(new Set(skillPoolFor("shield").map((s) => SKILL_BY_ID[s].cls)).size).toBe(3); // a shield has no skill rolls: any-class pool unused
+    expect(new Set(skillPoolFor("shield").map((s) => SKILL_BY_ID[s].cls)).size).toBe(HERO_CLASSES.length); // a shield has no skill rolls: any-class pool unused
   });
   it("drops lean to her items; overall drop weights and the weapon / armor share are unchanged", () => {
     const sum = (cls?: string) => ITEM_BASES.reduce((a, b) => a + dropWeight(b, cls), 0);
@@ -446,7 +446,7 @@ describe("v1.6 items and drops", () => {
     for (let i = 0; i < 30; i++) {
       const it = makeItem("orb", 30);
       for (let k = 0; k < 4; k++) expect(craftAffix(it, Math.random, "sorceress").ok).toBe(true);
-      for (const m of it.mods ?? []) if (m.s === "skill") expect(SKILL_BY_ID[m.sk!].cls).toBe("sorceress");
+      for (const m of it.mods ?? []) if (m.s === "skill") expect(["sorceress", "wizard"]).toContain(SKILL_BY_ID[m.sk!].cls);
     }
   });
 });

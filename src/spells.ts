@@ -19,6 +19,7 @@ import {
   glacialFreeze, glacialK, hydraK, iceBlastFreeze, iceBlastK, iceBoltChill, iceBoltK, infernoK, lightMastery, lightningK, meteorBurnK,
   meteorK, novaK, shiverDef, shiverK, type SpellBaseParts, staticPct, staticR, teleK, teleportRange, thunderDur, thunderK, thunderRate,
 } from "./data/sorc";
+import { BURST_R, WIZ_ELEM, burstK, emberBoltK, frostBoltChill, frostBoltK, sparkK } from "./data/wizard";
 
 export type SpellElem = "fire" | "cold" | "light";
 export interface Missile {
@@ -184,10 +185,33 @@ export function castSorc(g: SorcHost, id: string, lvl: number) {
   const p = g.player;
   const b = sb(p);
   if (LASTING_SORC.has(id)) lvl = g.noteCast(id, lvl);
-  const hit = (k: number) => spellHit(g, SPELL_ELEM[id] ?? "fire", k);
+  const hit = (k: number) => spellHit(g, WIZ_ELEM[id] ?? SPELL_ELEM[id] ?? "fire", k);
   const cd = SORC_COOLDOWN[id];
   if (cd) g.sorcCd[id] = g.time + cd;
   switch (id) {
+    case "wiz_ember_bolt": {
+      const a = aimOf(g, 10);
+      missile(g, id, a.ax, a.ay, 11, 10, hit(emberBoltK(lvl)), "fire");
+      g.events.sound("bolt");
+      return;
+    }
+    case "wiz_spark": {
+      const a = aimOf(g, 10);
+      missile(g, id, a.ax, a.ay, 13, 10, hit(sparkK(lvl)), "light");
+      g.events.sound("bolt");
+      return;
+    }
+    case "wiz_frost_bolt": {
+      const a = aimOf(g, 10);
+      missile(g, id, a.ax, a.ay, 10, 10, hit(frostBoltK(lvl)), "cold", { chill: frostBoltChill(lvl) });
+      g.events.sound("bolt");
+      return;
+    }
+    case "wiz_burst": {
+      blast(g, p.x, p.y, BURST_R, hit(burstK(lvl)), "fire");
+      g.events.sound("nova");
+      return;
+    }
     // ---------------- fire ----------------
     case "fire_bolt": {
       const a = aimOf(g, 10);
@@ -671,7 +695,7 @@ export function enchantBonus(g: Pick<SorcHost, "player" | "skillLevel" | "buffLe
 }
 
 /** skills that do damage on their own (for the character screen's spell DPS) */
-export const DAMAGE_SPELLS = ["fire_bolt", "inferno", "blaze", "fire_ball", "fire_wall", "meteor", "hydra", "ice_bolt", "frost_nova", "ice_blast", "glacial_spike", "blizzard", "frozen_orb", "charged_bolt", "telekinesis", "nova", "lightning", "chain_lightning", "thunder_storm"];
+export const DAMAGE_SPELLS = ["wiz_ember_bolt", "wiz_spark", "wiz_frost_bolt", "wiz_burst", "fire_bolt", "inferno", "blaze", "fire_ball", "fire_wall", "meteor", "hydra", "ice_bolt", "frost_nova", "ice_blast", "glacial_spike", "blizzard", "frozen_orb", "charged_bolt", "telekinesis", "nova", "lightning", "chain_lightning", "thunder_storm"];
 
 /**
  * v1.6: single-target DPS of a spell at its current level, for the character screen: average damage that one monster
@@ -680,11 +704,15 @@ export const DAMAGE_SPELLS = ["fire_bolt", "inferno", "blaze", "fire_ball", "fir
  */
 export function spellDps(g: Pick<SorcHost, "player" | "skillLevel" | "castTime" | "spellBaseParts">, id: string, lvl = g.skillLevel(id)): number {
   if (!lvl) return 0;
-  const e: SpellElem = SPELL_ELEM[id] ?? "fire";
+  const e: SpellElem = WIZ_ELEM[id] ?? SPELL_ELEM[id] ?? "fire";
   const h = (k: number) => spellHit(g, e, k);
   // v1.6.1: faster cast rate shortens the cast (cooldowns still hold the big spells back)
   const per = Math.max(g.castTime(), SORC_COOLDOWN[id] ?? 0);
   switch (id) {
+    case "wiz_ember_bolt": return h(emberBoltK(lvl)) / per;
+    case "wiz_spark": return h(sparkK(lvl)) / per;
+    case "wiz_frost_bolt": return h(frostBoltK(lvl)) / per;
+    case "wiz_burst": return h(burstK(lvl)) / per;
     case "fire_bolt": return h(fireBoltK(lvl)) / per;
     case "inferno": return h(infernoK(lvl)) / per;
     case "blaze": return h(blazeK(lvl)) * 1;
@@ -713,6 +741,7 @@ export function spellDps(g: Pick<SorcHost, "player" | "skillLevel" | "castTime" 
  * (hit, second, shard...). Null for skills that don't deal spell-base damage (buffs, Static Field, Teleport).
  */
 export const SPELL_K: Record<string, { k: (l: number) => number; per?: string }> = {
+  wiz_ember_bolt: { k: emberBoltK }, wiz_spark: { k: sparkK }, wiz_frost_bolt: { k: frostBoltK }, wiz_burst: { k: burstK },
   fire_bolt: { k: fireBoltK }, inferno: { k: infernoK }, blaze: { k: blazeK, per: "/s" }, fire_ball: { k: fireBallK },
   fire_wall: { k: fireWallK, per: "/s" }, enchant: { k: enchantK, per: " per attack" }, meteor: { k: meteorK }, hydra: { k: hydraK, per: " per bolt" },
   ice_bolt: { k: iceBoltK }, frost_nova: { k: frostNovaK }, ice_blast: { k: iceBlastK }, shiver_armor: { k: shiverK, per: " per hit taken" },
@@ -725,7 +754,7 @@ const ELEM_WORD: Record<SpellElem, string> = { fire: "fire", cold: "cold", light
 export function spellDamageText(g: Pick<SorcHost, "player" | "skillLevel" | "spellBaseParts">, id: string, lvl: number): string | null {
   const s = SPELL_K[id];
   if (!s || lvl <= 0) return null;
-  const e: SpellElem = SPELL_ELEM[id] ?? "fire";
+  const e: SpellElem = WIZ_ELEM[id] ?? SPELL_ELEM[id] ?? "fire";
   const avg = spellHit(g, e, s.k(lvl));
   const lo = Math.max(1, Math.round(avg * 0.85));
   const hi = Math.max(1, Math.round(avg * 1.15));

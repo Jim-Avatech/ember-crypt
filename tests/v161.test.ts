@@ -91,8 +91,8 @@ describe("2. +class and +tree skill affixes", () => {
         const it = enchant(makeItem(base, 40), "rare", r, "barbarian");
         n++;
         for (const m of mods(it)) {
-          if (m.s === "clsk") { cls++; expect(m.sk).toBe("sorceress"); }
-          if (m.s === "tabsk") { tab++; tabs.add(m.sk!); expect(CLASS_TABS.sorceress).toContain(m.sk); }
+          if (m.s === "clsk") { cls++; expect(["sorceress", "wizard"]).toContain(m.sk); }
+          if (m.s === "tabsk") { tab++; tabs.add(m.sk!); expect([...CLASS_TABS.sorceress, ...CLASS_TABS.wizard]).toContain(m.sk); }
         }
         // one flat pool: never the same stat twice
         const ss = mods(it).map((m) => m.s);
@@ -101,7 +101,7 @@ describe("2. +class and +tree skill affixes", () => {
     }
     expect(cls / n).toBeGreaterThan(0.05);
     expect(tab / n).toBeGreaterThan(0.05);
-    expect([...tabs].sort().join()).toBe("cold,fire,lightning");
+    expect(["cold", "fire", "lightning"].every((x) => tabs.has(x))).toBe(true);
   });
   it("bows/spears/javelins → Amazon, other weapons and helms → Barbarian, amulets mostly the finder's class", () => {
     const r = seeded(9);
@@ -110,7 +110,7 @@ describe("2. +class and +tree skill affixes", () => {
     expect(itemClassFor("spear", r)).toBe("amazon");
     expect(itemClassFor("sword", r)).toBe("barbarian");
     expect(itemClassFor("helm", r)).toBe("barbarian");
-    expect(itemClassFor("orb", r)).toBe("sorceress");
+    expect(["sorceress", "wizard"]).toContain(itemClassFor("orb", r));
     let mine = 0;
     for (let i = 0; i < 2000; i++) if (itemClassFor("amulet", r, "sorceress") === "sorceress") mine++;
     expect(mine / 2000).toBeGreaterThan(0.7);

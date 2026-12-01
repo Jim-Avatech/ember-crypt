@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { enchant, skillPoolFor } from "../src/data/affixes";
 import { hasWaypoint } from "../src/data/acts";
 import { BASE_BY_ID, CLASS_DROP_WEIGHTS, ITEM_BASES, type Item, dropWeight, itemReqs, makeItem, sellPrice } from "../src/data/items";
-import { SKILL_BY_ID } from "../src/data/skills";
+import { HERO_CLASSES, SKILL_BY_ID } from "../src/data/skills";
 import { GAME_VERSION } from "../src/data/patchNotes";
 import {
   ACT_MONSTER_MULT, AMAZON_SPEED, BOSS_GIVE_UP, BOSS_LEASH, BOW_RELEASE, BUYBACK_MAX, CHASE_LOST_S, CLASS_WEAPONS, CURVE_END, FALLEN_SCATTER_S, Game, type GameEvents,
@@ -119,10 +119,10 @@ describe("v1.1 +skill rolls match the item", () => {
   });
   it("amulets and helms (v1.21): mostly the finder's class, sometimes any class", () => {
     expect([...clsOf(skillPoolFor("helm", () => 0, "amazon"))]).toEqual(["amazon"]);
-    expect(clsOf(skillPoolFor("helm", () => 0.99, "amazon")).size).toBe(3);
+    expect(clsOf(skillPoolFor("helm", () => 0.99, "amazon")).size).toBe(HERO_CLASSES.length);
     expect([...clsOf(skillPoolFor("amulet", () => 0, "amazon"))]).toEqual(["amazon"]);
-    expect(clsOf(skillPoolFor("amulet", () => 0.99, "amazon")).size).toBe(3); // v1.6: three classes
-    expect(clsOf(skillPoolFor("amulet")).size).toBe(3);
+    expect(clsOf(skillPoolFor("amulet", () => 0.99, "amazon")).size).toBe(HERO_CLASSES.length);
+    expect(clsOf(skillPoolFor("amulet")).size).toBe(HERO_CLASSES.length);
   });
   it("dropped items follow the rule", () => {
     const g = new Game(events, null, 3, { cls: "amazon", name: "" });
@@ -136,7 +136,7 @@ describe("v1.1 +skill rolls match the item", () => {
         const b = BASE_BY_ID[it.baseId];
         if (b.kind === "bow") expect(sd.tab).toBe("bow");
         else if (b.kind === "spear") expect(sd.tab).toBe("javelin");
-        else if (b.slot === "helm") expect(["barbarian", "amazon", "sorceress"]).toContain(sd.cls); // v1.21: like amulets
+        else if (b.slot === "helm") expect(HERO_CLASSES).toContain(sd.cls); // v1.21: like amulets
         else expect(sd.cls).toBe("barbarian");
         checked++;
       }

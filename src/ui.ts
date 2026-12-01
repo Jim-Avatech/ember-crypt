@@ -343,22 +343,30 @@ export class Ui {
     const p = g.player;
     const d = g.derived();
     const hpPct = Math.max(0, p.hp / d.maxHp);
-    const mpPct = Math.max(0, p.mana / d.maxMana);
+    const useRes = g.hasResourceBar();
+    const mpPct = useRes ? Math.max(0, (p.resource ?? 0) / Math.max(1, g.resourceMax())) : Math.max(0, p.mana / d.maxMana);
+    const canPay = (id: string | null | undefined) => {
+      if (!id) return true;
+      const s = SKILL_BY_ID[id];
+      if (!s) return true;
+      const lvl = g.skillLevel(id);
+      return (s.mana?.(lvl) ?? 0) <= p.mana && (s.resCost?.(lvl) ?? 0) <= (p.resource ?? 0);
+    };
     const prev = xpForLevel(p.level);
     const next = xpForLevel(p.level + 1);
     const xpPct = (p.xp - prev) / Math.max(1, next - prev);
     // v1.6: a Sorceress spell on cooldown dims its button like a lack of mana does
     const cool = (id: string | null | undefined) => !!id && (g.sorcCd[id] ?? 0) > g.time;
-    const slots = p.slots.map((s) => (s ? `${s}:${(SKILL_BY_ID[s].mana?.(g.skillLevel(s)) ?? 0) <= p.mana && !cool(s) ? 1 : 0}` : "-")).join(",");
+    const slots = p.slots.map((s) => (s ? `${s}:${canPay(s) && !cool(s) ? 1 : 0}` : "-")).join(",");
     const ctx = g.contextAction();
     const tbuffs = g.timedBuffs();
     const key = [
-      Math.round(hpPct * 200), Math.round(mpPct * 200), Math.round(xpPct * 300), Math.ceil(p.hp), Math.ceil(p.mana),
+      Math.round(hpPct * 200), Math.round(mpPct * 200), Math.round(xpPct * 300), Math.ceil(p.hp), Math.ceil(useRes ? p.resource : p.mana),
       p.hpPots, p.mpPots, slots, p.statPoints, p.skillPoints, g.floor, g.inTown, p.level, ctx,
       tbuffs.map((b) => `${b.id}${Math.ceil(b.left)}/${b.full ? Math.round((b.left / b.full) * 24) : 0}x${b.stacks ?? 0}`).join(), g.maxFloor,
       g.recall ? Math.round((g.recall.t / g.recall.dur) * 40) : -1, g.portal?.floor ?? 0, Math.ceil(g.portalLeft() ?? -1), p.towerBest ?? 0, !!g.altar?.used, p.chillT > 0, p.poison.t > 0, p.artifacts.length, g.victory,
       p.equip.main?.qty ?? -1, p.equip.off?.qty ?? -1, p.equip.main?.baseId, p.equip.off?.baseId, p.mainAtk, p.cls, cool(g.mainSkill()),
-      g.mainSkill() ? (SKILL_BY_ID[g.mainSkill()!].mana?.(g.skillLevel(g.mainSkill()!)) ?? 0) <= p.mana : -1, g.potionWait("hp") > 0, g.potionWait("mp") > 0, p.weaponSet ?? 0, g.swapWait() > 0, g.hasAltSet(),
+      g.mainSkill() ? canPay(g.mainSkill()) : -1, g.potionWait("hp") > 0, g.potionWait("mp") > 0, p.weaponSet ?? 0, g.swapWait() > 0, g.hasAltSet(),
     ].join("|");
     if (key === this.lastHud) return;
     this.lastHud = key;
@@ -366,7 +374,9 @@ export class Ui {
     $(r, ".globe.life .fill").style.transform = `translateY(${(1 - hpPct) * 100}%)`;
     $(r, ".globe.mana .fill").style.transform = `translateY(${(1 - mpPct) * 100}%)`;
     $(r, ".globe.life span").textContent = `${Math.ceil(p.hp)}`;
-    $(r, ".globe.mana span").textContent = `${Math.ceil(p.mana)}`;
+    $(r, ".globe.mana span").textContent = `${Math.ceil(useRes ? p.resource : p.mana)}`;
+    $(r, ".globe.mana").classList.toggle("resource", useRes);
+    $(r, ".globe.mana").setAttribute("aria-label", useRes ? g.resourceName() : "Mana");
     $(r, "#xpbar .fill").style.width = `${Math.min(100, xpPct * 100)}%`;
     // throwing: the attack button shows a throw icon and how many are left
     const thr = BASE_BY_ID[p.equip.main?.baseId ?? ""]?.thrown ? p.equip.main! : null;
@@ -379,7 +389,7 @@ export class Ui {
     const msk = g.mainSkill();
     const mskDef = msk ? SKILL_BY_ID[msk] : null;
     ab.classList.toggle("skill", !!mskDef);
-    ab.classList.toggle("nomana", !!mskDef && ((mskDef.mana?.(g.skillLevel(msk!)) ?? 0) > p.mana || cool(msk)));
+    ab.classList.toggle("nomana", !!mskDef && (!canPay(msk) || cool(msk)));
     $(ab, "span").textContent = mskDef ? mskDef.glyph : mb === "basic_shoot" ? "↟" : throwing ? "➶" : "⚔";
     $(ab, ".ammo").textContent = mb === "basic_shoot" && bowArrows >= 0 ? `${bowArrows}` : thr && mb !== "basic_attack" ? `${(thr.qty ?? 0) + (BASE_BY_ID[p.equip.off?.baseId ?? ""]?.thrown ? p.equip.off!.qty ?? 0 : 0)}` : thr && !p.mainAtk ? `${(thr.qty ?? 0) + (BASE_BY_ID[p.equip.off?.baseId ?? ""]?.thrown ? p.equip.off!.qty ?? 0 : 0)}` : "";
     $(r, "#btn-hp b").textContent = `${p.hpPots}`;
@@ -405,10 +415,9 @@ export class Ui {
         el.classList.remove("nomana");
       } else {
         const s = SKILL_BY_ID[id];
-        const cost = s.mana?.(g.skillLevel(id)) ?? 0;
         el.innerHTML = `<span class="g">${s.glyph}</span><span class="n">${esc(s.name)}</span>`;
         el.classList.remove("empty");
-        el.classList.toggle("nomana", cost > p.mana || cool(id));
+        el.classList.toggle("nomana", !canPay(id) || cool(id));
       }
     }
     const tb = $(r, "#btn-town");
@@ -1311,7 +1320,7 @@ export class Ui {
         ${row("str", "Strength", dmgNote.str)}
         ${row("dex", "Dexterity", dmgNote.dex)}
         ${row("vit", "Vitality", `+${CLASS_DEF[p.cls].lifePerVit} life each`)}
-        ${row("ene", "Energy", `+${CLASS_DEF[p.cls].manaPerEne} mana each · more spell damage`)}
+        ${row("ene", "Energy", g.hasResourceBar() ? "more spell damage" : `+${CLASS_DEF[p.cls].manaPerEne} mana each · more spell damage`)}
         <div class="spoints ${p.statPoints ? "has" : ""}">${p.statPoints ? `${p.statPoints} stat points to spend` : "Gain 5 stat points each level"}</div>
       </div>
       <div class="char-right">
@@ -1328,7 +1337,7 @@ export class Ui {
         ${fz}
         <div class="kv"><span>Defense</span><b>${d.def}</b></div>
         <div class="kv"><span>Life</span><b>${Math.ceil(p.hp)} / ${d.maxHp}</b></div>
-        <div class="kv"><span>Mana</span><b>${Math.ceil(p.mana)} / ${d.maxMana}</b></div>
+        <div class="kv"><span>${g.hasResourceBar() ? g.resourceName() : "Mana"}</span><b>${g.hasResourceBar() ? `${Math.round(p.resource ?? 0)} / ${g.resourceMax()}` : `${Math.ceil(p.mana)} / ${d.maxMana}`}</b></div>
         <div class="kv"><span>Critical strike</span><b>${d.crit}%</b></div>
         <div class="kv resrow"><span>Resistances</span><b>${RES_ORDER.map((k) => `<i class="r-${k}" title="${RES_LABEL[k]}" aria-label="${RES_LABEL[k]} ${d.res[k]}%">${d.res[k]}%</i>`).join(" ")}</b></div>
         ${d.ll || d.ml ? `<div class="kv leechrow"><span>Life · mana leech</span><b><i class="lleech" title="Life leech">${d.ll}%</i> · <i class="mleech" title="Mana leech">${d.ml}%</i></b></div>
@@ -1815,7 +1824,7 @@ export class Ui {
       } else
       detail = `
         <div class="iname">${s.glyph} ${esc(s.name)}</div>
-        <div class="itype">${s.kind === "passive" ? "Passive" : "Active"} · Level ${lvl}/${MAX_SKILL_LVL}${p.level >= s.reqLvl && Math.min(MAX_SKILL_LVL, 1 + p.level - s.reqLvl) < MAX_SKILL_LVL ? ` (cap ${1 + p.level - s.reqLvl} at your level)` : ""}${s.mana && s.implemented ? ` · Mana ${s.mana(Math.max(1, lvl))}` : ""}</div>
+        <div class="itype">${s.kind === "passive" ? "Passive" : "Active"} · Level ${lvl}/${MAX_SKILL_LVL}${p.level >= s.reqLvl && Math.min(MAX_SKILL_LVL, 1 + p.level - s.reqLvl) < MAX_SKILL_LVL ? ` (cap ${1 + p.level - s.reqLvl} at your level)` : ""}${s.implemented && s.resCost ? ` · ${this.game().resourceName()} ${s.resCost(Math.max(1, lvl))}` : s.implemented && s.resGain ? ` · +${s.resGain(Math.max(1, lvl))} ${this.game().resourceName()}` : s.mana && s.implemented ? ` · Mana ${s.mana(Math.max(1, lvl))}` : ""}</div>
         ${lvl > g.hardLevel(s.id) ? `<div class="sfrom">${g.hardLevel(s.id) ? `${g.hardLevel(s.id)} point${g.hardLevel(s.id) === 1 ? "" : "s"} + <b>${lvl - g.hardLevel(s.id)} from items</b>` : `<b>Granted by your gear (+${lvl})</b>. It goes away if you take the item off, and doesn't open the skills after it.`}</div>` : ""}
         <div class="sblurb">${esc(s.blurb)}</div>
         ${s.implemented && s.effect ? `${lvl ? `<div class="seff">Now: ${esc(s.effect(lvl))}${dmgAt(lvl)}</div>` : ""}${lvl < MAX_SKILL_LVL ? `<div class="seff next">Next: ${esc(s.effect(lvl + 1))}${dmgAt(lvl + 1)}</div>` : ""}` : `<div class="seff soon">Coming soon</div>`}
@@ -1910,7 +1919,7 @@ export class Ui {
         ${this.hooks.report ? `<button class="gbtn" data-act="report">✉ Report / Feedback</button>` : ""}
         ${t("autoHp", "Auto health potion", `Drinks one when life is at or below ${this.settings.autoHpAt}%`)}
         ${this.settings.autoHp ? `<div class="stepper"><span>Auto health at</span><button class="gbtn" data-act="hpat" data-d="-5" aria-label="Lower">−</button><b>${this.settings.autoHpAt}%</b><button class="gbtn" data-act="hpat" data-d="5" aria-label="Higher">+</button></div>` : ""}
-        ${t("autoMp", "Auto mana potion", "Out of mana: keep holding a skill for 0.3 s, or press it again within 1.5 s, to drink one")}
+        ${this.game().hasResourceBar() ? "" : t("autoMp", "Auto mana potion", "Out of mana: keep holding a skill for 0.3 s, or press it again within 1.5 s, to drink one")}
         ${t("showJoystick", "Show joystick", "Debug: draw the movement stick where your thumb lands")}
         ${t("sound", "Sound", "Sound effects")}
         <div class="sndrow"><button class="gbtn" data-act="testsnd">🔊 Test sound</button><small id="sndstate">${this.soundText(this.hooks.soundState())}</small></div>
@@ -1931,7 +1940,7 @@ export class Ui {
         <p>Left side: put your thumb down anywhere and drag to move. Lift to stop.</p>
         <p>Right side: tap or hold ⚔ to attack. The three small buttons use skills you learn: in Skills, pick a skill and tap 1–3 to put it on a button. ⌂ Town (top right) takes you back to camp.</p>
         <p>Kill monsters for experience. Each level gives 1 skill point and 5 stat points.</p>
-        <p>Tap an item's name on the ground to pick it up. In the Bag, drag items around the grid or onto a slot to equip. Brann the Runesmith (northwest of the campfire) adds a random affix to an item you tap, for gold, up to 4 affixes. A Barbarian can put a one-handed weapon in the off-hand to dual wield; an Amazon or a Sorceress can't (like Diablo II): the Amazon's off-hand takes a shield, or a quiver with a bow; the Sorceress's a shield or an orb.</p>
+        <p>Tap an item's name on the ground to pick it up. In the Bag, drag items around the grid or onto a slot to equip. Brann the Runesmith (northwest of the campfire) adds a random affix to an item you tap, for gold, up to 4 affixes. A Barbarian can put a one-handed weapon in the off-hand to dual wield; an Amazon, Sorceress or Wizard can't (like Diablo II): the Amazon's off-hand takes a shield, or a quiver with a bow; the Sorceress's and the Wizard's a shield or an orb.</p>
         <p>Kill the boss to open the stairs to the next level; the pale ↩ stairs by the entrance take you back up, to the spot you came down by. Each act has 20 levels; the 20th holds the act's final boss, who drops an artifact ✧ and opens the way to the next act. In camp, sell loot to Hilde and buy potions. The waypoint ✦ in camp takes you to any waypoint level you’ve reached: level 1 and every 5th level of each act, and every 5 floors of the Endless Tower (once it is open). Only those levels have a waypoint stone, so that’s where your progress is kept. Your best tower floor is saved with your hero, so you can return to a tower waypoint after a later visit.</p>
         <p>Some monsters hit with fire, cold, lightning or poison. Resist gear cuts that damage (up to 75%). Cold slows you, poison hurts over time.</p>
         <p>Tap ⌂ Town (top right) any time in the crypt to return to camp. Stand still for a moment; monsters can’t interrupt it, walking cancels it. A blue portal ◎ in camp takes you back to the exact spot. Items never need identifying.</p>

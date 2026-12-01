@@ -95,7 +95,7 @@ export const AFFIXES: AffixDef[] = [
     T(4, "of the Apprentice", ["fcr", 10, 10]), T(12, "of the Magus", ["fcr", 20, 20]), T(24, "of the Archmage", ["fcr", 30, 30])),
     weapons: new Set(["battle_staff", "wand"]), lean: { bases: SORC_ITEM_BASES, mul: 3 } },
   // v1.6.1: +N to all skills of the item's class, and +N to one of that class's trees (D2's class items). The class
-  // follows the item like the single +skill rolls do (skillPoolFor): staves, wands, orbs → Sorceress; bows, spears and
+  // follows the item like the single +skill rolls do (skillPoolFor): staves, wands, orbs → Sorceress or Wizard; bows, spears and
   // javelins → Amazon; other weapons → Barbarian; helms and amulets the finder's class mostly (v1.21: helms like amulets)
   A("clsk", ["weapon", "orb", "helm", "amulet"],
     T(10, "Exalted", ["clsk", 1, 1]), T(30, "Archon's", ["clsk", 2, 2])),
@@ -147,7 +147,7 @@ export function skillPoolFor(baseId: string, r: Rng = Math.random, cls?: string)
 
 /**
  * v1.6.1, v1.9: whose class an item's "+N to <Class> Skills" / "+N to <Tree>" rolls belong to: the one class whose trees
- * fit the item (staves, wands and orbs the Sorceress; bows, spears and javelins the Amazon; other weapons the
+ * fit the item (staves, wands and orbs a caster class; bows, spears and javelins the Amazon; other weapons the
  * Barbarian); on items that fit several (helms since v1.21, amulets) mostly the finder's class (AMULET_OWN_CLASS), else any of them.
  */
 export function itemClassFor(baseId: string, r: Rng = Math.random, cls?: string): HeroClass {

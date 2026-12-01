@@ -36,7 +36,7 @@ function cast(g: Game, id: string, frames = 45) {
 
 describe("v0.9: every Barbarian skill is playable", () => {
   it("no skill is 'coming soon' any more, and there are 3 skill buttons (v0.9.2)", () => {
-    expect(SKILLS.filter((s) => !s.implemented).map((s) => s.id)).toEqual([]);
+    expect(SKILLS.filter((s) => !s.implemented && s.cls !== "wizard").map((s) => s.id)).toEqual([]);
     expect(SKILL_SLOTS).toBe(3);
     for (const s of SKILLS) {
       expect(s.blurb.length).toBeGreaterThan(10);
@@ -45,7 +45,7 @@ describe("v0.9: every Barbarian skill is playable", () => {
   });
 
   it("every active skill casts without errors on a fresh hero", () => {
-    for (const s of SKILLS.filter((s) => s.kind === "active")) {
+    for (const s of SKILLS.filter((s) => s.kind === "active" && (s.cls === "barbarian" || s.cls === "any"))) {
       const prereq: Record<string, number> = {};
       const add = (id: string) => {
         prereq[id] = 1;

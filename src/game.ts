@@ -18,7 +18,7 @@ import {
   stunAR, stunDur, skillCap,
   BC_DMG, BERSERK_DEF_T, SKILL_SLOTS, WW_DUR, WW_TICK, bcDef, bcDur, bcmdBonus, bcmdDur, berserkAR, berserkDmg, concAR, concDef, concDmg,
   findItemChance, grimDur, grimRadius, natRes, stamLife, stamRegen, tauntDmg, tauntDur, warCryDmg, warCryStun, wwAR, wwDmg,
-  type BasicId, type HeroClass, type Tab, CLASS_NAME, TAB_NAMES, isBasic, avoidChance, chargedStrikeBolts, chargedStrikeDmg, coldArrowChill, coldArrowDmg, critStrike, decoyDur,
+  type BasicId, type HeroClass, type Tab, CLASS_NAME, HERO_CLASSES, TAB_NAMES, isBasic, avoidChance, chargedStrikeBolts, chargedStrikeDmg, coldArrowChill, coldArrowDmg, critStrike, decoyDur,
   dodgeChance, evadeChance, explodingDmg, fendAR, fendDmg, fireArrowDmg, freezingDmg, freezingFreeze, FURY_JAV_HIT, furyBolts, furyDmg, guidedDmg, iceArrowDmg,
   iceArrowFreeze, immolationDmg, immolationDps, immolationDur, impaleAR, impaleDmg, innerSightDef, innerSightDur, jabAR, jabDmg, lightningBoltDmg,
   lightningStrikeDmg, lightningStrikeHits, magicArrowDmg, multiShotArrows, multiShotPer, strafeDur, penetrateAR, pierceChance, plagueDps, poisonJavDps,
@@ -29,6 +29,7 @@ import { type Level, type Room, bfs, entranceStairs, exitStairs, generateLevel, 
 import { Rng, chance, rand, randInt } from "./rng";
 import type { MetricCtx } from "./telemetry";
 import { FCR_CAP, SORC_IDS, type SpellBaseParts, castTimeFor, spellBaseParts, warmthRegen } from "./data/sorc";
+import { WIZ_IDS } from "./data/wizard";
 import { DAMAGE_SPELLS, type SorcBuffs, type SorcHost, type Spell, castSorc, spellDps, enchantBonus, sorcBlock, sorcDefPct, sorcOnHurt, updateSorc } from "./spells";
 
 /** v0.9.1 drop rates: a normal monster drops an item 8.5% of the time (was 17%); a champion has a 50% chance of one item (was always 1). */
@@ -45,6 +46,7 @@ export const CLASS_WEAPONS: Record<HeroClass, string[]> = {
   barbarian: ["sword", "axe", "mace", "great_sword"],
   amazon: ["javelin", "spear", "short_bow", "long_bow"],
   sorceress: ["battle_staff", "wand"],
+  wizard: ["battle_staff", "wand"],
 };
 /** v1.1: every equipment slot, in a fixed order (for the usable-gear cache) */
 const EQUIP_ORDER: EquipSlot[] = ["main", "off", "head", "chest", "gloves", "boots", "belt", "ring1", "ring2", "amulet"];
@@ -281,6 +283,8 @@ export interface Player {
   fy: number;
   hp: number;
   mana: number;
+  /** v1.25: build-and-spend resource (not mana); 0 when the class has no such bar */
+  resource: number;
   level: number;
   xp: number;
   base: Stats;
@@ -699,14 +703,17 @@ export const VENDOR_W = 10;
 export const VENDOR_H = 10; // v1.0: room for bows, a spear and arrows
 export const BASE_STATS: Stats = { str: 30, dex: 20, vit: 25, ene: 10 };
 /** v1.0: per-class starting attributes and life/mana growth (D2 numbers) */
-export const CLASS_DEF: Record<HeroClass, { stats: Stats; life: number; lifePerVit: number; mana: number; manaPerEne: number; lifePerLvl?: number; manaPerLvl?: number; manaRegen?: number }> = {
+export const CLASS_DEF: Record<HeroClass, { stats: Stats; life: number; lifePerVit: number; mana: number; manaPerEne: number; lifePerLvl?: number; manaPerLvl?: number; manaRegen?: number; resource?: { name: string; max: number; color: string } }> = {
   barbarian: { stats: BASE_STATS, life: 55, lifePerVit: 4, mana: 10, manaPerEne: 1.5 },
   amazon: { stats: { str: 20, dex: 25, vit: 20, ene: 15 }, life: 50, lifePerVit: 3, mana: 15, manaPerEne: 1.5 },
   // v1.6: D2 Sorceress: 10 Str, 25 Dex, 10 Vit, 35 Energy; 40 life (+1 a level, +2 per Vitality), 35 mana (+2 a level,
   // +2 per Energy). Her mana also comes back 2× as fast as the others' (more with Warmth).
   sorceress: { stats: { str: 10, dex: 25, vit: 10, ene: 35 }, life: 40, lifePerVit: 2, mana: 35, manaPerEne: 2, lifePerLvl: 1, manaPerLvl: 2, manaRegen: 2 },
+  // v1.25: Wizard is a frail caster like the Sorceress (same starting stats and life). Skills use a build-and-spend
+  // Arcane bar, not mana, so Energy still feeds spell damage but not a mana pool.
+  wizard: { stats: { str: 10, dex: 25, vit: 10, ene: 35 }, life: 40, lifePerVit: 2, mana: 10, manaPerEne: 0, lifePerLvl: 1, manaPerLvl: 0, resource: { name: "Arcane", max: 100, color: "#d450ff" } },
 };
-export const isHeroClass = (c: unknown): c is HeroClass => c === "barbarian" || c === "amazon" || c === "sorceress";
+export const isHeroClass = (c: unknown): c is HeroClass => (HERO_CLASSES as string[]).includes(c as string);
 
 /** Total XP needed to reach level L+1 from level L. */
 export const xpForLevel = (L: number) => (L <= 1 ? 0 : Math.round(100 * Math.pow(L - 1, 1.9)));
@@ -729,7 +736,7 @@ export interface SaveData {
   floor: number;
   maxFloor: number;
   player: Pick<Player, "level" | "xp" | "base" | "statPoints" | "skillPoints" | "skills" | "slots" | "bag" | "equip" | "gold" | "hpPots" | "mpPots" | "kills"> & {
-    stashGold?: number; stash?: BagEntry[]; unclaimed?: Item[]; artifacts?: FoundArtifact[]; towerOpen?: boolean; towerBest?: number; hid?: string; life?: HeroLife; altSet?: { main?: Item; off?: Item }; weaponSet?: 0 | 1; cls?: HeroClass; name?: string; mainAtk?: string | null;
+    stashGold?: number; stash?: BagEntry[]; unclaimed?: Item[]; artifacts?: FoundArtifact[]; towerOpen?: boolean; towerBest?: number; hid?: string; life?: HeroLife; altSet?: { main?: Item; off?: Item }; weaponSet?: 0 | 1; cls?: HeroClass; name?: string; mainAtk?: string | null; resource?: number;
   };
   /** v1.0: when the (shared) stash last changed; the newest copy of the stash wins across heroes */
   stashAt?: number;
@@ -807,7 +814,7 @@ const JAV_THROWS = new Set(["poison_javelin", "lightning_bolt", "plague_javelin"
 /** v1.3.2: like Diablo II, only the Barbarian dual wields; the Amazon's off-hand takes a shield (or a quiver with a bow) */
 export const AMAZON_OFFHAND_MSG = "Amazons can't dual wield";
 /** v1.6: the Sorceress doesn't dual wield either (a shield or an orb goes in her off-hand) */
-export const NO_DUAL_MSG: Partial<Record<HeroClass, string>> = { amazon: AMAZON_OFFHAND_MSG, sorceress: "Sorceresses can't dual wield (shield or orb)" };
+export const NO_DUAL_MSG: Partial<Record<HeroClass, string>> = { amazon: AMAZON_OFFHAND_MSG, sorceress: "Sorceresses can't dual wield (shield or orb)", wizard: "Wizards can't dual wield (shield or orb)" };
 /** v1.3.2: a weapon (not a shield or quiver) */
 export const isWeaponItem = (it: Item | undefined | null) => !!it && BASE_BY_ID[it.baseId]?.slot === "weapon";
 /** v1.3.1: the colour of a pierce (tag, sparks, arrow streak): used by no element, crit or magic, so it shows on any arrow */
@@ -1196,7 +1203,7 @@ export class Game {
     const cls: HeroClass = hero?.cls ?? "barbarian";
     this.player = {
       cls, name: (hero?.name ?? "").trim().slice(0, 16) || CLASS_NAME[cls], mainAtk: null,
-      x: 0, y: 0, r: 0.28, fx: 1, fy: 1, hp: 1, mana: 1, level: 1, xp: 0,
+      x: 0, y: 0, r: 0.28, fx: 1, fy: 1, hp: 1, mana: 1, resource: 0, level: 1, xp: 0,
       base: { ...CLASS_DEF[cls].stats }, statPoints: 0, skillPoints: 1, skills: {}, slots: Array(SKILL_SLOTS).fill(null),
       bag: [], stash: [], equip: {}, nextHand: 0, frenzy: { stacks: 0, t: 0, decay: 0 }, gold: 0, stashGold: 0, hpPots: 3, mpPots: 1,
       action: null, walkPhase: 0, moving: false, buffs: { shout: 0, bo: 0, conc: 0, bers: 0, bcmd: 0 }, flash: 0, z: 0,
@@ -1217,6 +1224,8 @@ export class Game {
       this.player.poison = { t: 0, dps: 0 };
       if (!isHeroClass(this.player.cls)) this.player.cls = "barbarian";
       if (!this.player.name) this.player.name = CLASS_NAME[this.player.cls];
+      const res = Number(this.player.resource);
+      this.player.resource = Number.isFinite(res) && res > 0 ? res : 0;
       if (!mainAtkOk(this.player.mainAtk, this.player.cls)) this.player.mainAtk = null;
       this.player.unclaimed = this.player.unclaimed ?? [];
       this.clearAmazonOffhand();
@@ -1233,6 +1242,13 @@ export class Game {
       this.player.equip.belt = makeItem("belt", 1);
       addItem(this.player.bag, makeItem("wand", 1));
       this.player.mpPots = 3;
+    } else if (cls === "wizard") {
+      // v1.25: same weapons as the Sorceress (staff, wand in the bag); no mana potions (the bar is not mana)
+      this.player.equip.main = makeItem("battle_staff", 1);
+      this.player.equip.chest = makeItem("armor", 1);
+      this.player.equip.belt = makeItem("belt", 1);
+      addItem(this.player.bag, makeItem("wand", 1));
+      this.player.mpPots = 0;
     } else if (cls === "amazon") {
       // D2 Amazon: javelins and a buckler; a short bow and a quiver wait in the bag
       this.player.equip.main = makeItem("javelin", 1);
@@ -1255,6 +1271,8 @@ export class Game {
     const d = this.derived();
     this.player.hp = d.maxHp;
     this.player.mana = d.maxMana;
+    if (this.hasResourceBar()) this.player.resource = Math.min(this.resourceMax(), Math.max(0, this.player.resource ?? 0));
+    else this.player.resource = 0;
   }
 
   toSave(): SaveData {
@@ -1276,6 +1294,7 @@ export class Game {
         ...(p.hid ? { hid: p.hid } : {}), ...(p.life ? { life: p.life } : {}),
         ...(this.hasAltSet() ? { altSet: this.savedAlt() } : {}), ...(p.weaponSet === 1 ? { weaponSet: 1 as const } : {}),
         ...(p.unclaimed?.length ? { unclaimed: p.unclaimed } : {}),
+        ...(this.hasResourceBar() ? { resource: Math.round(p.resource ?? 0) } : {}),
       },
     };
   }
@@ -3569,7 +3588,7 @@ export class Game {
     const lvl = this.skillLevel(id);
     if (!s || !lvl || !s.implemented || s.kind !== "active") return false;
     // v1.6 Sorceress: cooldowns (Meteor, Blizzard, Fire Wall, Frozen Orb, Hydra) and room to Teleport
-    if (SORC_IDS.has(id)) {
+    if (SORC_IDS.has(id) || WIZ_IDS.has(id)) {
       const why = sorcBlock(this as unknown as SorcHost, id);
       if (why !== null) {
         if (why) this.hint(why);
@@ -3600,6 +3619,13 @@ export class Game {
       }
     }
     const cost = s.mana ? s.mana(lvl) : 0;
+    const resCost = s.resCost?.(lvl) ?? 0;
+    const resGain = s.resGain?.(lvl) ?? 0;
+    if (resCost > 0 && (p.resource ?? 0) < resCost) {
+      this.floatAt(p.x, p.y, `Not enough ${this.resourceName()}`, this.resourceColor(), 13);
+      this.events.sound("nomana");
+      return false;
+    }
     if (p.mana < cost) {
       this.floatAt(p.x, p.y, "Not enough mana", "#6aa6ff", 13);
       this.events.sound("nomana");
@@ -3639,9 +3665,10 @@ export class Game {
       this.startThrow(id, [0], d);
       return true;
     }
-    if (SORC_IDS.has(id)) {
+    if (SORC_IDS.has(id) || WIZ_IDS.has(id)) {
       // v1.6: a spell: face the target, cast; it goes off partway through (runAction → castSorc)
       p.mana -= cost;
+      if (resCost || resGain) p.resource = Math.max(0, Math.min(this.resourceMax(), (p.resource ?? 0) - resCost + resGain));
       const t = this.nearestMonster(10);
       if (t) {
         p.fx = t.x - p.x;
@@ -4930,6 +4957,19 @@ export class Game {
     return this.player.bag.find((e) => e.item.uid === uid) ?? null;
   }
 
+  /** v1.25: does this class use a build-and-spend bar (not mana) under the hero? */
+  hasResourceBar(): boolean {
+    return !!CLASS_DEF[this.player.cls]?.resource;
+  }
+  resourceMax(): number {
+    return CLASS_DEF[this.player.cls]?.resource?.max ?? 0;
+  }
+  resourceName(): string {
+    return CLASS_DEF[this.player.cls]?.resource?.name ?? "Arcane";
+  }
+  resourceColor(): string {
+    return CLASS_DEF[this.player.cls]?.resource?.color ?? "#d450ff";
+  }
   /** v1.3.2: Diablo II rule: the Barbarian dual wields one-handed weapons, the Amazon never does. */
   canDualWield(): boolean {
     return this.player.cls === "barbarian";
