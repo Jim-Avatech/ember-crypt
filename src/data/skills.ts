@@ -30,6 +30,28 @@ export interface SkillDef {
   effect?: (lvl: number) => string;
   /** v1.0: which class can learn it ("any" = basic attacks everyone has) */
   cls: HeroClass | "any";
+  /**
+   * v1.27: optional modifiers for this skill. Shared (any class's skill may list them). The hero picks one
+   * per skill and levels it with skill points.
+   */
+  mods?: SkillModDef[];
+}
+
+/** v1.27: one modifier a skill can take. Identified by id; belongs to the skill that lists it. */
+export interface SkillModDef {
+  id: string;
+  name: string;
+  blurb: string;
+  effect?: (modLvl: number, skillLvl: number) => string;
+}
+
+/** The modifier definition on a skill, or undefined. */
+export function modOnSkill(skillId: string, modId: string): SkillModDef | undefined {
+  return SKILL_BY_ID[skillId]?.mods?.find((m) => m.id === modId);
+}
+/** The skill a modifier belongs to (first skill that lists it). */
+export function skillForMod(modId: string): SkillDef | undefined {
+  return SKILLS.find((s) => s.mods?.some((m) => m.id === modId));
 }
 
 export const TAB_NAMES: Record<Tab, string> = {

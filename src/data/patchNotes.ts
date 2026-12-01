@@ -10,6 +10,14 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.27",
+    title: "The Wizard's Combat tree",
+    notes: [
+      "The Wizard's Combat skills are in: a fast Meteor that explodes and leaves enemies burning, Chain Lightning whose later hits deal a flat 25% more, and a steered Frost Orb that chills and cuts the damage enemies deal. Arcane Burst becomes Meteor (your points and buttons move over).",
+      "Basic and Combat skills each take one modifier you level with skill points. Utility and Ultimate trees are still coming soon.",
+    ],
+  },
+  {
     version: "1.26",
     title: "Burning and mixed floors",
     notes: [

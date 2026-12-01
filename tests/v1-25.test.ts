@@ -1,12 +1,12 @@
 // v1.25: Wizard class shell — a new caster, separate from the live Sorceress. Basic bolts build Arcane;
-// Arcane Burst spends it. Existing heroes and the v1.23 Sorceress numbers stay untouched.
+// Combat spenders spend it. Existing heroes and the v1.23 Sorceress numbers stay untouched.
 import { describe, expect, it } from "vitest";
 import { classesFor, skillPoolFor } from "../src/data/affixes";
 import { CLASS_DROP_WEIGHTS, CLASS_WEAPON_BASES, makeItem } from "../src/data/items";
 import { GAME_VERSION, PATCH_NOTES } from "../src/data/patchNotes";
 import { fireBoltK, fireMastery, iceBoltK } from "../src/data/sorc";
 import { CLASS_TABS, CLASS_NAME, HERO_CLASSES, SKILL_BY_ID, TREE_FIT, treeFitsBase } from "../src/data/skills";
-import { BASIC_GAIN, BURST_COST, BURST_R, RES_MAX, RES_NAME, WIZ_SKILLS, burstK, emberBoltK, sparkK, frostBoltK } from "../src/data/wizard";
+import { BASIC_GAIN, BURST_COST, COMBAT_COST, RES_MAX, RES_NAME, WIZ_METEOR_DELAY, WIZ_METEOR_R, WIZ_SKILLS, emberBoltK, sparkK, frostBoltK, wizMeteorK } from "../src/data/wizard";
 import { CLASS_WEAPONS, Game, SAVE_VERSION, type GameEvents, migrateSave } from "../src/game";
 import { spellDps, spellHit } from "../src/spells";
 import swSrc from "../public/sw.js?raw";
@@ -88,21 +88,22 @@ describe("v1.25 Wizard shell", () => {
     expect(TREE_FIT.wbasic.slots).toEqual(["helm", "amulet"]);
   });
 
-  it("the four-tier tree has three skills each; Basic and one Combat spender are playable", () => {
+  it("the four-tier tree has three skills each; Basic is playable", () => {
     const byTab = (t: string) => WIZ_SKILLS.filter((s) => s.tab === t);
     expect(byTab("wbasic").map((s) => s.id)).toEqual(["wiz_ember_bolt", "wiz_spark", "wiz_frost_bolt"]);
     expect(byTab("wbasic").every((s) => s.implemented)).toBe(true);
-    expect(SKILL_BY_ID.wiz_burst.implemented).toBe(true);
-    expect(SKILL_BY_ID.wiz_burst.resCost?.(1)).toBe(BURST_COST);
-    expect(["wiz_chain", "wiz_frost_orb", "wiz_familiar", "wiz_ward", "wiz_ice_wall", "wiz_rain", "wiz_storm", "wiz_hail"].every((id) => SKILL_BY_ID[id] && !SKILL_BY_ID[id].implemented)).toBe(true);
+    expect(SKILL_BY_ID.wiz_meteor.implemented).toBe(true);
+    expect(SKILL_BY_ID.wiz_meteor.resCost?.(1)).toBe(COMBAT_COST);
+    expect(BURST_COST).toBe(COMBAT_COST);
+    expect(["wiz_familiar", "wiz_ward", "wiz_ice_wall", "wiz_rain", "wiz_storm", "wiz_hail"].every((id) => SKILL_BY_ID[id] && !SKILL_BY_ID[id].implemented)).toBe(true);
   });
 
   it("Arcane is build-and-spend: basics generate it, Burst spends it, it does not regen, mana potions do not fill it", () => {
-    const g = wizard(10, { wiz_ember_bolt: 5, wiz_burst: 5 });
+    const g = wizard(10, { wiz_ember_bolt: 5, wiz_meteor: 5 });
     g.goDungeon(1);
     const p = g.player;
     expect(p.resource).toBe(0);
-    expect(g.castSkill("wiz_burst", g.derived())).toBe(false);
+    expect(g.castSkill("wiz_meteor", g.derived())).toBe(false);
     expect(p.resource).toBe(0);
     expect(g.castSkill("wiz_ember_bolt", g.derived())).toBe(true);
     finishCast(g);
@@ -115,7 +116,7 @@ describe("v1.25 Wizard shell", () => {
     expect(p.resource).toBe(RES_MAX);
     const manaBefore = p.mana;
     p.action = null;
-    expect(g.castSkill("wiz_burst", g.derived())).toBe(true);
+    expect(g.castSkill("wiz_meteor", g.derived())).toBe(true);
     finishCast(g);
     expect(p.resource).toBe(RES_MAX - BURST_COST);
     expect(p.mana).toBe(manaBefore);
@@ -158,7 +159,7 @@ describe("v1.25 Wizard numbers vs post-v1.23 Sorceress", () => {
     expect(emberBoltK(20)).toBeCloseTo(fireBoltK(20), 8);
     expect(frostBoltK(10)).toBeCloseTo(iceBoltK(10), 8);
     const L = 20;
-    const wz = wizard(L, { wiz_ember_bolt: 20, wiz_spark: 20, wiz_frost_bolt: 20, wiz_burst: 20 }, 200);
+    const wz = wizard(L, { wiz_ember_bolt: 20, wiz_spark: 20, wiz_frost_bolt: 20, wiz_meteor: 20 }, 200);
     const sc = sorc(L, { fire_bolt: 20 }, 200);
     const ember = spellHit(wz, "fire", emberBoltK(20));
     const fire = spellHit(sc, "fire", fireBoltK(20));
@@ -173,11 +174,11 @@ describe("v1.25 Wizard numbers vs post-v1.23 Sorceress", () => {
     expect(pack).toBeTruthy();
     const dt = wz.castTime();
     const emberHits = Math.ceil((pack!.maxHp + 0.01) / ember);
-    const burst = spellHit(wz, "fire", burstK(20));
+    const meteor = spellHit(wz, "fire", wizMeteorK(20));
     const spark = spellHit(wz, "light", sparkK(20));
-    // three bolts (fill 60 Arcane) + one burst (50) vs four Fire Bolts
-    const cycleDmg = ember * 3 + burst;
-    const cycleTtk = 4 * dt; // 3 bolts + 1 burst
+    // three bolts (fill 60 Arcane) + one Meteor (50) vs four Fire Bolts
+    const cycleDmg = ember * 3 + meteor;
+    const cycleTtk = 3 * dt + WIZ_METEOR_DELAY;
     const fourBoltsTtk = Math.ceil((pack!.maxHp + 0.01) / fire) * dt;
     const packTtkEmber = emberHits * dt;
     // eslint-disable-next-line no-console
@@ -191,15 +192,15 @@ describe("v1.25 Wizard numbers vs post-v1.23 Sorceress", () => {
         emberBolt: Math.round(ember),
         spark: Math.round(spark),
         frostBolt: Math.round(spellHit(wz, "cold", frostBoltK(20))),
-        arcaneBurst: Math.round(burst),
-        burstR: BURST_R,
+        meteor: Math.round(meteor),
+        meteorR: WIZ_METEOR_R,
         fireBolt: Math.round(fire),
         fireBoltWithMastery20: Math.round(fireM),
         packHp: pack!.maxHp,
         emberHits,
         packTtkEmberS: +packTtkEmber.toFixed(2),
         fireBoltTtkS: +fourBoltsTtk.toFixed(2),
-        cycle3boltsPlusBurstDmg: Math.round(cycleDmg),
+        cycle3boltsPlusMeteorDmg: Math.round(cycleDmg),
         cycleTtkS: +cycleTtk.toFixed(2),
         castTimeS: +dt.toFixed(3),
         sparkVsEmber: +(spark / ember).toFixed(2),
@@ -209,7 +210,7 @@ describe("v1.25 Wizard numbers vs post-v1.23 Sorceress", () => {
     expect(packTtkEmber).toBeGreaterThan(0);
     // without mastery, Ember Bolt TTK matches Fire Bolt
     expect(packTtkEmber).toBeCloseTo(fourBoltsTtk, 5);
-    // the spend cycle is at least as fast as bolt-only on a single pack member (burst is bigger than a bolt)
+    // the spend cycle is at least as fast as bolt-only on a single pack member (Meteor is bigger than a bolt)
     expect(cycleDmg / cycleTtk).toBeGreaterThan(ember / dt * 0.9);
     expect(spellDps(wz, "wiz_ember_bolt")).toBeCloseTo(ember / dt, 0);
   });

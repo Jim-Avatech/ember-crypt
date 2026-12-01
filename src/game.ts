@@ -23,6 +23,7 @@ import {
   iceArrowFreeze, immolationDmg, immolationDps, immolationDur, impaleAR, impaleDmg, innerSightDef, innerSightDur, jabAR, jabDmg, lightningBoltDmg,
   lightningStrikeDmg, lightningStrikeHits, magicArrowDmg, multiShotArrows, multiShotPer, strafeDur, penetrateAR, pierceChance, plagueDps, poisonJavDps,
   powerStrikeLight, slowMissilesDur, strafeArrows, strafeDmg, valkDmg, valkLife,
+  modOnSkill, skillForMod,
 } from "./data/skills";
 import { type BagEntry, STASH_H, STASH_W, addItem, addPotions, findSpot, fits, moveItem, potQty, POT_STACK, sizeOf, stackPotions, takeOnePotion } from "./inventory";
 import { type Level, type Room, bfs, entranceStairs, exitStairs, generateLevel, generateTown, idx, isFloor, lineOfSight } from "./map";
@@ -300,6 +301,10 @@ export interface Player {
   skillPoints: number;
   skills: Record<string, number>;
   slots: (string | null)[];
+  /** v1.27: the chosen modifier id for a skill (one per skill) */
+  skillMods?: Record<string, string>;
+  /** v1.27: hard points spent on a modifier */
+  modPts?: Record<string, number>;
   bag: BagEntry[];
   /** camp stash (10×10), usable only in town */
   stash: BagEntry[];
@@ -421,6 +426,8 @@ export interface Monster {
   /** v1.26: a single fire burn that follows the monster */
   burn?: { t: number; dps: number };
   burnTick?: number;
+  /** v1.27: shared damage-dealt cut (Frost Orb and anything else that calls applyDamp) */
+  damp?: { t: number; dmg: number };
   /** v1.3: game time until which a thawed champion/unique/boss can't be frozen again */
   freezeImmuneUntil?: number;
   /** v1.3: the camp's training dummy (never dies, never fights, gives nothing) */
@@ -747,7 +754,7 @@ export interface SaveData {
   floor: number;
   maxFloor: number;
   player: Pick<Player, "level" | "xp" | "base" | "statPoints" | "skillPoints" | "skills" | "slots" | "bag" | "equip" | "gold" | "hpPots" | "mpPots" | "kills"> & {
-    stashGold?: number; stash?: BagEntry[]; unclaimed?: Item[]; artifacts?: FoundArtifact[]; towerOpen?: boolean; towerBest?: number; hid?: string; life?: HeroLife; altSet?: { main?: Item; off?: Item }; weaponSet?: 0 | 1; cls?: HeroClass; name?: string; mainAtk?: string | null; resource?: number;
+    stashGold?: number; stash?: BagEntry[]; unclaimed?: Item[]; artifacts?: FoundArtifact[]; towerOpen?: boolean; towerBest?: number; hid?: string; life?: HeroLife; altSet?: { main?: Item; off?: Item }; weaponSet?: 0 | 1; cls?: HeroClass; name?: string; mainAtk?: string | null; resource?: number; skillMods?: Record<string, string>; modPts?: Record<string, number>;
   };
   /** v1.0: when the (shared) stash last changed; the newest copy of the stash wins across heroes */
   stashAt?: number;
@@ -959,8 +966,22 @@ function toV7(d: SaveData): SaveData {
   if (typeof d.player.name !== "string" || !d.player.name.trim()) d.player.name = "Barbarian";
   return sanitizeV7(d);
 }
+
+/** v1.27: Arcane Burst was a v1.25 placeholder; its points and buttons move to Meteor. No SAVE_VERSION bump. */
+function remapWizardBurst(p: SaveData["player"]) {
+  const n = Number(p.skills?.wiz_burst) || 0;
+  if (n) {
+    p.skills = p.skills ?? {};
+    p.skills.wiz_meteor = (Number(p.skills.wiz_meteor) || 0) + n;
+    delete p.skills.wiz_burst;
+  }
+  if (Array.isArray(p.slots)) p.slots = p.slots.map((s) => (s === "wiz_burst" ? "wiz_meteor" : s));
+  if (p.mainAtk === "wiz_burst") p.mainAtk = "wiz_meteor";
+}
+
 function sanitizeV7(d: SaveData): SaveData {
   const p = d.player;
+  remapWizardBurst(p);
   if (!isHeroClass(p.cls)) p.cls = "barbarian";
   if (typeof p.name !== "string" || !p.name.trim()) p.name = CLASS_NAME[p.cls];
   p.name = p.name.slice(0, 16);
@@ -1238,6 +1259,9 @@ export class Game {
       const res = Number(this.player.resource);
       this.player.resource = Number.isFinite(res) && res > 0 ? res : 0;
       if (!mainAtkOk(this.player.mainAtk, this.player.cls)) this.player.mainAtk = null;
+      remapWizardBurst(this.player);
+      this.player.skillMods = this.player.skillMods && typeof this.player.skillMods === "object" ? this.player.skillMods : {};
+      this.player.modPts = this.player.modPts && typeof this.player.modPts === "object" ? this.player.modPts : {};
       this.player.unclaimed = this.player.unclaimed ?? [];
       this.clearAmazonOffhand();
       this.fixHands();
@@ -1306,6 +1330,8 @@ export class Game {
         ...(this.hasAltSet() ? { altSet: this.savedAlt() } : {}), ...(p.weaponSet === 1 ? { weaponSet: 1 as const } : {}),
         ...(p.unclaimed?.length ? { unclaimed: p.unclaimed } : {}),
         ...(this.hasResourceBar() ? { resource: Math.round(p.resource ?? 0) } : {}),
+        ...(p.skillMods && Object.keys(p.skillMods).length ? { skillMods: p.skillMods } : {}),
+        ...(p.modPts && Object.keys(p.modPts).length ? { modPts: p.modPts } : {}),
       },
     };
   }
@@ -2620,6 +2646,91 @@ export class Game {
     return true;
   }
 
+  /** The chosen modifier id for a skill, if any. Shared (not class-specific). */
+  chosenMod(skillId: string): string | undefined {
+    const id = this.player.skillMods?.[skillId];
+    return id && modOnSkill(skillId, id) ? id : undefined;
+  }
+  /** Hard points in a modifier, or in the skill's chosen modifier when only the skill id is given. */
+  modLevel(skillId: string, modId?: string): number {
+    const id = modId ?? this.chosenMod(skillId);
+    if (!id) return 0;
+    return Math.max(0, this.player.modPts?.[id] ?? 0);
+  }
+  /** True when this skill's chosen, trained modifier is `modId`. */
+  modOn(skillId: string, modId: string): boolean {
+    return this.chosenMod(skillId) === modId && this.modLevel(skillId, modId) > 0;
+  }
+  pickMod(skillId: string, modId: string): boolean {
+    const s = SKILL_BY_ID[skillId];
+    if (!s || s.cls !== this.player.cls || !modOnSkill(skillId, modId)) return false;
+    const cur = this.chosenMod(skillId);
+    if (cur && cur !== modId && (this.player.modPts?.[cur] ?? 0) > 0) return false;
+    this.player.skillMods = this.player.skillMods ?? {};
+    this.player.skillMods[skillId] = modId;
+    this.events.changed();
+    return true;
+  }
+  canLearnMod(skillId: string, modId: string): { ok: boolean; why?: string } {
+    const s = SKILL_BY_ID[skillId];
+    const p = this.player;
+    if (!s || !modOnSkill(skillId, modId)) return { ok: false, why: "Unknown modifier" };
+    if (s.cls === "any") return { ok: false, why: "Always available" };
+    if (s.cls !== p.cls) return { ok: false, why: `${CLASS_NAME[s.cls]} only` };
+    if ((p.skills[skillId] ?? 0) <= 0) return { ok: false, why: "Learn the skill first" };
+    const cur = this.chosenMod(skillId);
+    if (cur && cur !== modId && (p.modPts?.[cur] ?? 0) > 0) return { ok: false, why: "Respec the other modifier first" };
+    const lvl = p.modPts?.[modId] ?? 0;
+    if (lvl >= MAX_SKILL_LVL) return { ok: false, why: "Maxed" };
+    if (lvl >= skillCap(p.level, s.reqLvl)) return { ok: false, why: `Next point at character level ${s.reqLvl + lvl}` };
+    if (p.skillPoints <= 0) return { ok: false, why: "No skill points" };
+    return { ok: true };
+  }
+  learnMod(skillId: string, modId: string): boolean {
+    if (!this.canLearnMod(skillId, modId).ok) return false;
+    const p = this.player;
+    p.skillPoints--;
+    p.modPts = p.modPts ?? {};
+    p.modPts[modId] = (p.modPts[modId] ?? 0) + 1;
+    p.skillMods = p.skillMods ?? {};
+    p.skillMods[skillId] = modId;
+    this.events.sound("learn");
+    this.events.changed();
+    return true;
+  }
+  canUnlearnMod(modId: string): { ok: boolean; why?: string; cost: number } {
+    const p = this.player;
+    const cost = respecCharge(p.level);
+    const hard = p.modPts?.[modId] ?? 0;
+    const s = skillForMod(modId);
+    if (!s || hard <= 0) return { ok: false, why: "No points to remove", cost };
+    if (this.respecFunds() < cost) return { ok: false, why: `Needs ${cost.toLocaleString()} gold`, cost };
+    return { ok: true, cost };
+  }
+  unlearnMod(modId: string): string | null {
+    const c = this.canUnlearnMod(modId);
+    if (!c.ok) return c.why ?? "Can't";
+    const p = this.player;
+    this.payRespec();
+    p.modPts = p.modPts ?? {};
+    p.modPts[modId]--;
+    if (p.modPts[modId] <= 0) delete p.modPts[modId];
+    this.events.sound("gold");
+    this.events.changed();
+    return null;
+  }
+  private refundModsFor(skillId: string) {
+    const p = this.player;
+    const mods = SKILL_BY_ID[skillId]?.mods ?? [];
+    let back = 0;
+    for (const m of mods) {
+      back += p.modPts?.[m.id] ?? 0;
+      if (p.modPts) delete p.modPts[m.id];
+    }
+    if (p.skillMods) delete p.skillMods[skillId];
+    if (back) p.skillPoints += back;
+  }
+
   assignSlot(slot: number, id: string | null) {
     if (!Number.isInteger(slot) || slot < 0 || slot >= SKILL_SLOTS) return; // v0.9.3: buttons 1-3 only
     const p = this.player;
@@ -2686,6 +2797,7 @@ export class Game {
     p.skillPoints++;
     if (p.skills[id] <= 0) {
       delete p.skills[id];
+      this.refundModsFor(id);
       if (this.skillLevel(id) <= 0) {
         // fully unlearned (no +skill gear keeps it): off the buttons
         p.slots = p.slots.map((q) => (q === id ? null : q));
@@ -4405,6 +4517,10 @@ export class Game {
       }
       if (m.taunt.t > 0) m.taunt.t -= mdt;
       if (m.bcry.t > 0) m.bcry.t -= mdt;
+      if (m.damp && m.damp.t > 0) {
+        m.damp.t -= mdt;
+        if (m.damp.t <= 0) m.damp = undefined;
+      }
       // Grim Ward: monsters near a totem are frightened away from it (bosses ignore it)
       if (this.wards.length && m.def.rank === "normal") {
         for (const w of this.wards) {
@@ -4683,7 +4799,17 @@ export class Game {
     let k = 1;
     if (m.taunt.t > 0) k *= 1 - m.taunt.pct / 100;
     if (m.bcry.t > 0) k *= 1 - m.bcry.dmg / 100;
+    if (m.damp && m.damp.t > 0) k *= 1 - m.damp.dmg / 100;
     return k;
+  }
+  /** v1.27: a shared damage-dealt cut that follows the monster. Stronger rate wins; the timer refreshes. */
+  applyDamp(m: Monster, dmg: number, t: number) {
+    if (m.state === "dead" || dmg <= 0 || t <= 0) return;
+    const cur = m.damp;
+    if (cur && cur.t > 0) {
+      cur.t = Math.max(cur.t, t);
+      cur.dmg = Math.max(cur.dmg, dmg);
+    } else m.damp = { t, dmg };
   }
 
   /** Elemental damage left after resistance (resists cap at 75%). */

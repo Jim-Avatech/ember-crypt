@@ -6,7 +6,7 @@ import {
   isBow, isThrowing, offBlocked, itemDamage, itemDefense, itemName, itemPrice, itemReqs, qualityOf, sellPrice,
 } from "./data/items";
 import type { SaveData } from "./game";
-import { CLASS_NAME, CLASS_TABS, MAX_SKILL_LVL, SKILLS, SKILL_BY_ID, SKILL_SLOTS, type Tab, TAB_NAMES, isBasic } from "./data/skills";
+import { CLASS_NAME, CLASS_TABS, MAX_SKILL_LVL, SKILLS, SKILL_BY_ID, skillForMod, SKILL_SLOTS, type Tab, TAB_NAMES, isBasic } from "./data/skills";
 import { NO_DUAL_MSG, AMAZON_SPEED, BUYBACK_MAX, CLASS_DEF, fmtDps, RESPEC_FREE, respecCost, SPELL_LEECH_PCT, type Game, type Stats, VENDOR_H, VENDOR_W, xpForLevel } from "./game";
 import { Input } from "./input";
 import { GRID_H, GRID_W, POT_STACK, STASH_H, STASH_W, overlapping, potQty, sizeOf } from "./inventory";
@@ -752,7 +752,7 @@ export class Ui {
       case "respec-yes": {
         const a = this.respecAsk;
         if (a) {
-          const err = a.kind === "stat" ? g.unstat(a.k) : g.unlearn(a.id);
+          const err = a.kind === "stat" ? g.unstat(a.k) : a.kind === "mod" ? g.unlearnMod(a.id) : g.unlearn(a.id);
           if (err) this.toast(err);
           else this.toast(RESPEC_FREE ? "Point removed (free)" : `Point removed for ${respecCost(g.player.level).toLocaleString()} gold`);
         }
@@ -771,6 +771,15 @@ export class Ui {
         break;
       case "learn":
         g.learn(el.dataset.id!);
+        break;
+      case "pickmod":
+        g.pickMod(el.dataset.skill!, el.dataset.mod!);
+        break;
+      case "learnmod":
+        g.learnMod(el.dataset.skill!, el.dataset.mod!);
+        break;
+      case "unmod":
+        this.respecAsk = { kind: "mod", id: el.dataset.mod! };
         break;
       case "assign":
         g.assignSlot(Number(el.dataset.slot), el.dataset.id!);
@@ -1249,18 +1258,20 @@ export class Ui {
   }
 
   // ------------------------------------------------------------ v1.2: respec confirm
-  private respecAsk: { kind: "stat"; k: keyof Stats } | { kind: "skill"; id: string } | null = null;
+  private respecAsk: { kind: "stat"; k: keyof Stats } | { kind: "skill"; id: string } | { kind: "mod"; id: string } | null = null;
   private respecHtml(): string {
     const a = this.respecAsk;
     if (!a) return "";
     const g = this.game();
     const p = g.player;
     const STAT_NAME: Record<keyof Stats, string> = { str: "Strength", dex: "Dexterity", vit: "Vitality", ene: "Energy" };
-    const c = a.kind === "stat" ? g.canUnstat(a.k) : g.canUnlearn(a.id);
+    const c = a.kind === "stat" ? g.canUnstat(a.k) : a.kind === "mod" ? g.canUnlearnMod(a.id) : g.canUnlearn(a.id);
     const what =
       a.kind === "stat"
         ? `1 point of ${STAT_NAME[a.k]} <span class="muted">(${p.base[a.k]} → ${p.base[a.k] - 1})</span>`
-        : `1 point of ${esc(SKILL_BY_ID[a.id].name)} <span class="muted">(${p.skills[a.id] ?? 0} → ${(p.skills[a.id] ?? 0) - 1})</span>`;
+        : a.kind === "mod"
+          ? `1 point of ${esc(skillForMod(a.id)?.mods?.find((m) => m.id === a.id)?.name ?? a.id)} <span class="muted">(${p.modPts?.[a.id] ?? 0} → ${(p.modPts?.[a.id] ?? 0) - 1})</span>`
+          : `1 point of ${esc(SKILL_BY_ID[a.id].name)} <span class="muted">(${p.skills[a.id] ?? 0} → ${(p.skills[a.id] ?? 0) - 1})</span>`;
     const funds = g.respecFunds();
     const where = g.inTown && p.stashGold ? `you have ${funds.toLocaleString()} with your stash gold` : `you carry ${p.gold.toLocaleString()}`;
     const price = RESPEC_FREE
@@ -1831,6 +1842,17 @@ export class Ui {
         ${spellBaseLine}
         <div class="sreq ${p.level < s.reqLvl ? "bad" : ""}">Required level: ${s.reqLvl}</div>
         ${pre ? `<div class="sreq">${esc(pre)}</div>` : ""}
+        ${s.mods?.length && (p.skills[s.id] ?? 0) > 0 ? `<div class="smods"><div class="smods-h">Modifier (one, leveled with skill points)</div>${s.mods.map((m) => {
+          const on = g.chosenMod(s.id) === m.id;
+          const ml = p.modPts?.[m.id] ?? 0;
+          const canM = g.canLearnMod(s.id, m.id);
+          return `<div class="smod ${on ? "on" : ""}">
+            <button class="smod-pick" data-act="pickmod" data-skill="${s.id}" data-mod="${m.id}">${esc(m.name)}${ml ? ` · ${ml}` : ""}${on ? " ✓" : ""}</button>
+            <span class="smod-b">${esc(m.blurb)}${m.effect && ml ? ` · ${esc(m.effect(ml, Math.max(1, lvl)))}` : ""}</span>
+            <button class="gbtn slim" data-act="learnmod" data-skill="${s.id}" data-mod="${m.id}" ${canM.ok ? "" : "disabled"}>${canM.ok ? (ml ? "Add point" : "Learn") : esc(canM.why ?? "")}</button>
+            ${ml > 0 ? `<button class="gbtn dim slim" data-act="unmod" data-mod="${m.id}">−</button>` : ""}
+          </div>`;
+        }).join("")}</div>` : ""}
         <div class="ibtns">
           <button class="gbtn" data-act="learn" data-id="${s.id}" ${can.ok ? "" : "disabled"}>${can.ok ? (g.hardLevel(s.id) ? "Add point" : "Learn") : esc(can.why ?? "")}</button>
           ${(p.skills[s.id] ?? 0) > 0 ? `<button class="gbtn dim" data-act="unskill" data-id="${s.id}" aria-label="Remove a point">− Point</button>` : ""}
