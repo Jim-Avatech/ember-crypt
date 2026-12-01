@@ -10,6 +10,15 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.18",
+    title: "Portrait feedback, dictation, and version announcements",
+    notes: [
+      "The Report / Feedback form now works in portrait: open it, turn your phone upright and you get a tall text box with the category buttons on top and Send / Cancel just above the keyboard. What you've typed stays when you rotate. The game itself is still landscape only, and stays paused while the form is open.",
+      "New 🎤 button in the form: tap to dictate, tap again to stop, and your words are added to the box so you can edit them. It uses your browser's own speech service (the game never records or sends your voice), and it hides itself where your browser doesn't support it. Your keyboard's own mic key always works too.",
+      "When a new version is out, the first time you open it you'll now see a \"A new version is live\" card with its patch notes (all of them, if you skipped some) before you play. All patch notes stay in Settings.",
+    ],
+  },
+  {
     version: "1.17",
     title: "Report a problem or an idea",
     notes: [

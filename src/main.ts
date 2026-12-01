@@ -21,9 +21,19 @@ import { MetricsClient, joinError, metricsConfig } from "./metrics";
 import { nickPromptOpen, openNickPrompt } from "./nickPrompt";
 import { ActionLog, FeedbackQueue, FeedbackService, PromptGate, buildContext, makeReport, type FbCategory } from "./feedback";
 import { feedbackOpen, openReportForm, showFeedbackCard, showFeedbackToast, type CardKind } from "./feedbackUi";
-import { GAME_VERSION } from "./data/patchNotes";
+import { GAME_VERSION, PATCH_NOTES } from "./data/patchNotes";
+import { announcementOpen, isFirstEverLaunch, openAnnouncement, planAnnouncement } from "./announce";
 import { Ui } from "./ui";
 
+
+// v1.18: is this the very first launch on this device? Asked before anything else writes (the announcement skips new players)
+const FIRST_EVER = (() => {
+  try {
+    return isFirstEverLaunch(window.localStorage);
+  } catch {
+    return false;
+  }
+})();
 
 const app = document.getElementById("app")!;
 app.innerHTML = `<canvas id="view"></canvas><canvas id="fx"></canvas>`;
@@ -472,7 +482,7 @@ function pumpFeedbackPrompt() {
   if (age > 90_000) return void (fbPending = null);
   if (age < (p.kind === "boss" ? 2500 : 0)) return;
   const deathUp = game.player.dead || document.getElementById("death")?.hidden === false;
-  if (deathUp || portrait || document.hidden || ui.openTab !== null || heroSelect.open || adminOpen || nickPromptOpen() || feedbackOpen()) return;
+  if (deathUp || portrait || document.hidden || ui.openTab !== null || heroSelect.open || adminOpen || nickPromptOpen() || feedbackOpen() || announcementOpen()) return;
   fbPending = null;
   if (!fbGate.due()) return;
   fbGate.mark();
@@ -557,6 +567,16 @@ if (!DEBUG || params.has("select")) heroSelect.show({ closable: false });
 let tutorial = !settings.tutorialSeen;
 let tutorialT = 0;
 ui.showTutorial(tutorial);
+// v1.18: "A new version is live" comes first; the tutorial hint and the nickname prompt wait until it is closed
+function maybeAnnounce() {
+  if (DEBUG && !params.has("announce")) return; // test runs with ?debug skip it unless ?announce is given
+  const plan = planAnnouncement({ store: tele.storage, current: GAME_VERSION, notes: PATCH_NOTES, firstEver: FIRST_EVER });
+  if (!plan) return;
+  input.reset();
+  ui.showTutorial(false);
+  openAnnouncement(plan, () => ui.showTutorial(tutorial));
+}
+maybeAnnounce();
 if (saved?.migratedSold !== undefined) {
   const n = saved.migratedSold;
   const what = saved.migratedFrom === 1 ? "Your bag now uses a grid, like Diablo II." : "Your gear was converted to the new item classes.";
@@ -597,7 +617,7 @@ document.addEventListener(
     const t = e.target as HTMLElement;
     // v0.8.2: the compare sheet's cards scroll by touch too
     // v1.11: the dashboard and the nickname prompt scroll by touch too (this was why parts of the dashboard would not scroll on iPhone)
-    if (!t.closest?.(".pbody, .ccard, .hbox, #admin, .nickprompt, .fbform")) e.preventDefault();
+    if (!t.closest?.(".pbody, .ccard, .hbox, #admin, .nickprompt, .fbform, .annscroll")) e.preventDefault();
   },
   { passive: false },
 );
@@ -665,7 +685,7 @@ function step(now: number) {
     fpsAcc = 0;
     fpsN = 0;
   }
-  const paused = portrait || ui.openTab !== null || document.hidden || heroSelect.open || adminOpen || nickPromptOpen() || feedbackOpen();
+  const paused = portrait || ui.openTab !== null || document.hidden || heroSelect.open || adminOpen || nickPromptOpen() || feedbackOpen() || announcementOpen();
   if (!paused) {
     // taps on the world: pick up items
     for (const t of input.taps) {
@@ -746,7 +766,7 @@ function nickDue(): boolean {
 }
 function askNickname() {
   if (!nickDue() || nickPromptOpen() || adminOpen) return;
-  if (ui.openTab !== null || heroSelect.open || document.hidden) return void setTimeout(askNickname, 4000);
+  if (ui.openTab !== null || heroSelect.open || document.hidden || announcementOpen() || feedbackOpen()) return void setTimeout(askNickname, 4000);
   tele.markTold();
   openNickPrompt({
     submit: async (nick) => {
@@ -770,10 +790,12 @@ function askNickname() {
 if (!DEBUG || params.has("notice") || params.has("nick")) {
   if (mclient && nickDue()) setTimeout(askNickname, 3500);
   else if (mclient && mclient.joined && tele.needsNotice) {
-    setTimeout(() => {
+    const tellStats = () => {
+      if (announcementOpen()) return void setTimeout(tellStats, 4000);
       ui.toast("Play stats are now part of the game: they are shared with the developer under your nickname. You can stop in Settings → Play stats.", 9000);
       tele.markTold();
-    }, 6000);
+    };
+    setTimeout(tellStats, 6000);
   }
 }
 // the developer's dashboard (its own lazy chunk; the server shows it only to an admin player)
@@ -836,6 +858,41 @@ if (DEBUG) (window as unknown as { __ec: unknown }).__ec = {
 };
 
 // ---- PWA
+/**
+ * v1.18: an app left open in the background keeps running its old code (a Home Screen app is resumed, not reopened), so a new
+ * version would only show after it was force-closed. When the player comes back, look at the live index.html (the service
+ * worker serves pages network-first); if it names a different bundle than the one running, save and reload once, so they get
+ * the new version and its announcement. Never while a form, the dashboard or the hero select is open. Once per new bundle.
+ */
+const RUNNING_BUNDLE = (() => {
+  try {
+    return new URL(import.meta.url).pathname.split("/").pop() ?? "";
+  } catch {
+    return "";
+  }
+})();
+let buildCheckAt = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") void reloadForNewBuild();
+});
+async function reloadForNewBuild() {
+  if (!import.meta.env.PROD || !RUNNING_BUNDLE || Date.now() - buildCheckAt < 30_000) return;
+  if (feedbackOpen() || adminOpen || nickPromptOpen() || heroSelect.open) return;
+  buildCheckAt = Date.now();
+  try {
+    const r = await fetch(`${import.meta.env.BASE_URL}index.html`, { cache: "no-store", credentials: "same-origin" });
+    if (!r.ok) return;
+    const m = /assets\/(index-[A-Za-z0-9_-]+\.js)/.exec(await r.text());
+    if (!m || m[1] === RUNNING_BUNDLE) return;
+    if (sessionStorage.getItem("ember-crypt-reloaded-for") === m[1]) return; // already tried for this one
+    if (feedbackOpen() || adminOpen || nickPromptOpen() || heroSelect.open) return;
+    sessionStorage.setItem("ember-crypt-reloaded-for", m[1]);
+    doSave();
+    location.reload();
+  } catch {
+    /* offline or blocked: the next open picks it up */
+  }
+}
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
   window.addEventListener("load", () => {
     // v0.8.1: always fetch a fresh sw.js (never from the HTTP cache) and check for updates when the app comes back
@@ -843,7 +900,9 @@ if ("serviceWorker" in navigator && import.meta.env.PROD) {
       .register(`${import.meta.env.BASE_URL}sw.js`, { updateViaCache: "none" })
       .then((reg) => {
         document.addEventListener("visibilitychange", () => {
-          if (document.visibilityState === "visible") reg.update().catch(() => {});
+          if (document.visibilityState === "visible") {
+            reg.update().catch(() => {});
+          }
         });
       })
       .catch(() => {});

@@ -210,7 +210,7 @@ describe("the prompt gate: at most once per 10 minutes", () => {
     expect(mainSrc).toMatch(/fbPending = \{ kind: "death"/);
     expect(mainSrc).toMatch(/fbPending = \{ kind: "boss"/);
     expect(mainSrc).toMatch(/fbGate\.due\(\)/);
-    expect(mainSrc).toMatch(/nickPromptOpen\(\) \|\| feedbackOpen\(\);/); // only the FORM pauses
+    expect(mainSrc).toMatch(/nickPromptOpen\(\) \|\| feedbackOpen\(\)( \|\| announcementOpen\(\))?;/); // only the FORM (and the announcement) pause
     expect(mainSrc).not.toMatch(/paused = [^;]*feedbackCardOpen/);
     expect(feedbackUiSrc).toMatch(/PROMPT_SHOW_MS/);
   });
