@@ -44,15 +44,16 @@ function tick(g: Game, seconds: number) {
 
 describe("v1.27 release", () => {
   it("version, patch note on top, cache v64, save version unchanged, curves untouched", () => {
-    expect(GAME_VERSION).toBe("1.27");
-    expect(PATCH_NOTES[0].version).toBe("1.27");
-    const txt = PATCH_NOTES[0].notes.join(" ");
+    expect(GAME_VERSION).toMatch(/^1\.(2[7-9]|[3-9]\d)/);
+    const note = PATCH_NOTES.find((n) => n.version === "1.27")!;
+    expect(note).toBeTruthy();
+    const txt = note.notes.join(" ");
     expect(txt).toMatch(/Meteor/i);
     expect(txt).toMatch(/Chain Lightning/i);
     expect(txt).toMatch(/Frost Orb/i);
     expect(txt).toMatch(/modifier/i);
     expect(txt).not.toMatch(/1\.24/);
-    expect(swSrc).toMatch(/ember-crypt-shell-v64/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v6[4-9]/);
     expect(SAVE_VERSION).toBe(7);
     expect(CURVE_HP0).toBe(0.44);
     expect(CURVE_HP_POW).toBe(1.3);

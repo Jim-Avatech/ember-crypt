@@ -1067,12 +1067,12 @@ body.portrait #rotate {
 }
 
 /* v1.27: one modifier per skill, in the skill detail pane */
-.smods { margin-top: 6px; padding-top: 5px; border-top: 1px solid rgba(255,255,255,0.08); }
-.smods-h { font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.7; margin-bottom: 4px; }
-.smod { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 3px 0; }
-.smod-pick { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); color: inherit; border-radius: 4px; padding: 2px 7px; font: inherit; font-size: 12px; }
+.smods { margin-top: 4px; padding-top: 3px; border-top: 1px solid rgba(255,255,255,0.08); max-height: 38vh; overflow: auto; }
+.smods-h { font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.7; margin-bottom: 3px; }
+.smod { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; margin: 2px 0; }
+.smod-pick { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); color: inherit; border-radius: 4px; padding: 1px 6px; font: inherit; font-size: 11px; }
 .smod.on .smod-pick { border-color: #d450ff; background: rgba(212,80,255,0.15); }
-.smod-b { flex: 1 1 140px; font-size: 11px; opacity: 0.85; }
+.smod-b { flex: 1 1 120px; font-size: 10px; opacity: 0.85; }
 .gbtn.slim { padding: 2px 7px; font-size: 11px; min-height: 0; }
 
 .sreq {

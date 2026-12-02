@@ -20,7 +20,7 @@ import {
   meteorK, novaK, shiverDef, shiverK, type SpellBaseParts, staticPct, staticR, teleK, teleportRange, thunderDur, thunderK, thunderRate,
 } from "./data/sorc";
 import {
-  WIZ_CHAIN_NEXT, WIZ_CHAIN_RANGE, WIZ_ELEM, WIZ_METEOR_DELAY, WIZ_METEOR_R, WIZ_ORB_DUR, WIZ_ORB_R, WIZ_ORB_SPEED, WIZ_ORB_TICK,
+  CINDER_CHILL, CINDER_FIRE_TAKEN, WIZ_CHAIN_NEXT, WIZ_CHAIN_RANGE, WIZ_ELEM, WIZ_METEOR_DELAY, WIZ_METEOR_R, WIZ_ORB_DUR, WIZ_ORB_R, WIZ_ORB_SPEED, WIZ_ORB_TICK,
   emberBoltK, frostBoltChill, frostBoltK, sparkK, wizChainHits, wizChainK, wizMeteorBurnK, wizMeteorK, wizOrbChill, wizOrbDamp, wizOrbK,
 } from "./data/wizard";
 
@@ -55,8 +55,8 @@ export interface Missile {
   t: number;
   size: number;
 }
-export interface Meteor { k: "meteor"; x: number; y: number; t: number; delay: number; dmg: number; burn: number; r?: number; burnT?: number }
-export interface WizOrb { k: "wizorb"; x: number; y: number; t: number; life: number; dps: number; chill: number; damp: number; tick: number; zapT: number; fireEnd?: number; zap?: number }
+export interface Meteor { k: "meteor"; x: number; y: number; t: number; delay: number; dmg: number; burn: number; r?: number; burnT?: number; chill?: number; shock?: number }
+export interface WizOrb { k: "wizorb"; x: number; y: number; t: number; life: number; dps: number; chill: number; damp: number; tick: number; zapT: number; fireEnd?: number; zap?: number; freeze?: number }
 export interface Blizzard { k: "blizzard"; x: number; y: number; r: number; t: number; life: number; dps: number; tick: number }
 export interface Hydra { k: "hydra"; x: number; y: number; t: number; life: number; cd: number; dmg: number; fx: number; fy: number }
 export interface Wall { k: "wall"; x1: number; y1: number; x2: number; y2: number; t: number; life: number; dps: number; tick: number }
@@ -100,6 +100,8 @@ export interface SorcHost {
   applyBurn(m: Monster, dps: number, t?: number): void;
   /** v1.27: shared damage-dealt cut */
   applyDamp(m: Monster, dmg: number, t: number): void;
+  /** v1.28: shared damage-taken debuff */
+  applyTaken(m: Monster, t: number, amt: { fire?: number; cold?: number; light?: number; all?: number }): void;
   modOn(skillId: string, modId: string): boolean;
   modLevel(skillId: string, modId?: string): number;
   nearestMonster(maxDist: number, requireLos?: boolean): Monster | null;
@@ -219,10 +221,13 @@ export function castSorc(g: SorcHost, id: string, lvl: number) {
     }
     case "wiz_meteor": {
       const a = aimOf(g, 10);
-      const ml = g.modOn("wiz_meteor", "wiz_meteor_crater") ? g.modLevel("wiz_meteor") : 0;
+      const crater = g.modOn("wiz_meteor", "wiz_meteor_crater");
+      const ml = crater ? g.modLevel("wiz_meteor") : 0;
       const r = WIZ_METEOR_R * (ml ? 1.15 + 0.02 * ml : 1);
       const burnT = ml ? 3 + 0.15 * ml : 3;
-      g.spells.push({ k: "meteor", x: a.tx, y: a.ty, t: 0, delay: WIZ_METEOR_DELAY, dmg: hit(wizMeteorK(lvl)), burn: spellHit(g, "fire", wizMeteorBurnK(lvl)), r, burnT });
+      const chill = g.modOn("wiz_meteor", "wiz_meteor_whiteout") ? 1.6 + 0.04 * g.modLevel("wiz_meteor") : 0;
+      const shock = g.modOn("wiz_meteor", "wiz_meteor_aftershock") ? hit(wizMeteorK(lvl)) * 0.45 : 0;
+      g.spells.push({ k: "meteor", x: a.tx, y: a.ty, t: 0, delay: WIZ_METEOR_DELAY, dmg: hit(wizMeteorK(lvl)), burn: spellHit(g, "fire", wizMeteorBurnK(lvl)), r, burnT, chill: chill || undefined, shock: shock || undefined });
       return;
     }
     case "wiz_chain": {
@@ -231,8 +236,10 @@ export function castSorc(g: SorcHost, id: string, lvl: number) {
       let cur: { x: number; y: number } = { x: p.x, y: p.y };
       let next: Monster | null = a.target;
       const done = new Set<Monster>();
-      const extra = g.modOn("wiz_chain", "wiz_chain_surge") ? 1 : 0;
+      const surge = g.modOn("wiz_chain", "wiz_chain_surge");
+      const extra = surge ? 1 : 0;
       const n = wizChainHits(lvl) + extra;
+      const mul = surge ? 1.1 : 1;
       if (!next) {
         const e = rayEnd(g, a.ax, a.ay, 5);
         g.zap(p.x, p.y, e.x, e.y);
@@ -240,8 +247,9 @@ export function castSorc(g: SorcHost, id: string, lvl: number) {
       for (let i = 0; i < n && next; i++) {
         g.zap(cur.x, cur.y, next.x, next.y);
         done.add(next);
-        const dmg = i === 0 ? first : first * WIZ_CHAIN_NEXT;
-        g.elemHit(next, roll(dmg), "light");
+        const dmg = (i === 0 ? first : first * WIZ_CHAIN_NEXT) * mul;
+        g.elemHit(next, roll(dmg), "light", { chill: g.modOn("wiz_chain", "wiz_chain_glaze") ? 1.2 : undefined });
+        if (g.modOn("wiz_chain", "wiz_chain_kindling")) g.applyBurn(next, (dmg * 0.2) / 3);
         cur = { x: next.x, y: next.y };
         let best: Monster | null = null;
         let bd = WIZ_CHAIN_RANGE;
@@ -263,10 +271,11 @@ export function castSorc(g: SorcHost, id: string, lvl: number) {
       const ml = g.modLevel("wiz_frost_orb");
       const fireEnd = g.modOn("wiz_frost_orb", "wiz_orb_comet") ? WIZ_ORB_R + 0.4 + 0.05 * ml : 0;
       const zap = g.modOn("wiz_frost_orb", "wiz_orb_storm") ? hit(wizOrbK(lvl)) : 0;
+      const freeze = g.modOn("wiz_frost_orb", "wiz_orb_freeze") ? 0.8 : 0;
       g.spells.push({
         k: "wizorb", x: p.x + a.ax * 0.5, y: p.y + a.ay * 0.5, t: 0, life: WIZ_ORB_DUR,
         dps: hit(wizOrbK(lvl)), chill: wizOrbChill(lvl), damp: wizOrbDamp(lvl), tick: 0, zapT: 0,
-        fireEnd: fireEnd || undefined, zap: zap || undefined,
+        fireEnd: fireEnd || undefined, zap: zap || undefined, freeze: freeze || undefined,
       });
       g.events.sound("chill");
       return;
@@ -573,7 +582,18 @@ export function updateSorc(g: SorcHost, dt: number) {
           const burnT = s.k === "meteor" ? (s.burnT ?? 3) : 3;
           blast(g, s.x, s.y, rad, s.dmg, "fire");
           // v1.26: the impact applies the shared burn (so packs at the edge still burn), and the ground refreshes it
-          for (const m of [...g.monsters]) if (alive(m) && Math.hypot(m.x - s.x, m.y - s.y) < rad + m.def.radius) g.applyBurn(m, s.burn, burnT);
+          const hitMs = [...g.monsters].filter((m) => alive(m) && Math.hypot(m.x - s.x, m.y - s.y) < rad + m.def.radius);
+          for (const m of hitMs) {
+            g.applyBurn(m, s.burn, burnT);
+            if (s.chill) g.chillOrFreeze(m, s.chill);
+          }
+          if (s.shock) {
+            const zaps = hitMs.slice(0, 3);
+            for (const m of zaps) {
+              g.zap(s.x, s.y, m.x, m.y);
+              g.elemHit(m, roll(s.shock), "light");
+            }
+          }
           g.addPatch(s.x, s.y, Math.max(1.5, rad * 0.65), burnT, s.burn, "fire");
           g.events.shake(5);
           g.events.sound("nova");
@@ -638,7 +658,7 @@ export function updateSorc(g: SorcHost, dt: number) {
         if (s.tick <= 0) {
           s.tick += WIZ_ORB_TICK;
           for (const m of [...g.monsters]) if (alive(m) && Math.hypot(m.x - s.x, m.y - s.y) < WIZ_ORB_R + m.def.radius) {
-            g.elemHit(m, roll(s.dps * WIZ_ORB_TICK), "cold", { chill: s.chill, quiet: true });
+            g.elemHit(m, roll(s.dps * WIZ_ORB_TICK), "cold", { chill: s.chill, freeze: s.freeze, quiet: true });
             g.applyDamp(m, s.damp, 1.6);
           }
         }
@@ -736,29 +756,67 @@ function stepMissile(g: SorcHost, q: Missile, dt: number): boolean {
           return true;
         }
         g.elemHit(m, roll(q.dmg), q.elem, { chill: q.chill, freeze: q.freeze });
-        if (q.id === "wiz_ember_bolt" && g.modOn("wiz_ember_bolt", "wiz_ember_blast")) {
-          const mr = 1.1 + 0.04 * g.modLevel("wiz_ember_bolt");
-          blast(g, m.x, m.y, mr, q.dmg * 0.45, "fire");
-          g.applyBurn(m, (q.dmg * 0.25) / 3);
-        }
-        if (q.id === "wiz_spark" && g.modOn("wiz_spark", "wiz_spark_fork")) {
-          const reach = 3.6 + 0.1 * g.modLevel("wiz_spark");
-          let best: Monster | null = null;
-          let bd = reach;
-          for (const o of g.monsters) {
-            if (!alive(o) || o === m || q.hits.includes(o.id)) continue;
-            const d = Math.hypot(o.x - m.x, o.y - m.y);
-            if (d < bd && lineOfSight(g.level, m.x, m.y, o.x, o.y)) { bd = d; best = o; }
+        if (q.id === "wiz_ember_bolt") {
+          if (g.modOn("wiz_ember_bolt", "wiz_ember_blast")) {
+            const mr = 1.1 + 0.04 * g.modLevel("wiz_ember_bolt");
+            blast(g, m.x, m.y, mr, q.dmg * 0.45, "fire");
+            g.applyBurn(m, (q.dmg * 0.25) / 3);
           }
-          if (best) {
-            g.zap(m.x, m.y, best.x, best.y);
-            g.elemHit(best, roll(q.dmg), "light");
-            q.hits.push(best.id);
+          if (g.modOn("wiz_ember_bolt", "wiz_ember_flash")) g.elemHit(m, roll(q.dmg * 0.45), "light");
+          if (g.modOn("wiz_ember_bolt", "wiz_ember_cinder")) {
+            g.chillOrFreeze(m, CINDER_CHILL);
+            g.applyTaken(m, CINDER_CHILL, { fire: CINDER_FIRE_TAKEN });
           }
         }
-        if (q.id === "wiz_frost_bolt" && g.modOn("wiz_frost_bolt", "wiz_frost_rime")) {
-          const mr = 1.0 + 0.05 * g.modLevel("wiz_frost_bolt");
-          blast(g, m.x, m.y, mr, q.dmg * 0.35, "cold", { chill: q.chill ?? 1.2 });
+        if (q.id === "wiz_spark") {
+          if (g.modOn("wiz_spark", "wiz_spark_flare")) g.applyBurn(m, (q.dmg * 0.2) / 2, 2);
+          if (g.modOn("wiz_spark", "wiz_spark_static")) g.chillOrFreeze(m, 1.2);
+          if (g.modOn("wiz_spark", "wiz_spark_fork")) {
+            const ml = g.modLevel("wiz_spark");
+            const reach = 3.6 + 0.1 * ml;
+            const jumps = ml >= 10 ? 2 : 1;
+            let from = m;
+            for (let j = 0; j < jumps; j++) {
+              let best: Monster | null = null;
+              let bd = reach;
+              for (const o of g.monsters) {
+                if (!alive(o) || o === from || q.hits.includes(o.id)) continue;
+                const d = Math.hypot(o.x - from.x, o.y - from.y);
+                if (d < bd && lineOfSight(g.level, from.x, from.y, o.x, o.y)) { bd = d; best = o; }
+              }
+              if (!best) break;
+              g.zap(from.x, from.y, best.x, best.y);
+              g.elemHit(best, roll(q.dmg * 1.15), "light", { chill: g.modOn("wiz_spark", "wiz_spark_static") ? 1.2 : undefined });
+              if (g.modOn("wiz_spark", "wiz_spark_flare")) g.applyBurn(best, (q.dmg * 0.2) / 2, 2);
+              q.hits.push(best.id);
+              from = best;
+            }
+          }
+        }
+        if (q.id === "wiz_frost_bolt") {
+          if (g.modOn("wiz_frost_bolt", "wiz_frost_rime")) {
+            const mr = 1.0 + 0.05 * g.modLevel("wiz_frost_bolt");
+            blast(g, m.x, m.y, mr, q.dmg * 0.35, "cold", { chill: q.chill ?? 1.2 });
+          }
+          if (g.modOn("wiz_frost_bolt", "wiz_frost_thaw")) {
+            g.elemHit(m, roll(q.dmg * 0.35), "fire");
+            g.applyBurn(m, (q.dmg * 0.2) / 2, 2);
+          }
+          if (g.modOn("wiz_frost_bolt", "wiz_frost_shock")) {
+            g.elemHit(m, roll(q.dmg * 0.4), "light");
+            let best: Monster | null = null;
+            let bd = 3.2;
+            for (const o of g.monsters) {
+              if (!alive(o) || o === m || q.hits.includes(o.id)) continue;
+              const d = Math.hypot(o.x - m.x, o.y - m.y);
+              if (d < bd && lineOfSight(g.level, m.x, m.y, o.x, o.y)) { bd = d; best = o; }
+            }
+            if (best) {
+              g.zap(m.x, m.y, best.x, best.y);
+              g.elemHit(best, roll(q.dmg * 0.25), "light");
+              q.hits.push(best.id);
+            }
+          }
         }
         if (q.knock && m.state !== "dead") {
           const l = Math.hypot(q.vx, q.vy) || 1;

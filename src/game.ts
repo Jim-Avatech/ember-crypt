@@ -428,6 +428,8 @@ export interface Monster {
   burnTick?: number;
   /** v1.27: shared damage-dealt cut (Frost Orb and anything else that calls applyDamp) */
   damp?: { t: number; dmg: number };
+  /** v1.28: shared damage-taken debuff (e.g. Cinder Frost's +fire taken). Stronger of each channel wins. */
+  taken?: { t: number; fire?: number; cold?: number; light?: number; all?: number };
   /** v1.3: game time until which a thawed champion/unique/boss can't be frozen again */
   freezeImmuneUntil?: number;
   /** v1.3: the camp's training dummy (never dies, never fights, gives nothing) */
@@ -3359,7 +3361,7 @@ export class Game {
   elemHit(m: Monster, dmg: number, elem: Elem, o: { chill?: number; freeze?: number; quiet?: boolean; noLeech?: boolean } = {}) {
     if (m.state === "dead") return;
     if (m.state === "idle") this.aggroPack(m);
-    const n = Math.max(1, Math.round(dmg));
+    const n = Math.max(1, Math.round(dmg * this.takenMul(m, elem)));
     // v1.6.4 / v1.7.2: spells leech at SPELL_LEECH_PCT of gear leech, on the damage really dealt (no overkill), then drain
     if (!m.dummy && !o.noLeech) this.spellLeech(Math.min(n, Math.max(0, m.hp)), m);
     m.hp -= n;
@@ -3380,7 +3382,7 @@ export class Game {
    * after a freeze wears off the monster can't be frozen again for a moment (FREEZE_IMMUNE by tier), so nothing tougher
    * than a normal monster can be chain-frozen; act bosses are never hard-frozen, a freeze only chills them.
    */
-  private chillOrFreeze(m: Monster, chill?: number, freeze?: number) {
+  chillOrFreeze(m: Monster, chill?: number, freeze?: number) {
     if (m.dummy) return;
     const res = this.freezeRes(m);
     const tier = freezeTier(m.def.rank, m.elite);
@@ -4521,6 +4523,10 @@ export class Game {
         m.damp.t -= mdt;
         if (m.damp.t <= 0) m.damp = undefined;
       }
+      if (m.taken && m.taken.t > 0) {
+        m.taken.t -= mdt;
+        if (m.taken.t <= 0) m.taken = undefined;
+      }
       // Grim Ward: monsters near a totem are frightened away from it (bosses ignore it)
       if (this.wards.length && m.def.rank === "normal") {
         for (const w of this.wards) {
@@ -4810,6 +4816,25 @@ export class Game {
       cur.t = Math.max(cur.t, t);
       cur.dmg = Math.max(cur.dmg, dmg);
     } else m.damp = { t, dmg };
+  }
+  /** v1.28: shared damage-taken debuff. Stronger of each channel wins; the timer refreshes. */
+  applyTaken(m: Monster, t: number, amt: { fire?: number; cold?: number; light?: number; all?: number }) {
+    if (m.state === "dead" || t <= 0) return;
+    const cur = m.taken;
+    if (cur && cur.t > 0) {
+      cur.t = Math.max(cur.t, t);
+      if (amt.fire != null) cur.fire = Math.max(cur.fire ?? 0, amt.fire);
+      if (amt.cold != null) cur.cold = Math.max(cur.cold ?? 0, amt.cold);
+      if (amt.light != null) cur.light = Math.max(cur.light ?? 0, amt.light);
+      if (amt.all != null) cur.all = Math.max(cur.all ?? 0, amt.all);
+    } else m.taken = { t, ...amt };
+  }
+  /** Multiplier on damage this monster takes from an element (1 = none). */
+  takenMul(m: Monster, elem: Elem): number {
+    const cur = m.taken;
+    if (!cur || cur.t <= 0) return 1;
+    const chan = elem === "fire" ? cur.fire : elem === "cold" ? cur.cold : elem === "light" ? cur.light : 0;
+    return 1 + (cur.all ?? 0) + (chan ?? 0);
   }
 
   /** Elemental damage left after resistance (resists cap at 75%). */

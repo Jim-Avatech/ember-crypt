@@ -10,6 +10,14 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.28",
+    title: "Wizard modifiers",
+    notes: [
+      "Every Wizard Basic and Combat skill now has three modifiers — fire, lightning and cold — and you pick one per skill, leveled with skill points. Existing picks (Blast, Fork, Rime, Crater, Surge, Comet, Storm) still work.",
+      "Cinder Frost chills for 1.5 seconds and makes chilled enemies take 15% more fire damage (it does not need a burn). Burn, chill, freeze and damage-taken debuffs are shared, not class-specific. Utility and Ultimate trees are still coming soon.",
+    ],
+  },
+  {
     version: "1.27",
     title: "The Wizard's Combat tree",
     notes: [
