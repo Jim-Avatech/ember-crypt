@@ -1047,7 +1047,7 @@ export class Renderer {
       if (sb.fam && sb.fam > 0) {
         const fx = sx + Math.cos(game.time * 2.2) * 7;
         const fy = sy - 28 + Math.sin(game.time * 2.2) * 3;
-        const col = game.modOn("wiz_familiar", "wiz_fam_rime") ? ["rgba(220,245,255,0.95)", "rgba(110,190,255,0)"] : game.modOn("wiz_familiar", "wiz_fam_arc") ? ["rgba(255,255,220,0.95)", "rgba(230,230,80,0)"] : ["rgba(255,230,150,0.95)", "rgba(255,120,30,0)"];
+        const col = game.modOn("wiz_familiar", "wiz_fam_frost") ? ["rgba(220,245,255,0.95)", "rgba(110,190,255,0)"] : game.modOn("wiz_familiar", "wiz_fam_spark") ? ["rgba(255,255,220,0.95)", "rgba(230,230,80,0)"] : ["rgba(255,230,150,0.95)", "rgba(255,120,30,0)"];
         const grd = ctx.createRadialGradient(fx, fy, 0, fx, fy, 8);
         grd.addColorStop(0, col[0]);
         grd.addColorStop(1, col[1]);

@@ -30,7 +30,7 @@ import { type Level, type Room, bfs, entranceStairs, exitStairs, generateLevel, 
 import { Rng, chance, rand, randInt } from "./rng";
 import type { MetricCtx } from "./telemetry";
 import { FCR_CAP, SORC_IDS, type SpellBaseParts, castTimeFor, spellBaseParts, warmthRegen } from "./data/sorc";
-import { WIZ_IDS } from "./data/wizard";
+import { WIZ_IDS, WIZ_MOD_REMAP } from "./data/wizard";
 import { DAMAGE_SPELLS, type SorcBuffs, type SorcHost, type Spell, castSorc, spellDps, enchantBonus, sorcBlock, sorcDefPct, sorcOnHurt, updateSorc } from "./spells";
 
 /** v0.9.1 drop rates: a normal monster drops an item 8.5% of the time (was 17%); a champion has a 50% chance of one item (was always 1). */
@@ -249,6 +249,10 @@ export interface Patch {
   tick: number;
   /** v1.15: poison clouds mark monsters by this id, so each cloud refreshes its own poison and several clouds stack */
   id?: number;
+  /** v1.30: cold ground can keep a chill refreshed */
+  chill?: number;
+  /** v1.30: movement/action slow as a fraction (0.2 = 20%) */
+  slow?: number;
 }
 
 /** v1.0: a lightning arc drawn for a moment (Lightning Strike, Lightning Fury). */
@@ -430,6 +434,8 @@ export interface Monster {
   damp?: { t: number; dmg: number };
   /** v1.28: shared damage-taken debuff (e.g. Cinder Frost's +fire taken). Stronger of each channel wins. */
   taken?: { t: number; fire?: number; cold?: number; light?: number; all?: number };
+  /** v1.30: shared movement/action slow (fraction, e.g. 0.2 = 20% slower). Stronger rate wins. */
+  slow?: { t: number; pct: number };
   /** v1.3: game time until which a thawed champion/unique/boss can't be frozen again */
   freezeImmuneUntil?: number;
   /** v1.3: the camp's training dummy (never dies, never fights, gives nothing) */
@@ -981,9 +987,28 @@ function remapWizardBurst(p: SaveData["player"]) {
   if (p.mainAtk === "wiz_burst") p.mainAtk = "wiz_meteor";
 }
 
+/** v1.30: renamed modifier ids keep their saved picks and points. No SAVE_VERSION bump. */
+function remapWizardMods(p: SaveData["player"]) {
+  if (p.skillMods && typeof p.skillMods === "object") {
+    for (const [skill, mid] of Object.entries(p.skillMods)) {
+      const next = WIZ_MOD_REMAP[mid];
+      if (next) p.skillMods[skill] = next;
+    }
+  }
+  if (p.modPts && typeof p.modPts === "object") {
+    for (const [mid, n] of Object.entries({ ...p.modPts })) {
+      const next = WIZ_MOD_REMAP[mid];
+      if (!next || !n) continue;
+      p.modPts[next] = (Number(p.modPts[next]) || 0) + (Number(n) || 0);
+      delete p.modPts[mid];
+    }
+  }
+}
+
 function sanitizeV7(d: SaveData): SaveData {
   const p = d.player;
   remapWizardBurst(p);
+  remapWizardMods(p);
   if (!isHeroClass(p.cls)) p.cls = "barbarian";
   if (typeof p.name !== "string" || !p.name.trim()) p.name = CLASS_NAME[p.cls];
   p.name = p.name.slice(0, 16);
@@ -1264,6 +1289,7 @@ export class Game {
       remapWizardBurst(this.player);
       this.player.skillMods = this.player.skillMods && typeof this.player.skillMods === "object" ? this.player.skillMods : {};
       this.player.modPts = this.player.modPts && typeof this.player.modPts === "object" ? this.player.modPts : {};
+      remapWizardMods(this.player);
       this.player.unclaimed = this.player.unclaimed ?? [];
       this.clearAmazonOffhand();
       this.fixHands();
@@ -3450,8 +3476,11 @@ export class Game {
     }
   }
   private patchSeq = 0;
-  private addPatch(x: number, y: number, r: number, life: number, dps: number, elem: Elem, id = ++this.patchSeq) {
-    this.patches.push({ x, y, r, t: 0, life, dps, elem, tick: 0, id });
+  private addPatch(x: number, y: number, r: number, life: number, dps: number, elem: Elem, extra?: number | { id?: number; chill?: number; slow?: number }) {
+    const id = typeof extra === "number" ? extra : (extra?.id ?? ++this.patchSeq);
+    const chill = typeof extra === "object" ? extra.chill : undefined;
+    const slow = typeof extra === "object" ? extra.slow : undefined;
+    this.patches.push({ x, y, r, t: 0, life, dps, elem, tick: 0, id, chill, slow });
   }
   /** v1.15: put poison on a monster (key < 0: a cloud refreshes its own entry; key > 0: a new cast stacks) */
   private poisonOn(m: Monster, key: number, dps: number, t: number) {
@@ -3515,7 +3544,11 @@ export class Game {
         for (const m of [...this.monsters]) if (m.state !== "dead" && Math.hypot(m.x - pa.x, m.y - pa.y) < pa.r + m.def.radius) {
           if (pa.elem === "poison") this.poisonOn(m, -(pa.id ?? 1), pa.dps, POISON_LINGER + POISON_TICK); // v1.15: the poison stays on the monster
           else if (pa.elem === "fire") this.applyBurn(m, pa.dps, BURN_DUR); // v1.26: fire ground applies a following burn
-          else this.elemHit(m, pa.dps * 0.5, pa.elem, { quiet: true });
+          else if (pa.elem === "cold") {
+            if (pa.dps > 0) this.elemHit(m, pa.dps * 0.5, "cold", { quiet: true, chill: pa.chill });
+            else if (pa.chill) this.chillOrFreeze(m, pa.chill);
+          } else this.elemHit(m, pa.dps * 0.5, pa.elem, { quiet: true });
+          if (pa.slow) this.applySlow(m, 0.8, pa.slow);
         }
       }
       if (Math.random() < dt * 10) this.spark(pa.x + rand(-pa.r, pa.r) * 0.7, pa.y + rand(-pa.r, pa.r) * 0.7, ELEM_COLOR[pa.elem], 1.5);
@@ -4485,8 +4518,16 @@ export class Game {
         continue;
       }
       // v1.0: Cold Arrow slows a monster to half speed (all its timers too); freezes and Inner Sight wear off
-      const mdt = m.chillT && m.chillT > 0 ? dt * CHILL_SPEED[freezeTier(m.def.rank, m.elite)] : dt;
+      // v1.30: a shared slow (e.g. Ash and Ice) also cuts action and movement; the stronger cut wins
+      let mscale = 1;
+      if (m.chillT && m.chillT > 0) mscale = Math.min(mscale, CHILL_SPEED[freezeTier(m.def.rank, m.elite)]);
+      if (m.slow && m.slow.t > 0) mscale = Math.min(mscale, 1 - m.slow.pct);
+      const mdt = dt * mscale;
       if (m.chillT) m.chillT = Math.max(0, m.chillT - dt);
+      if (m.slow && m.slow.t > 0) {
+        m.slow.t = Math.max(0, m.slow.t - dt);
+        if (m.slow.t <= 0) m.slow = undefined;
+      }
       if (m.frozenT) m.frozenT = Math.max(0, m.frozenT - dt);
       if (m.sight && m.sight.t > 0) m.sight.t -= dt;
       m.flash = Math.max(0, m.flash - mdt * 5);
@@ -4828,6 +4869,15 @@ export class Game {
       if (amt.light != null) cur.light = Math.max(cur.light ?? 0, amt.light);
       if (amt.all != null) cur.all = Math.max(cur.all ?? 0, amt.all);
     } else m.taken = { t, ...amt };
+  }
+  /** v1.30: shared movement/action slow. Stronger rate wins; the timer refreshes. */
+  applySlow(m: Monster, t: number, pct: number) {
+    if (m.state === "dead" || t <= 0 || pct <= 0) return;
+    const cur = m.slow;
+    if (cur && cur.t > 0) {
+      cur.t = Math.max(cur.t, t);
+      cur.pct = Math.max(cur.pct, pct);
+    } else m.slow = { t, pct };
   }
   /** Multiplier on damage this monster takes from an element (1 = none). */
   takenMul(m: Monster, elem: Elem): number {

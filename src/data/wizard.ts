@@ -53,6 +53,55 @@ const D = (d: Def): SkillDef => ({ prereq: [], kind: "active", cls: "wizard", ..
 
 export const CINDER_CHILL = 1.5;
 export const CINDER_FIRE_TAKEN = 0.15;
+export const ARC_TARGETS = 2;
+export const ARC_PCT = 0.5;
+export const FLARE_BURN_PCT = 0.4;
+export const FLARE_BURN_T = 3;
+export const STATIC_CHILL = 1.2;
+export const STATIC_LIGHT_TAKEN = 0.15;
+export const THAW_R = 1.0;
+export const THAW_PCT = 0.35;
+export const SHOCK_CHAIN_PCT = 0.4;
+export const THUNDERFALL_N = 3;
+export const THUNDERFALL_PCT = 0.35;
+export const WILDFIRE_BURN_PCT = 0.25;
+export const FROSTBITE_CHILL = 1;
+export const COMET_FROST_CHILL = 2;
+export const DEEP_FREEZE_DAMP = 10;
+export const DEEP_FREEZE_CHILL_MUL = 1.5;
+export const DEEP_FREEZE_BURST = 0.6;
+export const BACKFIRE_PCT = 0.3;
+export const OVERCHARGE_ABSORB = 20;
+export const PERMAFROST_DEF = 15;
+export const EMBER_STORM_CHAIN = 0.25;
+export const ASH_SLOW = 0.2;
+
+/** v1.30: old modifier ids from v1.28/v1.29 map onto the approved names. Points and picks move over. */
+export const WIZ_MOD_REMAP: Record<string, string> = {
+  wiz_ember_flash: "wiz_ember_arc",
+  wiz_meteor_aftershock: "wiz_meteor_thunderfall",
+  wiz_meteor_whiteout: "wiz_meteor_cometfrost",
+  wiz_chain_kindling: "wiz_chain_wildfire",
+  wiz_chain_glaze: "wiz_chain_frostbite",
+  wiz_fam_cinder: "wiz_fam_inferno",
+  wiz_fam_arc: "wiz_fam_spark",
+  wiz_fam_rime: "wiz_fam_frost",
+  wiz_ward_ember: "wiz_ward_backfire",
+  wiz_ward_spark: "wiz_ward_overcharge",
+  wiz_ward_frost: "wiz_ward_glacial",
+  wiz_wall_magma: "wiz_wall_searing",
+  wiz_wall_storm: "wiz_wall_static",
+  wiz_wall_glacier: "wiz_wall_permafrost",
+  wiz_rain_hell: "wiz_rain_firestorm",
+  wiz_rain_tempest: "wiz_rain_emberstorm",
+  wiz_rain_sleet: "wiz_rain_ashice",
+  wiz_storm_wildfire: "wiz_storm_firestrike",
+  wiz_storm_over: "wiz_storm_tempest",
+  wiz_storm_hail: "wiz_storm_frozen",
+  wiz_hail_cinder: "wiz_hail_molten",
+  wiz_hail_storm: "wiz_hail_charged",
+  wiz_hail_ice: "wiz_hail_blizzard",
+};
 
 /** v1.29 ultimates: a few seconds, no cooldown reduction */
 export const WIZ_ULT_CD = 5;
@@ -85,8 +134,8 @@ export const WIZ_SKILLS: SkillDef[] = [
     mods: [
       M({ id: "wiz_ember_blast", name: "Blast", blurb: "The bolt explodes and leaves enemies burning.",
         effect: (m) => `Explodes (radius ${(1.1 + 0.04 * m).toFixed(1)}) and applies a short burn` }),
-      M({ id: "wiz_ember_flash", name: "Flash", blurb: "The bolt also cracks with lightning.",
-        effect: () => "A lightning pop for 45% of the bolt" }),
+      M({ id: "wiz_ember_arc", name: "Arc", blurb: "The bolt arcs to two more enemies.",
+        effect: () => `Arcs to ${ARC_TARGETS} more enemies at ${Math.round(ARC_PCT * 100)}%` }),
       M({ id: "wiz_ember_cinder", name: "Cinder Frost", blurb: "Chills the target. Chilled enemies take more fire damage.",
         effect: () => `Chill ${CINDER_CHILL}s, +${Math.round(CINDER_FIRE_TAKEN * 100)}% fire damage taken` }),
     ],
@@ -97,11 +146,11 @@ export const WIZ_SKILLS: SkillDef[] = [
     effect: () => `Lightning bolt · +${BASIC_GAIN} Arcane`,
     mods: [
       M({ id: "wiz_spark_flare", name: "Flare", blurb: "The spark leaves the target burning.",
-        effect: () => "A short burn follows the hit" }),
+        effect: () => `${Math.round(FLARE_BURN_PCT * 100)}% of the bolt as a ${FLARE_BURN_T}s burn` }),
       M({ id: "wiz_spark_fork", name: "Fork", blurb: "After a hit, a second bolt jumps to a nearby enemy.",
         effect: (m) => `+15% jumped damage · ${m >= 10 ? "two jumps" : `one jump (${(3.6 + 0.1 * m).toFixed(1)} tiles); +1 jump at modifier 10`}` }),
-      M({ id: "wiz_spark_static", name: "Static Frost", blurb: "The spark chills whatever it hits.",
-        effect: () => "Chills 1.2s" }),
+      M({ id: "wiz_spark_static", name: "Static Frost", blurb: "Chills the target. Chilled enemies take more lightning damage.",
+        effect: () => `Chill ${STATIC_CHILL}s, +${Math.round(STATIC_LIGHT_TAKEN * 100)}% lightning damage taken` }),
     ],
   }),
   D({ id: "wiz_frost_bolt", name: "Frost Bolt", tab: "wbasic", reqLvl: 1, row: 0, col: 2, glyph: "❄",
@@ -109,10 +158,10 @@ export const WIZ_SKILLS: SkillDef[] = [
     blurb: "An ice bolt that chills and builds Arcane. Single target.",
     effect: (l) => `Cold bolt, chills ${frostBoltChill(l).toFixed(1)}s · +${BASIC_GAIN} Arcane`,
     mods: [
-      M({ id: "wiz_frost_thaw", name: "Thaw", blurb: "The ice melts into a burst of fire and a short burn.",
-        effect: () => "Fire hit for 35% of the bolt, plus a short burn" }),
-      M({ id: "wiz_frost_shock", name: "Shock Shard", blurb: "A lightning shard strikes the target and can jump once.",
-        effect: () => "Lightning for 40% of the bolt, plus a nearby zap" }),
+      M({ id: "wiz_frost_thaw", name: "Thaw", blurb: "The ice bursts into a splash of fire.",
+        effect: () => `Fire splash, radius ${THAW_R.toFixed(1)}` }),
+      M({ id: "wiz_frost_shock", name: "Shock Shard", blurb: "The shard pierces one enemy and chains once.",
+        effect: () => `Pierces 1, then chains once at ${Math.round(SHOCK_CHAIN_PCT * 100)}%` }),
       M({ id: "wiz_frost_rime", name: "Rime", blurb: "A small frost burst around the target, chilling nearby enemies.",
         effect: (m) => `Frost burst, radius ${(1.0 + 0.05 * m).toFixed(1)}` }),
     ],
@@ -125,10 +174,10 @@ export const WIZ_SKILLS: SkillDef[] = [
     mods: [
       M({ id: "wiz_meteor_crater", name: "Crater", blurb: "A wider blast and longer burning ground.",
         effect: (m) => `Radius ${(WIZ_METEOR_R * (1.15 + 0.02 * m)).toFixed(1)}, burn lasts ${(3 + 0.15 * m).toFixed(1)}s` }),
-      M({ id: "wiz_meteor_aftershock", name: "Aftershock", blurb: "The impact throws lightning at nearby enemies.",
-        effect: () => "Up to 3 lightning zaps for 45% of the impact" }),
-      M({ id: "wiz_meteor_whiteout", name: "Whiteout", blurb: "The blast chills everyone it hits.",
-        effect: (m) => `Chill ${(1.6 + 0.04 * m).toFixed(1)}s in the blast` }),
+      M({ id: "wiz_meteor_thunderfall", name: "Thunderfall", blurb: "The impact chains lightning forward.",
+        effect: () => `Chains to ${THUNDERFALL_N} enemies at ${Math.round(THUNDERFALL_PCT * 100)}%` }),
+      M({ id: "wiz_meteor_cometfrost", name: "Comet Frost", blurb: "The blast chills and leaves icy slowing ground.",
+        effect: () => `${COMET_FROST_CHILL}s chill and icy ground` }),
     ],
   }),
   D({ id: "wiz_chain", name: "Chain Lightning", tab: "wcombat", reqLvl: 1, row: 0, col: 1, glyph: "ϟ",
@@ -136,12 +185,12 @@ export const WIZ_SKILLS: SkillDef[] = [
     blurb: "Lightning jumps between enemies. Later hits deal a flat 25% more than the first, capped. Spends Arcane.",
     effect: (l) => `Hits ${wizChainHits(l)}, later hits ×${WIZ_CHAIN_NEXT} · ${COMBAT_COST} Arcane`,
     mods: [
-      M({ id: "wiz_chain_kindling", name: "Kindling", blurb: "Each jump leaves the target burning.",
-        effect: () => "A short burn on every hit" }),
-      M({ id: "wiz_chain_surge", name: "Surge", blurb: "The chain hits harder and jumps to one extra enemy. The 25% later-hit cap is unchanged.",
-        effect: () => "+10% damage and +1 jump" }),
-      M({ id: "wiz_chain_glaze", name: "Glaze", blurb: "Each jump chills the target.",
-        effect: () => "Chill 1.2s on every hit" }),
+      M({ id: "wiz_chain_wildfire", name: "Wildfire", blurb: "Each jump leaves the target burning.",
+        effect: () => `${Math.round(WILDFIRE_BURN_PCT * 100)}% of the hit as a burn` }),
+      M({ id: "wiz_chain_surge", name: "Surge", blurb: "The chain hits harder. The 25% later-hit cap is unchanged.",
+        effect: () => "+10% damage" }),
+      M({ id: "wiz_chain_frostbite", name: "Frostbite Chain", blurb: "Each jump chills, and the last hit bursts with frost.",
+        effect: () => `${FROSTBITE_CHILL}s chill per jump, then a frost burst` }),
     ],
   }),
   D({ id: "wiz_frost_orb", name: "Frost Orb", tab: "wcombat", reqLvl: 1, row: 0, col: 2, glyph: "◉",
@@ -153,8 +202,8 @@ export const WIZ_SKILLS: SkillDef[] = [
         effect: (m) => `Fire explosion, radius ${(WIZ_ORB_R + 0.4 + 0.05 * m).toFixed(1)}` }),
       M({ id: "wiz_orb_storm", name: "Storm", blurb: "Lightning tentacles zap nearby enemies while the orb flies.",
         effect: (m) => `A lightning zap every ${(0.45 - Math.min(0.15, 0.01 * m)).toFixed(2)}s` }),
-      M({ id: "wiz_orb_freeze", name: "Deep Freeze", blurb: "The orb can freeze. Bosses and elites resist a full freeze.",
-        effect: () => "Ticks can freeze; bosses and elites resist" }),
+      M({ id: "wiz_orb_freeze", name: "Deep Freeze", blurb: "A stronger chill, enemies deal less damage, and a weak freeze burst at the end. Bosses and elites resist a full freeze.",
+        effect: () => `Stronger chill, about ${DEEP_FREEZE_DAMP}% less damage dealt, freeze-weak burst` }),
     ],
   }),
   // ---- Utility (v1.29): no Arcane cost ----
@@ -162,11 +211,11 @@ export const WIZ_SKILLS: SkillDef[] = [
     blurb: "An auto-firing familiar that stays close above your head. No Arcane cost.",
     effect: (l) => `${famDur(l).toFixed(1)}s, a bolt every ${FAM_RATE}s`,
     mods: [
-      M({ id: "wiz_fam_cinder", name: "Cinder", blurb: "The familiar's shots leave enemies burning.",
-        effect: () => "Shots apply a short burn" }),
-      M({ id: "wiz_fam_arc", name: "Arc", blurb: "The familiar hurls lightning instead of fire.",
+      M({ id: "wiz_fam_inferno", name: "Inferno", blurb: "The familiar's shots leave enemies burning.",
+        effect: () => "Fire bolts that apply a short burn" }),
+      M({ id: "wiz_fam_spark", name: "Spark Familiar", blurb: "The familiar hurls lightning instead of fire.",
         effect: () => "Lightning bolts" }),
-      M({ id: "wiz_fam_rime", name: "Rime", blurb: "The familiar's shots are cold and only chill.",
+      M({ id: "wiz_fam_frost", name: "Frost Familiar", blurb: "The familiar's shots are cold and only chill.",
         effect: () => "Cold bolts, chill 1.0s (no freeze)" }),
     ],
   }),
@@ -174,11 +223,11 @@ export const WIZ_SKILLS: SkillDef[] = [
     blurb: "A ward that absorbs a share of incoming hits. No Arcane cost.",
     effect: (l) => `Absorbs ${wardAbsorb(l)}% of hits for ${wardDur(l).toFixed(1)}s`,
     mods: [
-      M({ id: "wiz_ward_ember", name: "Ember", blurb: "Attackers take a fire sting and a short burn.",
-        effect: () => "Fire sting and burn" }),
-      M({ id: "wiz_ward_spark", name: "Spark", blurb: "The ward absorbs a little more and stings with lightning.",
-        effect: () => "+8% absorb (still capped) and a lightning sting" }),
-      M({ id: "wiz_ward_frost", name: "Frost", blurb: "Attackers are chilled.",
+      M({ id: "wiz_ward_backfire", name: "Backfire", blurb: "A share of the damage absorbed is thrown back as fire.",
+        effect: () => `${Math.round(BACKFIRE_PCT * 100)}% of absorbed damage returned as fire` }),
+      M({ id: "wiz_ward_overcharge", name: "Overcharge", blurb: "The ward absorbs more, and bursts in a nova when it breaks.",
+        effect: () => `+${OVERCHARGE_ABSORB}% absorb, lightning nova on break` }),
+      M({ id: "wiz_ward_glacial", name: "Glacial Ward", blurb: "Attackers are chilled.",
         effect: () => "Chill 1.2s" }),
     ],
   }),
@@ -186,12 +235,12 @@ export const WIZ_SKILLS: SkillDef[] = [
     blurb: "A shell of ice that raises defense and chills attackers. No Arcane cost.",
     effect: (l) => `+${wallDefPct(l)}% defense for ${wallDur(l).toFixed(1)}s; attackers are chilled`,
     mods: [
-      M({ id: "wiz_wall_magma", name: "Magma", blurb: "Attackers also take fire damage and a short burn.",
+      M({ id: "wiz_wall_searing", name: "Searing Wall", blurb: "Attackers also take fire damage and a short burn.",
         effect: () => "Fire sting and burn" }),
-      M({ id: "wiz_wall_storm", name: "Storm", blurb: "Attackers also take a lightning sting.",
+      M({ id: "wiz_wall_static", name: "Static Wall", blurb: "Attackers also take a lightning sting.",
         effect: () => "Lightning sting" }),
-      M({ id: "wiz_wall_glacier", name: "Glacier", blurb: "A deeper chill, and normal monsters can freeze longer. Bosses and elites resist a full freeze.",
-        effect: () => "Chill 1.6s; normals can freeze 0.9s" }),
+      M({ id: "wiz_wall_permafrost", name: "Permafrost", blurb: "The ice is thicker and raises your defense further.",
+        effect: () => `+${PERMAFROST_DEF}% defense` }),
     ],
   }),
   // ---- Ultimate (v1.29): short cooldown, every few seconds, no Arcane cost ----
@@ -199,23 +248,23 @@ export const WIZ_SKILLS: SkillDef[] = [
     blurb: "A short-cooldown rain of fire that leaves enemies burning.",
     effect: () => `${RAIN_DUR}s rain, radius ${RAIN_R} · ${WIZ_ULT_CD}s cooldown`,
     mods: [
-      M({ id: "wiz_rain_hell", name: "Hellfire", blurb: "Heavier rain and longer burning ground.",
+      M({ id: "wiz_rain_firestorm", name: "Firestorm", blurb: "Heavier rain and longer burning ground.",
         effect: () => "+20% tick damage and longer burn" }),
-      M({ id: "wiz_rain_tempest", name: "Tempest", blurb: "Each wave also throws a lightning zap.",
-        effect: () => "A lightning zap for 40% of the tick" }),
-      M({ id: "wiz_rain_sleet", name: "Sleet", blurb: "The rain chills whatever it hits.",
-        effect: () => "Chill 1.0s each tick" }),
+      M({ id: "wiz_rain_emberstorm", name: "Ember Storm", blurb: "Each wave chains to a nearby enemy.",
+        effect: () => `Chains at ${Math.round(EMBER_STORM_CHAIN * 100)}%` }),
+      M({ id: "wiz_rain_ashice", name: "Ash and Ice", blurb: "The rain slows whatever it hits.",
+        effect: () => `${Math.round(ASH_SLOW * 100)}% slow` }),
     ],
   }),
   D({ id: "wiz_storm", name: "Thunderstorm", tab: "wultimate", reqLvl: 1, row: 0, col: 1, glyph: "⛈", cool: WIZ_ULT_CD,
     blurb: "A short-cooldown storm that strikes nearby enemies with lightning.",
     effect: () => `${STORM_DUR}s storm, a strike every ${STORM_RATE}s · ${WIZ_ULT_CD}s cooldown`,
     mods: [
-      M({ id: "wiz_storm_wildfire", name: "Wildfire", blurb: "Strikes leave enemies burning.",
-        effect: () => "A short burn on each strike" }),
-      M({ id: "wiz_storm_over", name: "Overcharge", blurb: "The storm hits harder.",
+      M({ id: "wiz_storm_firestrike", name: "Fire Strike", blurb: "The storm's strikes are fire and leave a short burn.",
+        effect: () => "Fire strikes and a short burn" }),
+      M({ id: "wiz_storm_tempest", name: "Tempest", blurb: "The storm hits harder.",
         effect: () => "+20% strike damage" }),
-      M({ id: "wiz_storm_hail", name: "Hailshot", blurb: "Strikes also chill.",
+      M({ id: "wiz_storm_frozen", name: "Frozen Storm", blurb: "Strikes also chill.",
         effect: () => "Chill 1.0s" }),
     ],
   }),
@@ -223,11 +272,11 @@ export const WIZ_SKILLS: SkillDef[] = [
     blurb: "A short-cooldown hailstorm that chills a wide area.",
     effect: () => `${HAIL_DUR}s hail, radius ${HAIL_R} · ${WIZ_ULT_CD}s cooldown`,
     mods: [
-      M({ id: "wiz_hail_cinder", name: "Cinderhail", blurb: "The hail also leaves a short burn.",
+      M({ id: "wiz_hail_molten", name: "Molten Hail", blurb: "The hail also leaves a short burn.",
         effect: () => "A short burn each tick" }),
-      M({ id: "wiz_hail_storm", name: "Stormhail", blurb: "Each wave also throws a lightning zap.",
+      M({ id: "wiz_hail_charged", name: "Charged Hail", blurb: "Each wave also throws a lightning zap.",
         effect: () => "A lightning zap for 40% of the tick" }),
-      M({ id: "wiz_hail_ice", name: "Black Ice", blurb: "The hail can freeze normal monsters. Bosses and elites resist a full freeze.",
+      M({ id: "wiz_hail_blizzard", name: "Blizzard", blurb: "The hail can freeze normal monsters. Bosses and elites resist a full freeze.",
         effect: () => "Can freeze normals 0.6s" }),
     ],
   }),

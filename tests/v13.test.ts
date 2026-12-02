@@ -29,7 +29,7 @@ function dummyMon(g: Game, x: number, y: number, extra: Partial<Monster> = {}): 
 }
 
 describe("v1.3 version", () => {
-  it("label", () => expect(GAME_VERSION).toMatch(/^1\.(9|[12][0-9])/));
+  it("label", () => expect(GAME_VERSION).toMatch(/^1\.(9|[12][0-9]|[3-9]\d)/));
 });
 
 describe("v1.3 buff bar: every timed effect, both classes", () => {

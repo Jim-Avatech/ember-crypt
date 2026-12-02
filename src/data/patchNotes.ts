@@ -10,6 +10,14 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.30",
+    title: "Wizard modifier names",
+    notes: [
+      "Every Wizard modifier now uses its approved name and effect. Ember Bolt's lightning option is Arc (it jumps to two more enemies at 50%). Static Frost also makes chilled enemies take 15% more lightning damage. Deep Freeze is a stronger chill, cuts the damage enemies deal by about 10%, and ends in a weak freeze burst that bosses and elites resist.",
+      "Utility and Ultimate modifiers use the approved names too: Inferno, Spark Familiar, Frost Familiar, Backfire, Overcharge, Glacial Ward, Searing Wall, Static Wall, Permafrost, Firestorm, Ember Storm, Ash and Ice, Fire Strike, Tempest, Frozen Storm, Molten Hail, Charged Hail and Blizzard. Saved modifier picks keep working.",
+    ],
+  },
+  {
     version: "1.29",
     title: "Wizard Utility and Ultimates",
     notes: [

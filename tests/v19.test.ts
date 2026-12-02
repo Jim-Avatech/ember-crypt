@@ -17,7 +17,7 @@ const equippable = ITEM_BASES.filter((b) => b.slot !== "potion" && b.slot !== "q
 
 describe("v1.9 release", () => {
   it("version, patch note, cache v44+", () => {
-    expect(GAME_VERSION).toMatch(/^1\.(9|[12][0-9])/);
+    expect(GAME_VERSION).toMatch(/^1\.(9|[12][0-9]|[3-9]\d)/);
     expect(PATCH_NOTES.find((n) => n.version === "1.9")!.notes.join(" ")).toMatch(/weapon swap/i);
     expect(PATCH_NOTES.find((n) => n.version === "1.9")!.notes.join(" ")).toMatch(/skill/i);
     expect(swSrc).toMatch(/ember-crypt-shell-v(4[4-9]|[5-9][0-9])/);

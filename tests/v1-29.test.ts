@@ -47,9 +47,9 @@ const ULTIMATE = ["wiz_rain", "wiz_storm", "wiz_hail"];
 
 describe("v1.29 release", () => {
   it("version, patch note on top, cache v66, save version unchanged, curves untouched, no v1.24", () => {
-    expect(GAME_VERSION).toBe("1.29");
-    expect(PATCH_NOTES[0].version).toBe("1.29");
-    const txt = PATCH_NOTES[0].notes.join(" ");
+    expect(GAME_VERSION).toMatch(/^1\.(29|[3-9]\d)/);
+    const note = PATCH_NOTES.find((n) => n.version === "1.29")!;
+    const txt = note.notes.join(" ");
     expect(txt).toMatch(/Familiar/i);
     expect(txt).toMatch(/Energy Ward/i);
     expect(txt).toMatch(/Ice Wall/i);
@@ -57,7 +57,7 @@ describe("v1.29 release", () => {
     expect(txt).toMatch(/Thunderstorm/i);
     expect(txt).toMatch(/Hail/i);
     expect(txt).not.toMatch(/1\.24/);
-    expect(swSrc).toMatch(/ember-crypt-shell-v66/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v6[6-9]/);
     expect(SAVE_VERSION).toBe(7);
     expect(CURVE_HP0).toBe(0.44);
     expect(CURVE_HP_POW).toBe(1.3);
@@ -93,12 +93,12 @@ describe("v1.29 Utility and Ultimates", () => {
     expect(g.player.sb?.fam ?? 0).toBeGreaterThan(6);
     expect(m.hp).toBeLessThan(hp);
     g.player.skillPoints = 2;
-    expect(g.learnMod("wiz_familiar", "wiz_fam_rime")).toBe(true);
+    expect(g.learnMod("wiz_familiar", "wiz_fam_frost")).toBe(true);
     const raw = g.toSave();
     expect(raw.v).toBe(7);
-    expect(raw.player.skillMods?.wiz_familiar).toBe("wiz_fam_rime");
+    expect(raw.player.skillMods?.wiz_familiar).toBe("wiz_fam_frost");
     const g2 = new Game(events, migrateSave(raw)!, 27);
-    expect(g2.modOn("wiz_familiar", "wiz_fam_rime")).toBe(true);
+    expect(g2.modOn("wiz_familiar", "wiz_fam_frost")).toBe(true);
   });
 
   it("Energy Ward absorbs a share of a hit; Ice Wall raises defense and chills a melee attacker", () => {
@@ -122,7 +122,7 @@ describe("v1.29 Utility and Ultimates", () => {
     expect(atk.chillT ?? 0).toBeGreaterThan(0.4);
   });
 
-  it("Rain of Fire applies the shared burn; Hail's Black Ice freezes a normal but not a boss", () => {
+  it("Rain of Fire applies the shared burn; Hail's Blizzard freezes a normal but not a boss", () => {
     const g = wizard(24, { wiz_rain: 10, wiz_hail: 10 });
     g.goDungeon(1);
     const m = stillMon(g, { x: g.player.x + 1.2, y: g.player.y });
@@ -136,8 +136,8 @@ describe("v1.29 Utility and Ultimates", () => {
 
     const g2 = wizard(24, { wiz_hail: 10 });
     g2.goDungeon(1);
-    g2.player.skillMods = { wiz_hail: "wiz_hail_ice" };
-    g2.player.modPts = { wiz_hail_ice: 5 };
+    g2.player.skillMods = { wiz_hail: "wiz_hail_blizzard" };
+    g2.player.modPts = { wiz_hail_blizzard: 5 };
     const n = stillMon(g2, { x: g2.player.x + 1.2, y: g2.player.y });
     const boss = stillMon(g2, { x: g2.player.x + 1.2, y: g2.player.y + 0.3 });
     boss.def = { ...boss.def, rank: "final", speed: 0 };
