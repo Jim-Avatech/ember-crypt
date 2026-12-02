@@ -7,7 +7,7 @@ import { BASE_BY_ID, QUALITY_COLOR, itemName, lookOf, makeItem, qualityOf } from
 import { ARTIFACTS, ARTIFACT_BY_ID, ARTIFACT_COLOR, SANCTUM_FLOOR as SANCTUM_FLOOR_R, type Theme, actDef } from "./data/acts";
 import { ELEM_COLOR, ELITE_MODS } from "./data/monsters";
 import type { Ally, Game, GroundItem, Monster, MonsterShot, Nova, Projectile } from "./game";
-import { ALTAR_RISE, PIERCE_COLOR, TOWER_PORTAL_AT, fmtDps } from "./game";
+import { ALTAR_RISE, DUMMY_ZONES, PIERCE_COLOR, TOWER_PORTAL_AT, dummyZoneOf, fmtDps } from "./game";
 /** v1.8.1: portal colors (rgb): the blue camp portal and the Endless Tower's violet-and-gold one */
 const PORTAL_COLORS = { glow: "80,150,255", edge: "170,215,255", swirl: "90,160,255", core: "30,70,170" };
 const TOWER_PORTAL_COLORS = { glow: "200,140,255", edge: "255,214,120", swirl: "180,110,255", core: "70,30,130" };
@@ -1715,33 +1715,42 @@ export class Renderer {
 
   // -------------------------------------------------------------- labels / hit tests (CSS px)
   /** Item labels (when shown); artifact labels always. */
-  /** v1.3: the training dummy's name and DPS meter (rolling DPS, total, hits; the last session's numbers stay up). */
+  /**
+   * v1.3 / v1.34: each dummy zone's name and DPS meter (rolling DPS, total, hits; the last session's numbers stay up).
+   * The single dummy keeps its own meter above it; the four-dummy group has its own, centred over the group.
+   */
   private drawDummyMeter(game: Game) {
-    const m = game.monsters.find((q) => q.dummy);
-    if (!m) return;
     const p = game.player;
-    if (Math.hypot(m.x - p.x, m.y - p.y) > 16) return;
-    const f = this.fctx;
-    const x = this.cx(m.x, m.y);
-    let y = this.cy(m.x, m.y) - 46 * this.ascale;
-    const mt = game.dummyMeter();
-    f.textAlign = "center";
-    f.lineWidth = 3;
-    f.strokeStyle = "rgba(0,0,0,.85)";
-    const text = (s: string, font: string, color: string) => {
-      f.font = font;
-      f.strokeText(s, x, y);
-      f.fillStyle = color;
-      f.fillText(s, x, y);
-    };
-    const y0 = y;
-    y = mt ? y0 - 30 * Math.min(1, this.ascale / 2.2) - 4 : y0;
-    text("Training Dummy", "bold 11px Georgia, 'Times New Roman', serif", "#d8c8a0");
-    if (!mt) return;
-    y = y0 - 14 * Math.min(1, this.ascale / 2.2);
-    text(`${mt.done ? "Last: " : ""}DPS ${fmtDps(mt.done ? mt.avg : mt.dps)}`, "bold 15px Georgia, 'Times New Roman', serif", mt.done ? "#c8b88a" : "#ffe08a");
-    y = y0;
-    text(`${mt.total.toLocaleString("en-US")} damage · ${mt.hits} hits · ${mt.secs.toFixed(1)}s`, "bold 10px system-ui, sans-serif", "#e8dcc0");
+    for (const zone of DUMMY_ZONES) {
+      const ms = game.monsters.filter((q) => q.dummy && dummyZoneOf(q) === zone);
+      if (!ms.length) continue;
+      const mx = ms.reduce((a, q) => a + q.x, 0) / ms.length;
+      const my = ms.reduce((a, q) => a + q.y, 0) / ms.length;
+      if (Math.hypot(mx - p.x, my - p.y) > 16) continue;
+      const f = this.fctx;
+      const x = this.cx(mx, my);
+      // anchor above the highest dummy of the zone on screen, so the text never covers a dummy
+      const top = Math.min(...ms.map((q) => this.cy(q.x, q.y)));
+      let y = top - 46 * this.ascale;
+      const mt = game.dummyMeter(zone);
+      f.textAlign = "center";
+      f.lineWidth = 3;
+      f.strokeStyle = "rgba(0,0,0,.85)";
+      const text = (s: string, font: string, color: string) => {
+        f.font = font;
+        f.strokeText(s, x, y);
+        f.fillStyle = color;
+        f.fillText(s, x, y);
+      };
+      const y0 = y;
+      y = mt ? y0 - 30 * Math.min(1, this.ascale / 2.2) - 4 : y0;
+      text(zone === "group" ? "Dummy Group" : "Training Dummy", "bold 11px Georgia, 'Times New Roman', serif", "#d8c8a0");
+      if (!mt) continue;
+      y = y0 - 14 * Math.min(1, this.ascale / 2.2);
+      text(`${mt.done ? "Last: " : ""}DPS ${fmtDps(mt.done ? mt.avg : mt.dps)}`, "bold 15px Georgia, 'Times New Roman', serif", mt.done ? "#c8b88a" : "#ffe08a");
+      y = y0;
+      text(`${mt.total.toLocaleString("en-US")} damage · ${mt.hits} hits · ${mt.secs.toFixed(1)}s`, "bold 10px system-ui, sans-serif", "#e8dcc0");
+    }
   }
 
   /** Names (and modifiers) over champions and uniques near the hero. */

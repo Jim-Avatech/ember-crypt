@@ -12,8 +12,8 @@ export const RES_LABEL: Record<(typeof RES_ORDER)[number], string> = { poison: "
 export const RES_CLASS: Record<(typeof RES_ORDER)[number], string> = { poison: "r-poison", light: "r-light", fire: "r-fire", cold: "r-cold" };
 export const MOD_TINT: Partial<Record<Mod["s"], string>> = { fres: "r-fire", cres: "r-cold", lres: "r-light", pres: "r-poison", ll: "lleech", ml: "mleech" };
 /** One item stat line: magic blue, or its resistance / leech colour (All Resistances gets a dot in each). */
-export function modLine(m: Mod): string {
+export function modLine(m: Mod, res?: string): string {
   if (m.s === "ares") return `<span class="mod rall">${esc(modText(m))} <i class="r-poison">●</i><i class="r-light">●</i><i class="r-fire">●</i><i class="r-cold">●</i></span>`;
   const t = MOD_TINT[m.s];
-  return `<span class="mod${t ? ` ${t}` : ""}">${esc(modText(m))}</span>`;
+  return `<span class="mod${t ? ` ${t}` : ""}">${esc(modText(m, res))}</span>`;
 }

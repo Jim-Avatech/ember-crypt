@@ -106,12 +106,14 @@ export const WIZ_MOD_REMAP: Record<string, string> = {
 /** v1.29 ultimates: a few seconds, no cooldown reduction */
 export const WIZ_ULT_CD = 5;
 export const famK = (l: number) => emberBoltK(l) * 0.55;
-export const famDur = (l: number) => 8 + 0.25 * Math.max(1, l);
+/** v1.34: Utility durations ×3 (were 8 + 0.25/lvl, 6 + 0.15/lvl, 6 + 0.15/lvl) */
+export const WIZ_UTIL_DUR_MUL = 3;
+export const famDur = (l: number) => WIZ_UTIL_DUR_MUL * (8 + 0.25 * Math.max(1, l));
 export const FAM_RATE = 0.9;
 export const wardAbsorb = (l: number) => Math.min(45, 22 + Math.max(1, l));
-export const wardDur = (l: number) => 6 + 0.15 * Math.max(1, l);
+export const wardDur = (l: number) => WIZ_UTIL_DUR_MUL * (6 + 0.15 * Math.max(1, l));
 export const wallDefPct = (l: number) => Math.min(35, 12 + Math.max(1, l));
-export const wallDur = (l: number) => 6 + 0.15 * Math.max(1, l);
+export const wallDur = (l: number) => WIZ_UTIL_DUR_MUL * (6 + 0.15 * Math.max(1, l));
 export const rainK = (l: number) => wizMeteorK(l) * 0.55;
 export const RAIN_DUR = 2.4;
 export const RAIN_R = 3.2;

@@ -10,6 +10,16 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.34",
+    title: "Wizard buffs, Arcane gear and a better DPS counter",
+    notes: [
+      "The training-dummy DPS counter now shows over the dummy group when you hit the group, and over the single dummy when you hit that one. Each keeps its own count, and both stay readable on a phone screen.",
+      "Wizard Utility buffs (Familiar, Energy Ward, Ice Wall) now show in the top buff bar with an icon and a countdown, like other classes' buffs.",
+      "Wizard Utility buffs last 3 times as long. Skill descriptions and the detail pane show the new durations. Damage values per hit are unchanged.",
+      "Gear +Mana now works for the Wizard: it adds to max Arcane and gives a little passive Arcane regen (+Mana / 45 per second; the Wizard has no base regen). Items show it as Arcane. +Mana can roll on Wizard drops again; mana leech and mana potions stay hidden for the Wizard.",
+    ],
+  },
+  {
     version: "1.33",
     title: "Wizard skill panel",
     notes: [

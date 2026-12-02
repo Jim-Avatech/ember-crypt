@@ -2129,3 +2129,4 @@ body.portrait #rotate {
 .kind-tag.light { color: var(--w-light); }
 .kind-tag.cold { color: var(--w-cold); }
 .sreq.bad { color: #ff5a4a; }
+.mod.arcane-regen { color: #d98cff; }

@@ -171,12 +171,12 @@ export const classTrees = (c: HeroClass): Tab[] => CLASS_TABS[c].filter((t) => t
 export interface RollCtx {
   baseId?: string;
   cls?: () => HeroClass;
-  /** v1.31: stats this class cannot use (mana / mana leech for a class that doesn't spend mana) */
+  /** v1.31: stats this class cannot use (mana leech for a class that doesn't spend mana; v1.34: +mana stays: it is +max Arcane) */
   skipStats?: Set<StatKey>;
 }
 
 function skipStatsFor(cls?: string): Set<StatKey> | undefined {
-  if (cls && (HERO_CLASSES as string[]).includes(cls) && !classUsesMana(cls as HeroClass)) return new Set<StatKey>(["mana", "ml"]);
+  if (cls && (HERO_CLASSES as string[]).includes(cls) && !classUsesMana(cls as HeroClass)) return new Set<StatKey>(["ml"]);
 }
 
 interface Pick {
@@ -382,7 +382,8 @@ export function rollDrop(mlvl: number, mf: number, boss: boolean, r: Rng = Math.
 export const catHasAffixes = (slot: string) => AFFIXES.some((a) => (a.cats as string[]).includes(slot));
 
 /** Tooltip text for one mod. */
-export function modText(m: Mod): string {
+/** `res`: v1.34 the name of the class resource +mana feeds (Wizard: "Arcane"), shown instead of "Mana" */
+export function modText(m: Mod, res?: string): string {
   switch (m.s) {
     case "edmg": return `+${m.v}% Enhanced Damage`;
     case "mindmg": return `+${m.v} to Minimum Damage`;
@@ -393,7 +394,7 @@ export function modText(m: Mod): string {
     case "vit": return `+${m.v} to Vitality`;
     case "ene": return `+${m.v} to Energy`;
     case "life": return `+${m.v} to Life`;
-    case "mana": return `+${m.v} to Mana`;
+    case "mana": return `+${m.v} to ${res ?? "Mana"}`;
     case "ll": return `${m.v}% Life Stolen per Hit`;
     case "ml": return `${m.v}% Mana Stolen per Hit`;
     case "frw": return `+${m.v}% Faster Run/Walk`;

@@ -7,7 +7,7 @@ import {
 } from "./data/items";
 import type { SaveData } from "./game";
 import { CLASS_NAME, CLASS_TABS, MAX_SKILL_LVL, SKILLS, SKILL_BY_ID, skillForMod, skillUnlockLevel, modUnlockLevel, treeUnlockLevel, SKILL_SLOTS, type Tab, TAB_NAMES, isBasic } from "./data/skills";
-import { NO_DUAL_MSG, AMAZON_SPEED, BUYBACK_MAX, CLASS_DEF, fmtDps, RESPEC_FREE, respecCost, SPELL_LEECH_PCT, type Game, type Stats, VENDOR_H, VENDOR_W, xpForLevel } from "./game";
+import { NO_DUAL_MSG, AMAZON_SPEED, BUYBACK_MAX, CLASS_DEF, fmtDps, RESPEC_FREE, respecCost, resourceRegenPerSec, SPELL_LEECH_PCT, type Game, type Stats, VENDOR_H, VENDOR_W, xpForLevel } from "./game";
 import { Input } from "./input";
 import { GRID_H, GRID_W, POT_STACK, STASH_H, STASH_W, overlapping, potQty, sizeOf } from "./inventory";
 import type { Settings } from "./save";
@@ -871,7 +871,7 @@ export class Ui {
         if (this.craftAt) {
           const err = g.craft(this.craftAt);
           if (err) this.toast(err);
-          else if (g.lastCraft) this.craftNew = { uid: g.lastCraft.uid, rows: g.lastCraft.added.map(modText), cost: g.lastCraft.cost };
+          else if (g.lastCraft) this.craftNew = { uid: g.lastCraft.uid, rows: g.lastCraft.added.map((m) => modText(m, g.hasResourceBar() ? g.resourceName() : undefined)), cost: g.lastCraft.cost };
         }
         break;
       }
@@ -1360,6 +1360,7 @@ export class Ui {
         <div class="kv"><span>Defense</span><b>${d.def}</b></div>
         <div class="kv"><span>Life</span><b>${Math.ceil(p.hp)} / ${d.maxHp}</b></div>
         <div class="kv"><span>${g.hasResourceBar() ? g.resourceName() : "Mana"}</span><b>${g.hasResourceBar() ? `${Math.round(p.resource ?? 0)} / ${g.resourceMax()}` : `${Math.ceil(p.mana)} / ${d.maxMana}`}</b></div>
+        ${g.hasResourceBar() && d.resRegen > 0 ? `<div class="kv"><span>${g.resourceName()} regen</span><b>${d.resRegen.toFixed(2)} / s</b></div>` : ""}
         <div class="kv"><span>Critical strike</span><b>${d.crit}%</b></div>
         <div class="kv resrow"><span>Resistances</span><b>${RES_ORDER.map((k) => `<i class="r-${k}" title="${RES_LABEL[k]}" aria-label="${RES_LABEL[k]} ${d.res[k]}%">${d.res[k]}%</i>`).join(" ")}</b></div>
         ${d.ll || (g.usesMana() && d.ml) ? `<div class="kv leechrow"><span>${g.usesMana() ? "Life · mana leech" : "Life leech"}</span><b><i class="lleech" title="Life leech">${d.ll}%</i>${g.usesMana() ? ` · <i class="mleech" title="Mana leech">${d.ml}%</i>` : ""}</b></div>
@@ -1422,8 +1423,11 @@ export class Ui {
       if (r.lvl) lines.push(`<span class="${g.player.level < r.lvl ? "bad" : ""}">Required Level: ${r.lvl}</span>`);
     }
     for (const m of it.mods ?? []) {
-      if (!g.usesMana() && (m.s === "mana" || m.s === "ml")) continue;
-      lines.push(modLine(m));
+      if (!g.usesMana() && m.s === "ml") continue;
+      // v1.34: a class resource (Wizard) takes the +mana: it shows as Arcane, with the passive regen it brings
+      const res = g.hasResourceBar() ? g.resourceName() : undefined;
+      lines.push(modLine(m, res));
+      if (res && m.s === "mana") lines.push(`<span class="mod arcane-regen">${esc(`+${resourceRegenPerSec(m.v, CLASS_DEF[g.player.cls].manaRegen ?? 1).toFixed(2)} ${res} per second (passive)`)}</span>`);
     }
     // v1.7.2: spells and skill effects leech at a reduced, uncapped rate; all leech is drained on elites / bosses / later acts
     const showMl = g.usesMana() && (it.mods ?? []).some((m) => m.s === "ml");

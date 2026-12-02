@@ -33,9 +33,8 @@ function wizard(level = 14, skills: Record<string, number> = { wiz_meteor: 6, wi
 
 describe("v1.33 release", () => {
   it("version, patch note on top, cache v70, save version unchanged, curves untouched, no v1.24", () => {
-    expect(GAME_VERSION).toBe("1.33");
-    expect(PATCH_NOTES[0].version).toBe("1.33");
-    const txt = PATCH_NOTES[0].notes.join(" ");
+    expect(GAME_VERSION).toMatch(/^1\.(33|3[4-9]|[4-9]\d)/);
+    const txt = PATCH_NOTES.find((n) => n.version === "1.33")!.notes.join(" ");
     expect(txt).toMatch(/Wizard/i);
     expect(txt).toMatch(/tabs/i);
     expect(txt).toMatch(/modifier/i);
@@ -43,7 +42,7 @@ describe("v1.33 release", () => {
     expect(txt).toMatch(/unchanged/i);
     expect(txt).not.toMatch(/1\.24/);
     expect(PATCH_NOTES.some((n) => n.version === "1.24")).toBe(false);
-    expect(swSrc).toMatch(/ember-crypt-shell-v70/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:70|7[1-9]|[89]\d)/);
     expect(SAVE_VERSION).toBe(7);
     expect(CURVE_HP0).toBe(0.44);
     expect(CURVE_HP_POW).toBe(1.3);

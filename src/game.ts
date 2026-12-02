@@ -31,7 +31,7 @@ import { Rng, chance, rand, randInt } from "./rng";
 import type { MetricCtx } from "./telemetry";
 import { FCR_CAP, SORC_IDS, type SpellBaseParts, castTimeFor, spellBaseParts, warmthRegen } from "./data/sorc";
 import { WIZ_IDS, WIZ_MOD_REMAP } from "./data/wizard";
-import { DAMAGE_SPELLS, type SorcBuffs, type SorcHost, type Spell, castSorc, spellDps, enchantBonus, sorcBlock, sorcDefPct, sorcOnHurt, updateSorc } from "./spells";
+import { DAMAGE_SPELLS, TIMED_SB_BUFFS, type SorcBuffs, type SorcHost, type Spell, castSorc, spellDps, enchantBonus, sorcBlock, sorcDefPct, sorcOnHurt, updateSorc } from "./spells";
 
 /** v0.9.1 drop rates: a normal monster drops an item 8.5% of the time (was 17%); a champion has a 50% chance of one item (was always 1). */
 /** v0.9.2: every monster (elites and bosses build on these) has +30% life and +25% damage. */
@@ -590,6 +590,9 @@ export interface Hand {
 export interface Derived {
   maxHp: number;
   maxMana: number;
+  /** v1.34: the class resource bar's max (Wizard Arcane: base + gear +mana) and its passive regen per second (0 without a bar) */
+  resMax: number;
+  resRegen: number;
   /** weapons in use: [main] or [main, off] when dual wielding */
   hands: Hand[];
   dual: boolean;
@@ -645,6 +648,13 @@ export const DUMMY_POS = TOWN_DUMMY;
 export const DUMMY_PACK_POS = TOWN_DUMMY_PACK;
 export const DUMMY_WINDOW = 5;
 export const DUMMY_IDLE_RESET = 4;
+/** v1.34: which dummy zone a hit counts for: the single dummy, or the four-dummy group behind the palisade */
+export type DummyZone = "main" | "group";
+export const DUMMY_ZONES: DummyZone[] = ["main", "group"];
+export const dummyZoneOf = (m: { home?: { x: number; y: number } | null; x: number; y: number }): DummyZone => {
+  const h = m.home ?? m;
+  return Math.hypot(h.x - DUMMY_POS.x, h.y - DUMMY_POS.y) < 1 ? "main" : "group";
+};
 export interface DummyMeter {
   /** rolling DPS over the last DUMMY_WINDOW seconds (or since the first hit, at least 1 s) */
   dps: number;
@@ -688,6 +698,8 @@ export const COMPARE_METRICS: { id: string; label: string; get: (d: Derived) => 
   { id: "def", label: "defense", get: (d) => d.def },
   { id: "life", label: "life", get: (d) => d.maxHp },
   { id: "mana", label: "mana", get: (d) => d.maxMana },
+  { id: "arcane", label: "Arcane", get: (d) => d.resMax },
+  { id: "arcane_regen", label: "Arcane regen", get: (d) => d.resRegen, digits: 2, unit: "/s" },
   { id: "str", label: "Strength", get: (d) => d.stats.str },
   { id: "dex", label: "Dexterity", get: (d) => d.stats.dex },
   { id: "vit", label: "Vitality", get: (d) => d.stats.vit },
@@ -734,6 +746,11 @@ export const VENDOR_W = 10;
 export const VENDOR_H = 10; // v1.0: room for bows, a spear and arrows
 export const BASE_STATS: Stats = { str: 30, dex: 20, vit: 25, ene: 10 };
 /** v1.0: per-class starting attributes and life/mana growth (D2 numbers) */
+/** mana (and, v1.34, the +mana part of a class resource) fills in this many seconds at 1× regen */
+export const MANA_REGEN_SECS = 45;
+/** v1.34: passive resource regen per second for `gearMana` points of +mana (0 with no gear: no base regen) */
+export const resourceRegenPerSec = (gearMana: number, mult = 1): number => (gearMana / MANA_REGEN_SECS) * mult;
+
 export const CLASS_DEF: Record<HeroClass, { stats: Stats; life: number; lifePerVit: number; mana: number; manaPerEne: number; lifePerLvl?: number; manaPerLvl?: number; manaRegen?: number; resource?: { name: string; max: number; color: string } }> = {
   barbarian: { stats: BASE_STATS, life: 55, lifePerVit: 4, mana: 10, manaPerEne: 1.5 },
   amazon: { stats: { str: 20, dex: 25, vit: 20, ene: 15 }, life: 50, lifePerVit: 3, mana: 15, manaPerEne: 1.5 },
@@ -1264,9 +1281,9 @@ export class Game {
   projectiles: Projectile[] = [];
   /** v1.3: the longest each timed effect has had since it started (the buff bar's full length) */
   private buffFull = new Map<string, number>();
-  /** v1.3: the training dummy's hits this session */
-  private dummyHits: { t: number; dmg: number }[] = [];
-  private dummySess: { start: number; last: number; total: number; hits: number } | null = null;
+  /** v1.3 / v1.34: the training dummies' hits this session, kept per zone (the single dummy and the 4-dummy group) */
+  private dummyHits: Record<DummyZone, { t: number; dmg: number }[]> = { main: [], group: [] };
+  private dummySess: Record<DummyZone, { start: number; last: number; total: number; hits: number } | null> = { main: null, group: null };
   /** v1.3: pierces this session (tests and the dummy) */
   pierces = 0;
   shots: MonsterShot[] = [];
@@ -2055,7 +2072,10 @@ export class Game {
     const boMul = p.buffs.bo > 0 ? 1 + boPct(this.buffLevel("battle_orders") || 1) / 100 : 1;
     const cd = CLASS_DEF[p.cls] ?? CLASS_DEF.barbarian;
     const maxHp = Math.round((cd.life + (s.vit - cd.stats.vit) * cd.lifePerVit + (p.level - 1) * (cd.lifePerLvl ?? 2) + g("life")) * boMul * (1 + stam / 100));
-    const maxMana = Math.round((cd.mana + (s.ene - cd.stats.ene) * cd.manaPerEne + (p.level - 1) * (cd.manaPerLvl ?? 1.5) + (this.usesMana() ? g("mana") : 0)) * boMul);
+    const maxMana = Math.round((cd.mana + (s.ene - cd.stats.ene) * cd.manaPerEne + (p.level - 1) * (cd.manaPerLvl ?? 1.5) + (this.usesMana() && !this.hasResourceBar() ? g("mana") : 0)) * boMul);
+    // v1.34: a class with a resource bar (Wizard) spends gear +mana on the bar: it adds to max Arcane and (as mana does) regenerates
+    const resMax = cd.resource ? cd.resource.max + g("mana") : 0;
+    const resRegen = cd.resource ? resourceRegenPerSec(g("mana"), cd.manaRegen ?? 1) : 0;
     const fl = this.skillLevel("frenzy");
     const gearIas = Math.min(60, g("ias"));
     const ias = (fl ? (p.frenzy.stacks * frenzyIas(fl)) / 100 : 0) + gearIas / 100;
@@ -2067,7 +2087,7 @@ export class Game {
     const bd = this.basicDps(hands, ias);
     return {
       dps: bd.dps, aps: bd.aps,
-      maxHp, maxMana, hands, dual: hands.length === 2,
+      maxHp, maxMana, resMax, resRegen, hands, dual: hands.length === 2,
       def: p.buffs.bers > 0 ? 0 : Math.round((armor + s.dex / 4) * (1 + defPct / 100)),
       speed: BASE_RUN * (1 + incSpeed(this.skillLevel("increased_speed")) / 100 + move + frw / 100) * (p.chillT > 0 ? 0.65 : 1),
       ias,
@@ -2146,10 +2166,8 @@ export class Game {
     const sbf = p.sb;
     if (sbf) {
       if (sbf.armorId) add(sbf.armorId, SKILL_BY_ID[sbf.armorId]?.name ?? "Armor", sbf.armor ?? 0, "buff");
-      add("energy_shield", "Energy Shield", sbf.es ?? 0, "buff");
-      add("enchant", "Enchant", sbf.ench ?? 0, "buff");
-      add("thunder_storm", "Thunder Storm", sbf.storm ?? 0, "buff");
-      add("blaze", "Blaze", sbf.blaze ?? 0, "buff");
+      // v1.34: one table for every timed self-buff (Sorceress and Wizard), so a new one shows up here by itself
+      for (const tb of TIMED_SB_BUFFS) add(tb.id, SKILL_BY_ID[tb.id]?.name ?? tb.id, sbf[tb.key] ?? 0, "buff");
       add("hydra", "Hydra", this.spells.reduce((a, sp) => (sp.k === "hydra" ? Math.max(a, sp.life - sp.t) : a), 0), "buff", { stacks: this.spells.filter((sp) => sp.k === "hydra").length });
     }
     add("chill", "Chilled", p.chillT, "ailment", { glyph: "❄" });
@@ -2172,36 +2190,51 @@ export class Game {
       m.xp = 0;
       m.dmgMin = m.dmgMax = 0;
     }
-    this.dummyHits = [];
-    this.dummySess = null;
+    this.dummyHits = { main: [], group: [] };
+    this.dummySess = { main: null, group: null };
   }
-  /** v1.3: the dummy took a hit: log it for the meter and heal it back to full (it never dies). */
+  /** v1.3: the dummy took a hit: log it for its zone's meter and heal it back to full (it never dies). */
   private dummyHit(m: Monster, dmg: number) {
     m.hp = m.maxHp;
     if (dmg <= 0) return;
+    const z = dummyZoneOf(m);
     const t = this.time;
-    if (!this.dummySess || t - this.dummySess.last > DUMMY_IDLE_RESET) {
-      this.dummySess = { start: t, last: t, total: 0, hits: 0 };
-      this.dummyHits = [];
+    let s = this.dummySess[z];
+    if (!s || t - s.last > DUMMY_IDLE_RESET) {
+      s = this.dummySess[z] = { start: t, last: t, total: 0, hits: 0 };
+      this.dummyHits[z] = [];
     }
-    this.dummySess.last = t;
-    this.dummySess.total += dmg;
-    this.dummySess.hits++;
-    this.dummyHits.push({ t, dmg });
-    while (this.dummyHits.length && this.dummyHits[0].t < t - DUMMY_WINDOW) this.dummyHits.shift();
+    s.last = t;
+    s.total += dmg;
+    s.hits++;
+    const hs = this.dummyHits[z];
+    hs.push({ t, dmg });
+    while (hs.length && hs[0].t < t - DUMMY_WINDOW) hs.shift();
   }
-  /** v1.3: the DPS meter over the dummy (null before the first hit). */
-  dummyMeter(): DummyMeter | null {
-    const s = this.dummySess;
+  private zoneMeter(z: DummyZone): DummyMeter | null {
+    const s = this.dummySess[z];
     if (!s) return null;
     const t = this.time;
     const done = t - s.last > DUMMY_IDLE_RESET;
     const end = done ? s.last : t;
     const secs = Math.max(0, end - s.start);
     const from = Math.max(s.start, end - DUMMY_WINDOW);
-    const recent = this.dummyHits.filter((h) => h.t >= from && h.t <= end).reduce((a, h) => a + h.dmg, 0);
+    const recent = this.dummyHits[z].filter((h) => h.t >= from && h.t <= end).reduce((a, h) => a + h.dmg, 0);
     const span = Math.max(1, Math.min(DUMMY_WINDOW, end - s.start));
     return { dps: recent / span, total: s.total, hits: s.hits, secs, avg: s.total / Math.max(1, secs), done };
+  }
+  /**
+   * v1.3 / v1.34: the DPS meter (null before the first hit). With a zone it is that zone's own meter (the single dummy or
+   * the group); with none it is the two zones combined (older callers and tests).
+   */
+  dummyMeter(zone?: DummyZone): DummyMeter | null {
+    if (zone) return this.zoneMeter(zone);
+    const ms = DUMMY_ZONES.map((z) => this.zoneMeter(z)).filter((x): x is DummyMeter => !!x);
+    if (!ms.length) return null;
+    if (ms.length === 1) return ms[0];
+    const total = ms.reduce((a, x) => a + x.total, 0);
+    const secs = Math.max(...ms.map((x) => x.secs));
+    return { dps: ms.reduce((a, x) => a + x.dps, 0), total, hits: ms.reduce((a, x) => a + x.hits, 0), secs, avg: total / Math.max(1, secs), done: ms.every((x) => x.done) };
   }
 
   /**
@@ -2420,7 +2453,9 @@ export class Game {
     // v0.8: slower natural regen (was full mana in 22 s, full life in 160 s)
     // v1.6: the per-class manaRegen multiplier (Sorceress 2×, class data), and Warmth adds to it
     const regen = (CLASS_DEF[p.cls]?.manaRegen ?? 1) * (1 + warmthRegen(this.skillLevel("warmth")) / 100);
-    p.mana = Math.min(d.maxMana, p.mana + (d.maxMana / 45) * regen * dt);
+    p.mana = Math.min(d.maxMana, p.mana + (d.maxMana / MANA_REGEN_SECS) * regen * dt);
+    // v1.34: the class resource (Arcane) regenerates only from gear (+mana), and shrinks to a lower max when gear comes off
+    if (d.resMax > 0) p.resource = Math.min(d.resMax, Math.max(0, (p.resource ?? 0) + d.resRegen * dt));
     p.hp = Math.min(d.maxHp, p.hp + (d.maxHp / 300) * (1 + stamRegen(this.skillLevel("increased_stamina")) / 100) * dt);
     if (p.healLeft > 0) {
       // potions heal over 1.5 s instead of half a second
@@ -5313,8 +5348,15 @@ export class Game {
   usesMana(): boolean {
     return classUsesMana(this.player.cls);
   }
+  /** v1.34: max of the class resource: its base plus the gear's +mana (the Wizard's +mana is +max Arcane) */
   resourceMax(): number {
-    return CLASS_DEF[this.player.cls]?.resource?.max ?? 0;
+    const r = CLASS_DEF[this.player.cls]?.resource;
+    return r ? r.max + this.gear("mana") : 0;
+  }
+  /** v1.34: passive resource regen per second: the same rule as mana (1/45 of the +mana per second, times the class multiplier); 0 base */
+  resourceRegen(): number {
+    const r = CLASS_DEF[this.player.cls]?.resource;
+    return r ? resourceRegenPerSec(this.gear("mana"), CLASS_DEF[this.player.cls].manaRegen ?? 1) : 0;
   }
   resourceName(): string {
     return CLASS_DEF[this.player.cls]?.resource?.name ?? "Arcane";

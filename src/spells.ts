@@ -99,6 +99,20 @@ export interface SorcBuffs {
   wstormCd?: number;
 }
 
+/**
+ * v1.34: every self-buff on `player.sb` that shows in the top buff bar with an icon and a countdown: the skill id (its
+ * glyph and name), and the SorcBuffs field holding the seconds left. A new timed self-buff only needs a row here.
+ */
+export const TIMED_SB_BUFFS: { id: string; key: "es" | "ench" | "storm" | "blaze" | "fam" | "ward" | "wall" }[] = [
+  { id: "energy_shield", key: "es" },
+  { id: "enchant", key: "ench" },
+  { id: "thunder_storm", key: "storm" },
+  { id: "blaze", key: "blaze" },
+  { id: "wiz_familiar", key: "fam" },
+  { id: "wiz_ward", key: "ward" },
+  { id: "wiz_ice_wall", key: "wall" },
+];
+
 /** what spells need from the game (game.ts passes itself) */
 export interface SorcHost {
   player: Player & { sb?: SorcBuffs };

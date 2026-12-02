@@ -253,7 +253,8 @@ describe("v1.31 Wizard mana is data-driven", () => {
 
     for (let i = 0; i < 80; i++) {
       const it = enchant(makeItem("helm", 20), "rare", () => Math.random(), "wizard");
-      expect((it.mods ?? []).some((m) => m.s === "mana" || m.s === "ml")).toBe(false);
+      // v1.34: +mana may roll for the Wizard (it is +max Arcane); mana leech never does
+      expect((it.mods ?? []).some((m) => m.s === "ml")).toBe(false);
     }
     const raw = wz.toSave();
     raw.player.mpPots = 7;
