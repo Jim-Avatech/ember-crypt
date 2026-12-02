@@ -20,9 +20,12 @@ import {
   meteorK, novaK, shiverDef, shiverK, type SpellBaseParts, staticPct, staticR, teleK, teleportRange, thunderDur, thunderK, thunderRate,
 } from "./data/sorc";
 import {
-  CINDER_CHILL, CINDER_FIRE_TAKEN, WIZ_CHAIN_NEXT, WIZ_CHAIN_RANGE, WIZ_ELEM, WIZ_METEOR_DELAY, WIZ_METEOR_R, WIZ_ORB_DUR, WIZ_ORB_R, WIZ_ORB_SPEED, WIZ_ORB_TICK,
-  emberBoltK, frostBoltChill, frostBoltK, sparkK, wizChainHits, wizChainK, wizMeteorBurnK, wizMeteorK, wizOrbChill, wizOrbDamp, wizOrbK,
+  CINDER_CHILL, CINDER_FIRE_TAKEN, FAM_RATE, HAIL_DUR, HAIL_R, HAIL_TICK, RAIN_DUR, RAIN_R, RAIN_TICK, STORM_DUR, STORM_R, STORM_RATE,
+  WIZ_CHAIN_NEXT, WIZ_CHAIN_RANGE, WIZ_ELEM, WIZ_METEOR_DELAY, WIZ_METEOR_R, WIZ_ORB_DUR, WIZ_ORB_R, WIZ_ORB_SPEED, WIZ_ORB_TICK,
+  emberBoltK, famDur, famK, frostBoltChill, frostBoltK, hailK, rainK, sparkK, stormK, wallDefPct, wallDur, wardAbsorb, wardDur,
+  wizChainHits, wizChainK, wizMeteorBurnK, wizMeteorK, wizOrbChill, wizOrbDamp, wizOrbK,
 } from "./data/wizard";
+import { SKILL_BY_ID } from "./data/skills";
 
 export type SpellElem = "fire" | "cold" | "light";
 export interface Missile {
@@ -62,7 +65,11 @@ export interface Hydra { k: "hydra"; x: number; y: number; t: number; life: numb
 export interface Wall { k: "wall"; x1: number; y1: number; x2: number; y2: number; t: number; life: number; dps: number; tick: number }
 /** a short-lived picture: Inferno's cone, a Thunder Storm strike, a teleport flash */
 export interface Flash { k: "cone" | "strike" | "blink"; x: number; y: number; ang: number; t: number; life: number; range: number }
-export type Spell = Missile | Meteor | Blizzard | Hydra | Wall | Flash | WizOrb;
+export interface StormField {
+  k: "stormfield"; x: number; y: number; t: number; life: number; tick: number; r: number; dps: number;
+  elem: SpellElem; chill?: number; freeze?: number; burn?: boolean; zap?: number; burnT?: number;
+}
+export type Spell = Missile | Meteor | Blizzard | Hydra | Wall | Flash | WizOrb | StormField;
 
 /** sorceress buffs (seconds left; armor = which of the three cold armors is up) */
 export interface SorcBuffs {
@@ -75,6 +82,16 @@ export interface SorcBuffs {
   blaze?: number;
   blazeX?: number;
   blazeY?: number;
+  /** v1.29 Wizard utility: seconds left */
+  fam?: number;
+  famCd?: number;
+  ward?: number;
+  wardAbsorb?: number;
+  wall?: number;
+  wallDef?: number;
+  /** short Thunderstorm (Wizard ultimate), separate from Sorceress Thunder Storm */
+  wstorm?: number;
+  wstormCd?: number;
 }
 
 /** what spells need from the game (game.ts passes itself) */
@@ -192,13 +209,13 @@ export function sorcBlock(g: SorcHost, id: string): string | null | "" {
 }
 
 /** the cast itself (at the release point of the cast animation) */
-const LASTING_SORC = new Set(["blaze", "enchant", "frozen_armor", "shiver_armor", "chilling_armor", "thunder_storm", "energy_shield", "hydra"]);
+const LASTING_SORC = new Set(["blaze", "enchant", "frozen_armor", "shiver_armor", "chilling_armor", "thunder_storm", "energy_shield", "hydra", "wiz_familiar", "wiz_ward", "wiz_ice_wall"]);
 export function castSorc(g: SorcHost, id: string, lvl: number) {
   const p = g.player;
   const b = sb(p);
   if (LASTING_SORC.has(id)) lvl = g.noteCast(id, lvl);
   const hit = (k: number) => spellHit(g, WIZ_ELEM[id] ?? SPELL_ELEM[id] ?? "fire", k);
-  const cd = SORC_COOLDOWN[id];
+  const cd = SORC_COOLDOWN[id] ?? SKILL_BY_ID[id]?.cool;
   if (cd) g.sorcCd[id] = g.time + cd;
   switch (id) {
     case "wiz_ember_bolt": {
@@ -280,8 +297,69 @@ export function castSorc(g: SorcHost, id: string, lvl: number) {
       g.events.sound("chill");
       return;
     }
+
+    case "wiz_familiar": {
+      b.fam = famDur(lvl);
+      b.famCd = 0.15;
+      g.rings.push({ x: p.x, y: p.y, t: 0, life: 0.45, radius: 1.1, color: "rgba(255,170,80," });
+      g.floatAt(p.x, p.y, "Familiar", ELEM_COLOR.fire, 13);
+      g.events.sound("shout");
+      return;
+    }
+    case "wiz_ward": {
+      const extra = g.modOn("wiz_ward", "wiz_ward_spark") ? 8 : 0;
+      b.ward = wardDur(lvl);
+      b.wardAbsorb = Math.min(45, wardAbsorb(lvl) + extra);
+      g.rings.push({ x: p.x, y: p.y, t: 0, life: 0.5, radius: 1.2, color: "rgba(120,160,255," });
+      g.floatAt(p.x, p.y, "Energy Ward", "#8ab0ff", 13);
+      g.events.sound("shout");
+      return;
+    }
+    case "wiz_ice_wall": {
+      b.wall = wallDur(lvl);
+      b.wallDef = wallDefPct(lvl);
+      g.rings.push({ x: p.x, y: p.y, t: 0, life: 0.5, radius: 1.3, color: "rgba(180,230,255," });
+      g.floatAt(p.x, p.y, "Ice Wall", ELEM_COLOR.cold, 13);
+      g.events.sound("chill");
+      return;
+    }
+    case "wiz_rain": {
+      const a = aimOf(g, 10);
+      const hell = g.modOn("wiz_rain", "wiz_rain_hell");
+      const dps = hit(rainK(lvl)) * (hell ? 1.2 : 1);
+      g.spells.push({
+        k: "stormfield", x: a.tx, y: a.ty, t: 0, life: RAIN_DUR, tick: 0.05, r: RAIN_R, dps, elem: "fire",
+        burn: true, burnT: hell ? 4 : 3,
+        zap: g.modOn("wiz_rain", "wiz_rain_tempest") ? dps * 0.4 : undefined,
+        chill: g.modOn("wiz_rain", "wiz_rain_sleet") ? 1.0 : undefined,
+      });
+      g.events.sound("nova");
+      return;
+    }
+    case "wiz_storm": {
+      b.wstorm = STORM_DUR;
+      b.wstormCd = 0.05;
+      g.floatAt(p.x, p.y, "Thunderstorm", ELEM_COLOR.light, 13);
+      g.events.sound("shout");
+      return;
+    }
+    case "wiz_hail": {
+      const a = aimOf(g, 10);
+      const dps = hit(hailK(lvl));
+      g.spells.push({
+        k: "stormfield", x: a.tx, y: a.ty, t: 0, life: HAIL_DUR, tick: 0.05, r: HAIL_R, dps, elem: "cold",
+        chill: 1.2,
+        burn: g.modOn("wiz_hail", "wiz_hail_cinder") || undefined,
+        burnT: 2,
+        zap: g.modOn("wiz_hail", "wiz_hail_storm") ? dps * 0.4 : undefined,
+        freeze: g.modOn("wiz_hail", "wiz_hail_ice") ? 0.6 : undefined,
+      });
+      g.events.sound("chill");
+      return;
+    }
     // ---------------- fire ----------------
     case "fire_bolt": {
+
       const a = aimOf(g, 10);
       missile(g, id, a.ax, a.ay, 11, 10, hit(fireBoltK(lvl)), "fire");
       g.events.sound("bolt");
@@ -543,7 +621,7 @@ export function updateSorc(g: SorcHost, dt: number) {
   const p = g.player;
   const b = p.sb;
   if (b) {
-    for (const k of ["armor", "es", "ench", "storm", "blaze"] as const) if (b[k]) b[k] = Math.max(0, b[k]! - dt);
+    for (const k of ["armor", "es", "ench", "storm", "blaze", "fam", "ward", "wall", "wstorm"] as const) if (b[k]) b[k] = Math.max(0, b[k]! - dt);
     if (b.storm && b.storm > 0) {
       b.stormCd = (b.stormCd ?? 0) - dt;
       if (b.stormCd <= 0) {
@@ -565,6 +643,46 @@ export function updateSorc(g: SorcHost, dt: number) {
         g.addPatch(p.x, p.y, 0.5, 3, spellHit(g, "fire", blazeK(lvl)), "fire");
         b.blazeX = p.x;
         b.blazeY = p.y;
+      }
+    }
+    if (b.fam && b.fam > 0 && !p.dead) {
+      b.famCd = (b.famCd ?? 0) - dt;
+      if (b.famCd <= 0) {
+        b.famCd += FAM_RATE;
+        const lvl = effectLvl(g, "wiz_familiar");
+        const cold = g.modOn("wiz_familiar", "wiz_fam_rime");
+        const light = g.modOn("wiz_familiar", "wiz_fam_arc");
+        const elem: SpellElem = cold ? "cold" : light ? "light" : "fire";
+        const m = g.nearestMonster(8, true);
+        if (m) {
+          const dx = m.x - p.x;
+          const dy = m.y - p.y;
+          const L = Math.hypot(dx, dy) || 1;
+          const dmg = spellHit(g, elem, famK(lvl));
+          const extra: Partial<Missile> = {};
+          if (cold) extra.chill = 1.0;
+          missile(g, "wiz_familiar", dx / L, dy / L, 11, 9, dmg, elem, extra);
+          if (g.modOn("wiz_familiar", "wiz_fam_cinder") && !cold) {
+            // burn is applied on hit in stepMissile via id; also tag here if we miss? on-hit below
+          }
+        }
+      }
+    }
+    if (b.wstorm && b.wstorm > 0) {
+      b.wstormCd = (b.wstormCd ?? 0) - dt;
+      if (b.wstormCd <= 0) {
+        const lvl = effectLvl(g, "wiz_storm");
+        const over = g.modOn("wiz_storm", "wiz_storm_over") ? 1.2 : 1;
+        const dmg = spellHit(g, "light", stormK(lvl)) * over;
+        const near = g.monsters.filter((m) => alive(m) && Math.hypot(m.x - p.x, m.y - p.y) < STORM_R && lineOfSight(g.level, p.x, p.y, m.x, m.y));
+        if (near.length) {
+          const m = near[Math.floor(Math.random() * near.length)];
+          g.spells.push({ k: "strike", x: m.x, y: m.y, ang: 0, t: 0, life: 0.35, range: 0 });
+          g.elemHit(m, roll(dmg), "light", { chill: g.modOn("wiz_storm", "wiz_storm_hail") ? 1.0 : undefined });
+          if (g.modOn("wiz_storm", "wiz_storm_wildfire")) g.applyBurn(m, (dmg * 0.2) / 2, 2);
+          g.events.sound("bolt");
+          b.wstormCd = STORM_RATE;
+        } else b.wstormCd = 0.2;
       }
     }
   }
@@ -689,6 +807,27 @@ export function updateSorc(g: SorcHost, dt: number) {
           }
           gone = true;
         }
+        break;
+      }
+      case "stormfield": {
+        s.tick -= dt;
+        if (s.tick <= 0) {
+          s.tick += s.elem === "fire" ? RAIN_TICK : HAIL_TICK;
+          const hitMs = [...g.monsters].filter((m) => alive(m) && Math.hypot(m.x - s.x, m.y - s.y) < s.r + m.def.radius);
+          for (const m of hitMs) {
+            g.elemHit(m, roll(s.dps), s.elem, { chill: s.chill, freeze: s.freeze, quiet: true });
+            if (s.burn) g.applyBurn(m, (s.dps * 0.25) / (s.burnT ?? 3), s.burnT);
+          }
+          if (s.zap && hitMs.length) {
+            const m = hitMs[Math.floor(Math.random() * hitMs.length)];
+            g.zap(s.x, s.y, m.x, m.y);
+            g.elemHit(m, roll(s.zap), "light", { quiet: true });
+          }
+        }
+        if (s.elem === "fire" && s.t >= s.life * 0.5 && s.t - dt < s.life * 0.5) g.addPatch(s.x, s.y, s.r * 0.55, s.burnT ?? 3, s.dps * 0.25, "fire");
+        const col = s.elem === "fire" ? "#ff8a2a" : s.elem === "cold" ? "#cfe8ff" : "#fff070";
+        if (Math.random() < dt * 28) g.spark(s.x + rand(-s.r, s.r), s.y + rand(-s.r, s.r), col, 1.3);
+        gone = s.t >= s.life;
         break;
       }
       default:
@@ -818,6 +957,9 @@ function stepMissile(g: SorcHost, q: Missile, dt: number): boolean {
             }
           }
         }
+        if (q.id === "wiz_familiar" && g.modOn("wiz_familiar", "wiz_fam_cinder") && q.elem === "fire") {
+          g.applyBurn(m, (q.dmg * 0.2) / 2, 2);
+        }
         if (q.knock && m.state !== "dead") {
           const l = Math.hypot(q.vx, q.vy) || 1;
           const kk = q.knock * (m.def.rank === "final" ? 0.12 : m.def.rank === "boss" ? 0.3 : 1);
@@ -838,9 +980,13 @@ function shard(g: SorcHost, from: Missile, ang: number) {
 /** defense % from her cold armor */
 export function sorcDefPct(g: SorcHost): number {
   const b = g.player.sb;
-  if (!b?.armor || !b.armorId) return 0;
-  const l = effectLvl(g, b.armorId);
-  return b.armorId === "frozen_armor" ? frozenArmorDef(l) : b.armorId === "shiver_armor" ? shiverDef(l) : chillingDef(l);
+  let n = 0;
+  if (b?.armor && b.armorId) {
+    const l = effectLvl(g, b.armorId);
+    n += b.armorId === "frozen_armor" ? frozenArmorDef(l) : b.armorId === "shiver_armor" ? shiverDef(l) : chillingDef(l);
+  }
+  if (b?.wall && b.wall > 0) n += b.wallDef ?? 0;
+  return n;
 }
 
 /**
@@ -868,6 +1014,32 @@ export function sorcOnHurt(g: SorcHost, dmg: number, how: "melee" | "missile" | 
       }
     }
   }
+  if (b.wall && b.wall > 0 && how === "melee" && from && alive(from)) {
+    const lvl = effectLvl(g, "wiz_ice_wall");
+    const glacier = g.modOn("wiz_ice_wall", "wiz_wall_glacier");
+    g.chillOrFreeze(from, glacier ? 1.6 : 1.0, glacier ? 0.9 : 0.6);
+    const sting = spellHit(g, "fire", emberBoltK(lvl)) * 0.3;
+    if (g.modOn("wiz_ice_wall", "wiz_wall_magma")) {
+      g.elemHit(from, roll(sting), "fire");
+      g.applyBurn(from, (sting * 0.2) / 2, 2);
+    }
+    if (g.modOn("wiz_ice_wall", "wiz_wall_storm")) g.elemHit(from, roll(sting), "light");
+  }
+  if (b.ward && b.ward > 0 && from && alive(from) && how !== "area") {
+    const lvl = effectLvl(g, "wiz_ward");
+    const sting = spellHit(g, "fire", emberBoltK(lvl)) * 0.3;
+    if (g.modOn("wiz_ward", "wiz_ward_ember")) {
+      g.elemHit(from, roll(sting), "fire");
+      g.applyBurn(from, (sting * 0.2) / 2, 2);
+    }
+    if (g.modOn("wiz_ward", "wiz_ward_spark")) g.elemHit(from, roll(sting), "light");
+    if (g.modOn("wiz_ward", "wiz_ward_frost")) g.chillOrFreeze(from, 1.2);
+  }
+  if (b.ward && b.ward > 0) {
+    const absorb = dmg * ((b.wardAbsorb ?? 0) / 100);
+    if (absorb >= 1) g.floatAt(p.x + 0.3, p.y - 0.3, `◍${Math.round(absorb)}`, "#8ab0ff", 11);
+    dmg = Math.max(0, dmg - absorb);
+  }
   if (b.es && b.es > 0 && p.mana > 0) {
     const share = esAbsorb(effectLvl(g, "energy_shield")) / 100;
     const absorb = Math.min(dmg * share, p.mana / ES_MANA_PER_LIFE);
@@ -886,7 +1058,7 @@ export function enchantBonus(g: Pick<SorcHost, "player" | "skillLevel" | "buffLe
 }
 
 /** skills that do damage on their own (for the character screen's spell DPS) */
-export const DAMAGE_SPELLS = ["wiz_ember_bolt", "wiz_spark", "wiz_frost_bolt", "wiz_meteor", "wiz_chain", "wiz_frost_orb", "fire_bolt", "inferno", "blaze", "fire_ball", "fire_wall", "meteor", "hydra", "ice_bolt", "frost_nova", "ice_blast", "glacial_spike", "blizzard", "frozen_orb", "charged_bolt", "telekinesis", "nova", "lightning", "chain_lightning", "thunder_storm"];
+export const DAMAGE_SPELLS = ["wiz_ember_bolt", "wiz_spark", "wiz_frost_bolt", "wiz_meteor", "wiz_chain", "wiz_frost_orb", "wiz_familiar", "wiz_rain", "wiz_storm", "wiz_hail", "fire_bolt", "inferno", "blaze", "fire_ball", "fire_wall", "meteor", "hydra", "ice_bolt", "frost_nova", "ice_blast", "glacial_spike", "blizzard", "frozen_orb", "charged_bolt", "telekinesis", "nova", "lightning", "chain_lightning", "thunder_storm"];
 
 /**
  * v1.6: single-target DPS of a spell at its current level, for the character screen: average damage that one monster
@@ -906,6 +1078,10 @@ export function spellDps(g: Pick<SorcHost, "player" | "skillLevel" | "castTime" 
     case "wiz_meteor": return (h(wizMeteorK(lvl)) + spellHit(g, "fire", wizMeteorBurnK(lvl)) * 3) / per;
     case "wiz_chain": return (h(wizChainK(lvl)) * (1 + (wizChainHits(lvl) - 1) * WIZ_CHAIN_NEXT)) / per / Math.max(1, wizChainHits(lvl));
     case "wiz_frost_orb": return (h(wizOrbK(lvl)) * (WIZ_ORB_DUR / WIZ_ORB_TICK)) / per;
+    case "wiz_familiar": return h(famK(lvl)) / Math.max(g.castTime(), FAM_RATE);
+    case "wiz_rain": return (h(rainK(lvl)) * (RAIN_DUR / RAIN_TICK)) / Math.max(g.castTime(), SKILL_BY_ID.wiz_rain.cool ?? 5);
+    case "wiz_storm": return (h(stormK(lvl)) * (STORM_DUR / STORM_RATE)) / Math.max(g.castTime(), SKILL_BY_ID.wiz_storm.cool ?? 5);
+    case "wiz_hail": return (h(hailK(lvl)) * (HAIL_DUR / HAIL_TICK)) / Math.max(g.castTime(), SKILL_BY_ID.wiz_hail.cool ?? 5);
     case "fire_bolt": return h(fireBoltK(lvl)) / per;
     case "inferno": return h(infernoK(lvl)) / per;
     case "blaze": return h(blazeK(lvl)) * 1;
@@ -934,7 +1110,7 @@ export function spellDps(g: Pick<SorcHost, "player" | "skillLevel" | "castTime" 
  * (hit, second, shard...). Null for skills that don't deal spell-base damage (buffs, Static Field, Teleport).
  */
 export const SPELL_K: Record<string, { k: (l: number) => number; per?: string }> = {
-  wiz_ember_bolt: { k: emberBoltK }, wiz_spark: { k: sparkK }, wiz_frost_bolt: { k: frostBoltK }, wiz_meteor: { k: wizMeteorK }, wiz_chain: { k: wizChainK }, wiz_frost_orb: { k: wizOrbK, per: "/s" },
+  wiz_ember_bolt: { k: emberBoltK }, wiz_spark: { k: sparkK }, wiz_frost_bolt: { k: frostBoltK }, wiz_meteor: { k: wizMeteorK }, wiz_chain: { k: wizChainK }, wiz_frost_orb: { k: wizOrbK, per: "/s" }, wiz_familiar: { k: famK, per: " per shot" }, wiz_rain: { k: rainK, per: " per wave" }, wiz_storm: { k: stormK, per: " per strike" }, wiz_hail: { k: hailK, per: " per wave" },
   fire_bolt: { k: fireBoltK }, inferno: { k: infernoK }, blaze: { k: blazeK, per: "/s" }, fire_ball: { k: fireBallK },
   fire_wall: { k: fireWallK, per: "/s" }, enchant: { k: enchantK, per: " per attack" }, meteor: { k: meteorK }, hydra: { k: hydraK, per: " per bolt" },
   ice_bolt: { k: iceBoltK }, frost_nova: { k: frostNovaK }, ice_blast: { k: iceBlastK }, shiver_armor: { k: shiverK, per: " per hit taken" },

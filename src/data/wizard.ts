@@ -54,6 +54,28 @@ const D = (d: Def): SkillDef => ({ prereq: [], kind: "active", cls: "wizard", ..
 export const CINDER_CHILL = 1.5;
 export const CINDER_FIRE_TAKEN = 0.15;
 
+/** v1.29 ultimates: a few seconds, no cooldown reduction */
+export const WIZ_ULT_CD = 5;
+export const famK = (l: number) => emberBoltK(l) * 0.55;
+export const famDur = (l: number) => 8 + 0.25 * Math.max(1, l);
+export const FAM_RATE = 0.9;
+export const wardAbsorb = (l: number) => Math.min(45, 22 + Math.max(1, l));
+export const wardDur = (l: number) => 6 + 0.15 * Math.max(1, l);
+export const wallDefPct = (l: number) => Math.min(35, 12 + Math.max(1, l));
+export const wallDur = (l: number) => 6 + 0.15 * Math.max(1, l);
+export const rainK = (l: number) => wizMeteorK(l) * 0.55;
+export const RAIN_DUR = 2.4;
+export const RAIN_R = 3.2;
+export const RAIN_TICK = 0.4;
+export const stormK = (l: number) => sparkK(l) * 0.7;
+export const STORM_DUR = 3.0;
+export const STORM_RATE = 0.5;
+export const STORM_R = 4.5;
+export const hailK = (l: number) => frostBoltK(l) * 0.5;
+export const HAIL_DUR = 2.4;
+export const HAIL_R = 3.2;
+export const HAIL_TICK = 0.4;
+
 export const WIZ_SKILLS: SkillDef[] = [
   // ---- Basic: single-target bolts that build the bar ----
   D({ id: "wiz_ember_bolt", name: "Ember Bolt", tab: "wbasic", reqLvl: 1, row: 0, col: 0, glyph: "☄",
@@ -135,25 +157,79 @@ export const WIZ_SKILLS: SkillDef[] = [
         effect: () => "Ticks can freeze; bosses and elites resist" }),
     ],
   }),
-  // ---- Utility (v1.29) ----
-  D({ id: "wiz_familiar", name: "Familiar", tab: "wutility", reqLvl: 1, row: 0, col: 0, glyph: "◇", implemented: false,
-    blurb: "An auto-firing familiar above your head. Coming in v1.29.",
+  // ---- Utility (v1.29): no Arcane cost ----
+  D({ id: "wiz_familiar", name: "Familiar", tab: "wutility", reqLvl: 1, row: 0, col: 0, glyph: "◇",
+    blurb: "An auto-firing familiar that stays close above your head. No Arcane cost.",
+    effect: (l) => `${famDur(l).toFixed(1)}s, a bolt every ${FAM_RATE}s`,
+    mods: [
+      M({ id: "wiz_fam_cinder", name: "Cinder", blurb: "The familiar's shots leave enemies burning.",
+        effect: () => "Shots apply a short burn" }),
+      M({ id: "wiz_fam_arc", name: "Arc", blurb: "The familiar hurls lightning instead of fire.",
+        effect: () => "Lightning bolts" }),
+      M({ id: "wiz_fam_rime", name: "Rime", blurb: "The familiar's shots are cold and only chill.",
+        effect: () => "Cold bolts, chill 1.0s (no freeze)" }),
+    ],
   }),
-  D({ id: "wiz_ward", name: "Energy Ward", tab: "wutility", reqLvl: 1, row: 0, col: 1, glyph: "✱", implemented: false,
-    blurb: "A ward that absorbs hits or strikes back. Coming in v1.29.",
+  D({ id: "wiz_ward", name: "Energy Ward", tab: "wutility", reqLvl: 1, row: 0, col: 1, glyph: "✱",
+    blurb: "A ward that absorbs a share of incoming hits. No Arcane cost.",
+    effect: (l) => `Absorbs ${wardAbsorb(l)}% of hits for ${wardDur(l).toFixed(1)}s`,
+    mods: [
+      M({ id: "wiz_ward_ember", name: "Ember", blurb: "Attackers take a fire sting and a short burn.",
+        effect: () => "Fire sting and burn" }),
+      M({ id: "wiz_ward_spark", name: "Spark", blurb: "The ward absorbs a little more and stings with lightning.",
+        effect: () => "+8% absorb (still capped) and a lightning sting" }),
+      M({ id: "wiz_ward_frost", name: "Frost", blurb: "Attackers are chilled.",
+        effect: () => "Chill 1.2s" }),
+    ],
   }),
-  D({ id: "wiz_ice_wall", name: "Ice Wall", tab: "wutility", reqLvl: 1, row: 0, col: 2, glyph: "▤", implemented: false,
-    blurb: "A wall that raises defense and chills attackers. Coming in v1.29.",
+  D({ id: "wiz_ice_wall", name: "Ice Wall", tab: "wutility", reqLvl: 1, row: 0, col: 2, glyph: "▤",
+    blurb: "A shell of ice that raises defense and chills attackers. No Arcane cost.",
+    effect: (l) => `+${wallDefPct(l)}% defense for ${wallDur(l).toFixed(1)}s; attackers are chilled`,
+    mods: [
+      M({ id: "wiz_wall_magma", name: "Magma", blurb: "Attackers also take fire damage and a short burn.",
+        effect: () => "Fire sting and burn" }),
+      M({ id: "wiz_wall_storm", name: "Storm", blurb: "Attackers also take a lightning sting.",
+        effect: () => "Lightning sting" }),
+      M({ id: "wiz_wall_glacier", name: "Glacier", blurb: "A deeper chill, and normal monsters can freeze longer. Bosses and elites resist a full freeze.",
+        effect: () => "Chill 1.6s; normals can freeze 0.9s" }),
+    ],
   }),
-  // ---- Ultimate (v1.29): short cooldown, every few seconds ----
-  D({ id: "wiz_rain", name: "Rain of Fire", tab: "wultimate", reqLvl: 1, row: 0, col: 0, glyph: "♨", implemented: false,
-    blurb: "A short-cooldown rain of fire. Coming in v1.29.",
+  // ---- Ultimate (v1.29): short cooldown, every few seconds, no Arcane cost ----
+  D({ id: "wiz_rain", name: "Rain of Fire", tab: "wultimate", reqLvl: 1, row: 0, col: 0, glyph: "♨", cool: WIZ_ULT_CD,
+    blurb: "A short-cooldown rain of fire that leaves enemies burning.",
+    effect: () => `${RAIN_DUR}s rain, radius ${RAIN_R} · ${WIZ_ULT_CD}s cooldown`,
+    mods: [
+      M({ id: "wiz_rain_hell", name: "Hellfire", blurb: "Heavier rain and longer burning ground.",
+        effect: () => "+20% tick damage and longer burn" }),
+      M({ id: "wiz_rain_tempest", name: "Tempest", blurb: "Each wave also throws a lightning zap.",
+        effect: () => "A lightning zap for 40% of the tick" }),
+      M({ id: "wiz_rain_sleet", name: "Sleet", blurb: "The rain chills whatever it hits.",
+        effect: () => "Chill 1.0s each tick" }),
+    ],
   }),
-  D({ id: "wiz_storm", name: "Thunderstorm", tab: "wultimate", reqLvl: 1, row: 0, col: 1, glyph: "⛈", implemented: false,
-    blurb: "A short-cooldown thunderstorm. Coming in v1.29.",
+  D({ id: "wiz_storm", name: "Thunderstorm", tab: "wultimate", reqLvl: 1, row: 0, col: 1, glyph: "⛈", cool: WIZ_ULT_CD,
+    blurb: "A short-cooldown storm that strikes nearby enemies with lightning.",
+    effect: () => `${STORM_DUR}s storm, a strike every ${STORM_RATE}s · ${WIZ_ULT_CD}s cooldown`,
+    mods: [
+      M({ id: "wiz_storm_wildfire", name: "Wildfire", blurb: "Strikes leave enemies burning.",
+        effect: () => "A short burn on each strike" }),
+      M({ id: "wiz_storm_over", name: "Overcharge", blurb: "The storm hits harder.",
+        effect: () => "+20% strike damage" }),
+      M({ id: "wiz_storm_hail", name: "Hailshot", blurb: "Strikes also chill.",
+        effect: () => "Chill 1.0s" }),
+    ],
   }),
-  D({ id: "wiz_hail", name: "Hail", tab: "wultimate", reqLvl: 1, row: 0, col: 2, glyph: "❅", implemented: false,
-    blurb: "A short-cooldown hailstorm. Coming in v1.29.",
+  D({ id: "wiz_hail", name: "Hail", tab: "wultimate", reqLvl: 1, row: 0, col: 2, glyph: "❅", cool: WIZ_ULT_CD,
+    blurb: "A short-cooldown hailstorm that chills a wide area.",
+    effect: () => `${HAIL_DUR}s hail, radius ${HAIL_R} · ${WIZ_ULT_CD}s cooldown`,
+    mods: [
+      M({ id: "wiz_hail_cinder", name: "Cinderhail", blurb: "The hail also leaves a short burn.",
+        effect: () => "A short burn each tick" }),
+      M({ id: "wiz_hail_storm", name: "Stormhail", blurb: "Each wave also throws a lightning zap.",
+        effect: () => "A lightning zap for 40% of the tick" }),
+      M({ id: "wiz_hail_ice", name: "Black Ice", blurb: "The hail can freeze normal monsters. Bosses and elites resist a full freeze.",
+        effect: () => "Can freeze normals 0.6s" }),
+    ],
   }),
 ];
 
@@ -165,5 +241,11 @@ export const WIZ_ELEM: Record<string, "fire" | "cold" | "light"> = {
   wiz_meteor: "fire",
   wiz_chain: "light",
   wiz_frost_orb: "cold",
+  wiz_familiar: "fire",
+  wiz_ward: "light",
+  wiz_ice_wall: "cold",
+  wiz_rain: "fire",
+  wiz_storm: "light",
+  wiz_hail: "cold",
 };
 

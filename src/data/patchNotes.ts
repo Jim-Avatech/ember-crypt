@@ -10,6 +10,14 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.29",
+    title: "Wizard Utility and Ultimates",
+    notes: [
+      "The Wizard's Utility skills are in: a familiar that fires from above your head, Energy Ward that absorbs hits, and Ice Wall that raises defense and chills attackers. They cost no Arcane. Each has fire, lightning and cold modifiers.",
+      "Ultimates are in too: Rain of Fire, Thunderstorm and Hail, each with three modifiers. They have a 5 second cooldown and no Arcane cost. Bosses and elites still resist a full freeze.",
+    ],
+  },
+  {
     version: "1.28",
     title: "Wizard modifiers",
     notes: [

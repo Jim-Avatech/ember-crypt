@@ -1961,7 +1961,7 @@ export class Game {
     if (isl) defPct += ironSkinDef(isl);
     if (p.buffs.shout > 0) defPct += shoutDef(this.buffLevel("shout") || 1);
     if (p.buffs.conc > 0) defPct += concDef(this.buffLevel("concentrate") || 1);
-    if (p.sb?.armor) defPct += sorcDefPct(this as unknown as SorcHost);
+    if (p.sb) defPct += sorcDefPct(this as unknown as SorcHost);
     const stam = stamLife(this.skillLevel("increased_stamina"));
     const boMul = p.buffs.bo > 0 ? 1 + boPct(this.buffLevel("battle_orders") || 1) / 100 : 1;
     const cd = CLASS_DEF[p.cls] ?? CLASS_DEF.barbarian;

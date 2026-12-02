@@ -443,7 +443,7 @@ export class Renderer {
     for (const q of game.shots) list.push({ d: q.x + q.y + 0.3, f: () => this.drawShot(q) });
     // v1.6 Sorceress spells (ground effects under everything, the rest sorted with the world)
     for (const sp of game.spells) {
-      if (sp.k === "blizzard" || sp.k === "wall" || sp.k === "cone" || sp.k === "blink") list.push({ d: -1e5, f: () => this.drawSpell(sp, game.time) });
+      if (sp.k === "blizzard" || sp.k === "stormfield" || sp.k === "wall" || sp.k === "cone" || sp.k === "blink") list.push({ d: -1e5, f: () => this.drawSpell(sp, game.time) });
       else if (sp.k === "missile" || sp.k === "hydra") list.push({ d: sp.x + sp.y + 0.3, f: () => this.drawSpell(sp, game.time) });
       else list.push({ d: 1e6, f: () => this.drawSpell(sp, game.time) });
     }
@@ -1042,6 +1042,39 @@ export class Renderer {
         ctx.fillRect(Math.round(sx + Math.cos(t) * 11), Math.round(sy0 - 4 - ((game.time * 14 + i * 9) % 26)), 1, 1);
       }
     }
+    const sb = p.sb;
+    if (!p.dead && sb) {
+      if (sb.fam && sb.fam > 0) {
+        const fx = sx + Math.cos(game.time * 2.2) * 7;
+        const fy = sy - 28 + Math.sin(game.time * 2.2) * 3;
+        const col = game.modOn("wiz_familiar", "wiz_fam_rime") ? ["rgba(220,245,255,0.95)", "rgba(110,190,255,0)"] : game.modOn("wiz_familiar", "wiz_fam_arc") ? ["rgba(255,255,220,0.95)", "rgba(230,230,80,0)"] : ["rgba(255,230,150,0.95)", "rgba(255,120,30,0)"];
+        const grd = ctx.createRadialGradient(fx, fy, 0, fx, fy, 8);
+        grd.addColorStop(0, col[0]);
+        grd.addColorStop(1, col[1]);
+        ctx.fillStyle = grd;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (sb.ward && sb.ward > 0) {
+        ctx.strokeStyle = `rgba(140,180,255,${0.4 + 0.2 * Math.sin(game.time * 5)})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy0 - 8, 16, 22, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      if (sb.wall && sb.wall > 0) {
+        ctx.strokeStyle = `rgba(190,230,255,${0.5 + 0.2 * Math.sin(game.time * 3)})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy0, 20, 10, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(210,240,255,0.25)";
+        ctx.beginPath();
+        ctx.ellipse(sx, sy0, 24, 12, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
     // frenzy glow under the feet
     if (p.frenzy.stacks > 0 && !p.dead) {
       this.ctx.fillStyle = `rgba(255,90,40,${0.12 + p.frenzy.stacks * 0.05})`;
@@ -1149,6 +1182,31 @@ export class Renderer {
           ctx.lineWidth = 1.4;
           ctx.beginPath();
           ctx.moveTo(px - 3, py - 8);
+          ctx.lineTo(px, py);
+          ctx.stroke();
+        }
+        break;
+      }
+      case "stormfield": {
+        const cx = this.ax(sp.x, sp.y);
+        const cy = this.ay(sp.x, sp.y);
+        const k = Math.min(1, (sp.life - sp.t) / 0.4, sp.t / 0.2);
+        const rx = sp.r * HW * 1.41;
+        const fire = sp.elem === "fire";
+        ctx.fillStyle = fire ? `rgba(255,90,30,${(0.18 * k).toFixed(2)})` : `rgba(150,200,255,${(0.16 * k).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rx, rx * 0.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        for (let i = 0; i < 26; i++) {
+          const a = i * 2.39996;
+          const rr = Math.sqrt(((i * 7) % 26 + 0.5) / 26) * rx;
+          const ph = (t * 1.6 + i * 0.137) % 1;
+          const px = cx + Math.cos(a) * rr - (1 - ph) * 8;
+          const py = cy + Math.sin(a) * rr * 0.5 - (1 - ph) * (fire ? 36 : 44);
+          ctx.strokeStyle = fire ? `rgba(255,200,80,${(0.9 * k).toFixed(2)})` : `rgba(220,240,255,${(0.9 * k).toFixed(2)})`;
+          ctx.lineWidth = fire ? 1.8 : 1.4;
+          ctx.beginPath();
+          ctx.moveTo(px - (fire ? 1 : 3), py - (fire ? 10 : 8));
           ctx.lineTo(px, py);
           ctx.stroke();
         }

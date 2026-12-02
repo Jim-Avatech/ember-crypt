@@ -95,7 +95,7 @@ describe("v1.25 Wizard shell", () => {
     expect(SKILL_BY_ID.wiz_meteor.implemented).toBe(true);
     expect(SKILL_BY_ID.wiz_meteor.resCost?.(1)).toBe(COMBAT_COST);
     expect(BURST_COST).toBe(COMBAT_COST);
-    expect(["wiz_familiar", "wiz_ward", "wiz_ice_wall", "wiz_rain", "wiz_storm", "wiz_hail"].every((id) => SKILL_BY_ID[id] && !SKILL_BY_ID[id].implemented)).toBe(true);
+    expect(["wiz_familiar", "wiz_ward", "wiz_ice_wall", "wiz_rain", "wiz_storm", "wiz_hail"].every((id) => !!SKILL_BY_ID[id])).toBe(true);
   });
 
   it("Arcane is build-and-spend: basics generate it, Burst spends it, it does not regen, mana potions do not fill it", () => {

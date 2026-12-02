@@ -65,9 +65,8 @@ describe("v1.27 release", () => {
 });
 
 describe("v1.27 Combat spenders", () => {
-  it("Meteor, Chain Lightning and Frost Orb are playable; Utility and Ultimates stay coming soon", () => {
+  it("Meteor, Chain Lightning and Frost Orb are playable", () => {
     for (const id of ["wiz_meteor", "wiz_chain", "wiz_frost_orb"]) expect(SKILL_BY_ID[id].implemented).toBe(true);
-    for (const id of ["wiz_familiar", "wiz_ward", "wiz_ice_wall", "wiz_rain", "wiz_storm", "wiz_hail"]) expect(SKILL_BY_ID[id].implemented).toBe(false);
     expect(SKILL_BY_ID.wiz_meteor.resCost?.(1)).toBe(COMBAT_COST);
     expect(SKILL_BY_ID.wiz_burst).toBeUndefined();
   });

@@ -24,6 +24,8 @@ export interface SkillDef {
   resGain?: (lvl: number) => number;
   /** resource spent to begin the skill */
   resCost?: (lvl: number) => number;
+  /** v1.29: shared skill cooldown in seconds (no cooldown reduction) */
+  cool?: number;
   /** one-line summary */
   blurb: string;
   /** effect text at a given skill level */
