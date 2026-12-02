@@ -6,7 +6,7 @@ import {
   isBow, isThrowing, offBlocked, itemDamage, itemDefense, itemName, itemPrice, itemReqs, qualityOf, sellPrice,
 } from "./data/items";
 import type { SaveData } from "./game";
-import { CLASS_NAME, CLASS_TABS, MAX_SKILL_LVL, SKILLS, SKILL_BY_ID, skillForMod, SKILL_SLOTS, type Tab, TAB_NAMES, isBasic } from "./data/skills";
+import { CLASS_NAME, CLASS_TABS, MAX_SKILL_LVL, SKILLS, SKILL_BY_ID, skillForMod, skillUnlockLevel, modUnlockLevel, treeUnlockLevel, SKILL_SLOTS, type Tab, TAB_NAMES, isBasic } from "./data/skills";
 import { NO_DUAL_MSG, AMAZON_SPEED, BUYBACK_MAX, CLASS_DEF, fmtDps, RESPEC_FREE, respecCost, SPELL_LEECH_PCT, type Game, type Stats, VENDOR_H, VENDOR_W, xpForLevel } from "./game";
 import { Input } from "./input";
 import { GRID_H, GRID_W, POT_STACK, STASH_H, STASH_W, overlapping, potQty, sizeOf } from "./inventory";
@@ -1739,7 +1739,12 @@ export class Ui {
     }
     if (this.selSkill && SKILL_BY_ID[this.selSkill]?.tab !== this.skillTab) this.selSkill = SKILLS.find((s) => s.tab === this.skillTab)!.id;
     const tabs = myTabs
-      .map((t) => `<button class="stab ${t === this.skillTab ? "on" : ""}" data-act="stree" data-tree="${t}">${TAB_NAMES[t]}</button>`)
+      .map((t) => {
+        const need = treeUnlockLevel(p.cls, t);
+        const locked = need > 1 && p.level < need;
+        const lvl = locked ? ` <span class="stab-lvl">Lv ${need}</span>` : "";
+        return `<button class="stab ${t === this.skillTab ? "on" : ""} ${locked ? "locked" : ""}" data-act="stree" data-tree="${t}">${TAB_NAMES[t]}${lvl}</button>`;
+      })
       .join("");
     const list = SKILLS.filter((s) => s.tab === this.skillTab);
     const CW = 33.33;
@@ -1780,10 +1785,12 @@ export class Ui {
           lvl && !g.hardLevel(s.id) && !isBasic(s.id) ? "granted" : "",
           !s.implemented ? "soon" : "",
           can.ok ? "can" : "",
-          p.level < s.reqLvl ? "locked" : "",
+          p.level < skillUnlockLevel(s) && !g.hardLevel(s.id) ? "locked" : "",
         ].join(" ");
+        const unlock = skillUnlockLevel(s);
+        const showNeed = p.level < unlock && !g.hardLevel(s.id);
         return `<button class="${cls}" style="left:${s.col * CW}%;top:${s.row * RH}%" data-act="skill" data-id="${s.id}">
-          <span class="sg">${s.glyph}</span>${lvl ? `<span class="sl">${lvl}</span>` : ""}<span class="sn">${esc(s.name)}</span>
+          <span class="sg">${s.glyph}</span>${lvl ? `<span class="sl">${lvl}</span>` : showNeed ? `<span class="sl need">Lv ${unlock}</span>` : ""}<span class="sn">${esc(s.name)}</span>
         </button>`;
       })
       .join("");
@@ -1846,19 +1853,23 @@ export class Ui {
         <div class="sblurb">${esc(s.blurb)}</div>
         ${s.implemented && s.effect ? `${lvl ? `<div class="seff">Now: ${esc(s.effect(lvl))}${dmgAt(lvl)}</div>` : ""}${lvl < MAX_SKILL_LVL ? `<div class="seff next">Next: ${esc(s.effect(lvl + 1))}${dmgAt(lvl + 1)}</div>` : ""}` : `<div class="seff soon">Coming soon</div>`}
         ${spellBaseLine}
-        <div class="sreq ${p.level < s.reqLvl ? "bad" : ""}">Required level: ${s.reqLvl}</div>
+        <div class="sreq ${p.level < skillUnlockLevel(s) ? "bad" : ""}">Required level: ${skillUnlockLevel(s)}</div>
         ${pre ? `<div class="sreq">${esc(pre)}</div>` : ""}
+        ${g.hardLevel(s.id) > 0 && p.level < skillUnlockLevel(s) ? `<div class="sreq">You already have points in this skill and can still use it. More points require level ${skillUnlockLevel(s)}.</div>` : ""}
         ${s.mods?.length && (p.skills[s.id] ?? 0) > 0 ? `<div class="smods"><div class="smods-h">Modifier (pick one)</div>
-          <div class="smods-hint">Tap <b>Learn</b> to spend a skill point and turn it on in combat. Extra points only make it stronger.</div>
+          <div class="smods-hint">The same-element option unlocks 6 levels after the skill, then the next element, then the third, 6 levels apart. Tap <b>Learn</b> to spend a skill point and turn it on in combat.</div>
           ${s.mods.map((m) => {
           const on = g.chosenMod(s.id) === m.id;
           const ml = p.modPts?.[m.id] ?? 0;
           const canM = g.canLearnMod(s.id, m.id);
           const live = on && ml > 0;
-          return `<div class="smod ${live ? "on live" : on ? "on" : ""}">
-            <button class="smod-pick" data-act="pickmod" data-skill="${s.id}" data-mod="${m.id}">${esc(m.name)}${ml ? ` · ${ml}` : ""}${live ? " · Active" : on ? " · selected" : ""}</button>
+          const mNeed = modUnlockLevel(s, m.id);
+          const mLocked = p.level < mNeed;
+          return `<div class="smod ${live ? "on live" : on ? "on" : ""} ${mLocked && ml <= 0 ? "locked" : ""}">
+            <button class="smod-pick" data-act="pickmod" data-skill="${s.id}" data-mod="${m.id}">${esc(m.name)}${ml ? ` · ${ml}` : ""}${live ? " · Active" : on ? " · selected" : ""}${mLocked ? ` · Lv ${mNeed}` : ""}</button>
             <span class="smod-b">${esc(m.blurb)}${m.effect && ml ? ` · ${esc(m.effect(ml, Math.max(1, lvl)))}` : ""}</span>
             ${on && ml <= 0 ? `<div class="smod-need">Not learned yet — tap Learn (1 skill point) or this does nothing in combat.</div>` : ""}
+            ${mLocked && ml > 0 ? `<div class="smod-need">You already have points in this modifier and it still works. More points require level ${mNeed}.</div>` : ""}
             <button class="gbtn slim ${on && ml <= 0 && canM.ok ? "hot" : ""}" data-act="learnmod" data-skill="${s.id}" data-mod="${m.id}" ${canM.ok ? "" : "disabled"}>${canM.ok ? (ml ? "Add point" : "Learn") : esc(canM.why ?? "")}</button>
             ${ml > 0 ? `<button class="gbtn dim slim" data-act="unmod" data-mod="${m.id}">−</button>` : ""}
           </div>`;

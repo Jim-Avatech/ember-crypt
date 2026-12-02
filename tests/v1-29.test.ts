@@ -81,7 +81,7 @@ describe("v1.29 Utility and Ultimates", () => {
   });
 
   it("Familiar auto-fires and costs no Arcane; a v7 save round-trips the buff pick", () => {
-    const g = wizard(24, { wiz_familiar: 10, wiz_ember_bolt: 5 });
+    const g = wizard(30, { wiz_familiar: 10, wiz_ember_bolt: 5 });
     g.goDungeon(1);
     const before = g.player.resource ?? 0;
     const m = stillMon(g, { x: g.player.x + 1.4, y: g.player.y });

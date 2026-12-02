@@ -60,15 +60,15 @@ function singleDummy(g: Game): Monster {
 
 describe("v1.31 release", () => {
   it("version, patch note on top, cache v68, save version unchanged, curves untouched, no v1.24", () => {
-    expect(GAME_VERSION).toBe("1.31");
-    expect(PATCH_NOTES[0].version).toBe("1.31");
-    const txt = PATCH_NOTES[0].notes.join(" ");
+    expect(GAME_VERSION).toMatch(/^1\.(31|[4-9]\d|[3-9]\d)/);
+    const note = PATCH_NOTES.find((n) => n.version === "1.31")!;
+    const txt = note.notes.join(" ");
     expect(txt).toMatch(/dummy/i);
     expect(txt).toMatch(/Learn/i);
     expect(txt).toMatch(/[Bb]urn/);
     expect(txt).not.toMatch(/1\.24/);
     expect(PATCH_NOTES.some((n) => n.version === "1.24")).toBe(false);
-    expect(swSrc).toMatch(/ember-crypt-shell-v68/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:68|69|[7-9]\d)/);
     expect(SAVE_VERSION).toBe(7);
     expect(CURVE_HP0).toBe(0.44);
     expect(CURVE_HP_POW).toBe(1.3);
@@ -218,7 +218,7 @@ describe("v1.31 learned modifiers in a real town game state", () => {
     expect(WIZ_SKILLS.every((s) => (s.mods ?? []).every((m) => cases.some((c) => c.mod === m.id)))).toBe(true);
 
     for (const c of cases) {
-      const g = wizard(24, { [c.skill]: 10 });
+      const g = wizard(36, { [c.skill]: 10 });
       g.goTown(true);
       learnMod(g, c.skill, c.mod);
       const pack = packDummies(g);
@@ -267,7 +267,7 @@ describe("v1.31 Wizard mana is data-driven", () => {
 
 describe("v1.31 modifier skill points are refunded", () => {
   it("learn, unlearn and relearn give the skill point back each time", () => {
-    const g = wizard(7, { wiz_ember_bolt: 2 });
+    const g = wizard(13, { wiz_ember_bolt: 2 });
     g.player.skillPoints = 5;
     const start = g.player.skillPoints;
     expect(g.learnMod("wiz_ember_bolt", "wiz_ember_arc")).toBe(true);
@@ -283,7 +283,7 @@ describe("v1.31 modifier skill points are refunded", () => {
   });
 
   it("unlearning the parent skill also refunds the modifier points on it", () => {
-    const g = wizard(7, { wiz_ember_bolt: 1 });
+    const g = wizard(13, { wiz_ember_bolt: 1 });
     g.player.skillPoints = 6;
     expect(g.learnMod("wiz_ember_bolt", "wiz_ember_arc")).toBe(true);
     expect(g.learnMod("wiz_ember_bolt", "wiz_ember_arc")).toBe(true);

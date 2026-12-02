@@ -10,6 +10,14 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.32",
+    title: "Wizard skill progression",
+    notes: [
+      "Wizard trees now unlock as you level: Basic at 1, Combat at 6, Utility at 12, Ultimates at 18. A skill's same-element modifier unlocks 6 levels later, then the next element, then the third, 6 levels apart (Basic 7 / 13 / 19, Combat 12 / 18 / 24, Utility 18 / 24 / 30, Ultimates 24 / 30 / 36). The cycle is fire, lightning, cold, starting at the skill's own element. Locked trees, skills and modifiers show the required level. Barbarian, Amazon and Sorceress trees are unchanged.",
+      "If you already have points in a Wizard skill or modifier that is now locked, you keep them and can still use them. You cannot add more points until you reach the required level.",
+    ],
+  },
+  {
     version: "1.31",
     title: "Town dummies, burn and clearer modifiers",
     notes: [

@@ -5,6 +5,10 @@ import { WIZ_SKILLS } from "./wizard";
 export type Tab = "combat" | "masteries" | "warcries" | "bow" | "passive" | "javelin" | "fire" | "cold" | "lightning" | "basic" | "wbasic" | "wcombat" | "wutility" | "wultimate";
 /** v1.0 hero classes (v1.6: the Sorceress; v1.25: the Wizard, a new class, not a Sorceress replacement) */
 export type HeroClass = "barbarian" | "amazon" | "sorceress" | "wizard";
+/** Fire / lightning / cold, used by skill modifiers (and a skill's own element). */
+export type SkillElem = "fire" | "light" | "cold";
+/** Cycle used when a class staggers modifier unlocks by element. */
+export const SKILL_ELEM_CYCLE: SkillElem[] = ["fire", "light", "cold"];
 export const CLASS_NAME: Record<HeroClass, string> = { barbarian: "Barbarian", amazon: "Amazon", sorceress: "Sorceress", wizard: "Wizard" };
 export const HERO_CLASSES: HeroClass[] = ["barbarian", "amazon", "sorceress", "wizard"];
 /** Data-driven: whether this class spends mana. A class with a replacement resource (Wizard / Arcane) is false. */
@@ -15,6 +19,54 @@ export const CLASS_USES_MANA: Record<HeroClass, boolean> = {
   wizard: false,
 };
 export const classUsesMana = (cls: HeroClass) => CLASS_USES_MANA[cls] !== false;
+
+/**
+ * v1.32: optional progression gates on a class. Unset classes (Barbarian, Amazon, Sorceress) keep
+ * today's behavior: only each skill's own required level and prerequisites apply.
+ *
+ * `modExtra` is used only when a class lists modifiers. The skill's same-element modifier
+ * unlocks `after` levels after the skill; each next element in `cycle` (wrapping) adds `step`.
+ */
+export interface ClassSkillGates {
+  trees: Partial<Record<Tab, number>>;
+  modExtra?: { after: number; step: number; cycle?: SkillElem[] };
+}
+
+export const CLASS_SKILL_GATES: Partial<Record<HeroClass, ClassSkillGates>> = {
+  wizard: {
+    trees: { wbasic: 1, wcombat: 6, wutility: 12, wultimate: 18 },
+    modExtra: { after: 6, step: 6, cycle: SKILL_ELEM_CYCLE },
+  },
+};
+
+/** Character level required to open this tree, or 0 if the class has no tree gate. */
+export function treeUnlockLevel(cls: HeroClass, tab: Tab): number {
+  return CLASS_SKILL_GATES[cls]?.trees[tab] ?? 0;
+}
+
+/** Character level required to spend the first (or a further) point in this skill. */
+export function skillUnlockLevel(skill: SkillDef): number {
+  const tree = skill.cls === "any" ? 0 : treeUnlockLevel(skill.cls, skill.tab);
+  return Math.max(skill.reqLvl, tree);
+}
+
+/**
+ * Character level required to spend a point in this modifier. Classes without `modExtra`
+ * have no extra modifier gate (the skill's own required level is enough).
+ * With `modExtra`, the same-element modifier unlocks at skill + after, then the next
+ * element in the cycle, then the third, each `step` levels later.
+ */
+export function modUnlockLevel(skill: SkillDef, modId: string): number {
+  const atSkill = skillUnlockLevel(skill);
+  const gates = skill.cls === "any" ? undefined : CLASS_SKILL_GATES[skill.cls];
+  if (!gates?.modExtra) return atSkill;
+  const mod = skill.mods?.find((m) => m.id === modId);
+  const cycle = gates.modExtra.cycle ?? SKILL_ELEM_CYCLE;
+  const start = skill.elem ? cycle.indexOf(skill.elem) : 0;
+  const mine = mod?.elem ? cycle.indexOf(mod.elem) : Math.max(0, skill.mods?.findIndex((m) => m.id === modId) ?? 0);
+  const offset = start < 0 || mine < 0 ? 0 : (mine - start + cycle.length) % cycle.length;
+  return atSkill + gates.modExtra.after + offset * gates.modExtra.step;
+}
 
 export interface SkillDef {
   id: string;
@@ -40,6 +92,8 @@ export interface SkillDef {
   effect?: (lvl: number) => string;
   /** v1.0: which class can learn it ("any" = basic attacks everyone has) */
   cls: HeroClass | "any";
+  /** v1.32: the skill's own element, used to order modifier unlocks when a class has modExtra */
+  elem?: SkillElem;
   /**
    * v1.27: optional modifiers for this skill. Shared (any class's skill may list them). The hero picks one
    * per skill and levels it with skill points.
@@ -53,6 +107,8 @@ export interface SkillModDef {
   name: string;
   blurb: string;
   effect?: (modLvl: number, skillLvl: number) => string;
+  /** v1.32: this option's element (fire / lightning / cold) */
+  elem?: SkillElem;
 }
 
 /** The modifier definition on a skill, or undefined. */

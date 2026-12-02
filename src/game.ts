@@ -23,7 +23,7 @@ import {
   iceArrowFreeze, immolationDmg, immolationDps, immolationDur, impaleAR, impaleDmg, innerSightDef, innerSightDur, jabAR, jabDmg, lightningBoltDmg,
   lightningStrikeDmg, lightningStrikeHits, magicArrowDmg, multiShotArrows, multiShotPer, strafeDur, penetrateAR, pierceChance, plagueDps, poisonJavDps,
   powerStrikeLight, slowMissilesDur, strafeArrows, strafeDmg, valkDmg, valkLife,
-  modOnSkill, skillForMod, classUsesMana,
+  modOnSkill, skillForMod, classUsesMana, skillUnlockLevel, modUnlockLevel,
 } from "./data/skills";
 import { type BagEntry, STASH_H, STASH_W, addItem, addPotions, findSpot, fits, moveItem, potQty, POT_STACK, sizeOf, stackPotions, takeOnePotion } from "./inventory";
 import { type Level, type Room, bfs, entranceStairs, exitStairs, generateLevel, generateTown, idx, isFloor, lineOfSight, TOWN_DUMMY, TOWN_DUMMY_PACK } from "./map";
@@ -2716,7 +2716,8 @@ export class Game {
     const lvl = this.hardLevel(id);
     if (!s.implemented) return { ok: false, why: "Coming soon" };
     if (lvl >= MAX_SKILL_LVL) return { ok: false, why: "Maxed" };
-    if (p.level < s.reqLvl) return { ok: false, why: `Requires level ${s.reqLvl}` };
+    const need = skillUnlockLevel(s);
+    if (p.level < need) return { ok: false, why: `Requires level ${need}` };
     if (lvl >= skillCap(p.level, s.reqLvl)) return { ok: false, why: `Next point at character level ${s.reqLvl + lvl}` };
     // v1.6.3: prerequisites need points (a skill only granted by gear doesn't open the tree, like D2)
     const missing = s.prereq.filter((q) => !this.hardLevel(q));
@@ -2777,6 +2778,8 @@ export class Game {
     if (cur && cur !== modId && (p.modPts?.[cur] ?? 0) > 0) return { ok: false, why: "Respec the other modifier first" };
     const lvl = p.modPts?.[modId] ?? 0;
     if (lvl >= MAX_SKILL_LVL) return { ok: false, why: "Maxed" };
+    const need = modUnlockLevel(s, modId);
+    if (p.level < need) return { ok: false, why: `Requires level ${need}` };
     if (lvl >= skillCap(p.level, s.reqLvl)) return { ok: false, why: `Next point at character level ${s.reqLvl + lvl}` };
     if (p.skillPoints <= 0) return { ok: false, why: "No skill points" };
     return { ok: true };

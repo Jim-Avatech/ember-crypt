@@ -923,6 +923,22 @@ body.portrait #rotate {
   background: #0c0906;
   color: #8a7858;
 }
+.stab.locked {
+  opacity: 0.72;
+}
+.stab-lvl {
+  display: inline-block;
+  margin-left: 4px;
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  color: #e8c56a;
+}
+.stab.locked .stab-lvl {
+  color: #f0c24a;
+}
+.smod.locked {
+  opacity: 0.75;
+}
 .stab.on {
   color: var(--gold2);
   border-color: #8a6a3a;
@@ -1019,6 +1035,13 @@ body.portrait #rotate {
 }
 .snode.locked:not(.soon) .sg {
   opacity: 0.6;
+}
+.snode .sl.need {
+  background: #4a3a18;
+  color: #f0c24a;
+  font-size: 8px;
+  min-width: 0;
+  padding: 1px 3px;
 }
 .snode.sel .sg {
   outline: 2px solid #fff;
