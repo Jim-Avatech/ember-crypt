@@ -396,6 +396,8 @@ export class Ui {
     $(r, "#btn-mp b").textContent = `${p.mpPots}`;
     $(r, "#btn-hp").classList.toggle("empty", p.hpPots === 0);
     $(r, "#btn-mp").classList.toggle("empty", p.mpPots === 0);
+    $(r, "#btn-mp").classList.toggle("hidden", !g.usesMana());
+    $(r, "#btn-mp").style.display = g.usesMana() ? "" : "none";
     $(r, "#btn-swap b").textContent = p.weaponSet === 1 ? "II" : "I";
     $(r, "#btn-swap").classList.toggle("cool", g.swapWait() > 0);
     $(r, "#btn-swap").classList.toggle("empty", !g.hasAltSet());
@@ -1351,7 +1353,7 @@ export class Ui {
         <div class="kv"><span>${g.hasResourceBar() ? g.resourceName() : "Mana"}</span><b>${g.hasResourceBar() ? `${Math.round(p.resource ?? 0)} / ${g.resourceMax()}` : `${Math.ceil(p.mana)} / ${d.maxMana}`}</b></div>
         <div class="kv"><span>Critical strike</span><b>${d.crit}%</b></div>
         <div class="kv resrow"><span>Resistances</span><b>${RES_ORDER.map((k) => `<i class="r-${k}" title="${RES_LABEL[k]}" aria-label="${RES_LABEL[k]} ${d.res[k]}%">${d.res[k]}%</i>`).join(" ")}</b></div>
-        ${d.ll || d.ml ? `<div class="kv leechrow"><span>Life · mana leech</span><b><i class="lleech" title="Life leech">${d.ll}%</i> · <i class="mleech" title="Mana leech">${d.ml}%</i></b></div>
+        ${d.ll || (g.usesMana() && d.ml) ? `<div class="kv leechrow"><span>${g.usesMana() ? "Life · mana leech" : "Life leech"}</span><b><i class="lleech" title="Life leech">${d.ll}%</i>${g.usesMana() ? ` · <i class="mleech" title="Mana leech">${d.ml}%</i>` : ""}</b></div>
         <div class="kv leechnote"><span>Spells &amp; skill effects leech at ${SPELL_LEECH_PCT}% of your leech</span><b>no cap</b></div>
         <div class="kv leechnote drainnote"><span>All leech is weaker on champions (75%), uniques (50%), bosses (33%) and act bosses (20%), and in later acts (II 75% · III 50% · IV 33%)</span></div>` : ""}
         ${d.gearIas || d.frw ? `<div class="kv"><span>Attack speed · run speed</span><b class="mod">+${d.gearIas}% · +${d.frw}%</b></div>` : ""}
@@ -1410,9 +1412,13 @@ export class Ui {
       if (r.dex) lines.push(`<span class="${st.dex < r.dex ? "bad" : ""}">Required Dexterity: ${r.dex}</span>`);
       if (r.lvl) lines.push(`<span class="${g.player.level < r.lvl ? "bad" : ""}">Required Level: ${r.lvl}</span>`);
     }
-    for (const m of it.mods ?? []) lines.push(modLine(m));
+    for (const m of it.mods ?? []) {
+      if (!g.usesMana() && (m.s === "mana" || m.s === "ml")) continue;
+      lines.push(modLine(m));
+    }
     // v1.7.2: spells and skill effects leech at a reduced, uncapped rate; all leech is drained on elites / bosses / later acts
-    if ((it.mods ?? []).some((m) => m.s === "ll" || m.s === "ml")) lines.push(`<span class="leechnote">Spells and skill effects leech at ${SPELL_LEECH_PCT}% of this, no cap. Champions, uniques, bosses and later acts resist all leech</span>`);
+    const showMl = g.usesMana() && (it.mods ?? []).some((m) => m.s === "ml");
+    if ((it.mods ?? []).some((m) => m.s === "ll") || showMl) lines.push(`<span class="leechnote">Spells and skill effects leech at ${SPELL_LEECH_PCT}% of this, no cap. Champions, uniques, bosses and later acts resist all leech</span>`);
     return lines.map((l) => `<div>${l}</div>`).join("");
   }
 
@@ -1583,7 +1589,7 @@ export class Ui {
     const g = this.game();
     const p = g.player;
     const cap = g.beltCap();
-    return `<div class="beltline">Belt: <span class="hpc">♥ ${p.hpPots}/${cap}</span> <span class="mpc">◆ ${p.mpPots}/${cap}</span><small>${p.equip.belt ? "" : " · equip a belt for more"}</small></div>`;
+    return `<div class="beltline">Belt: <span class="hpc">♥ ${p.hpPots}/${cap}</span>${g.usesMana() ? ` <span class="mpc">◆ ${p.mpPots}/${cap}</span>` : ""}<small>${p.equip.belt ? "" : " · equip a belt for more"}</small></div>`;
   }
 
   /** v1.9: the weapon set tabs (I | II): the active set is marked, the other one is edited the same way */
@@ -1842,14 +1848,18 @@ export class Ui {
         ${spellBaseLine}
         <div class="sreq ${p.level < s.reqLvl ? "bad" : ""}">Required level: ${s.reqLvl}</div>
         ${pre ? `<div class="sreq">${esc(pre)}</div>` : ""}
-        ${s.mods?.length && (p.skills[s.id] ?? 0) > 0 ? `<div class="smods"><div class="smods-h">Modifier (one, leveled with skill points)</div>${s.mods.map((m) => {
+        ${s.mods?.length && (p.skills[s.id] ?? 0) > 0 ? `<div class="smods"><div class="smods-h">Modifier (pick one)</div>
+          <div class="smods-hint">Tap <b>Learn</b> to spend a skill point and turn it on in combat. Extra points only make it stronger.</div>
+          ${s.mods.map((m) => {
           const on = g.chosenMod(s.id) === m.id;
           const ml = p.modPts?.[m.id] ?? 0;
           const canM = g.canLearnMod(s.id, m.id);
-          return `<div class="smod ${on ? "on" : ""}">
-            <button class="smod-pick" data-act="pickmod" data-skill="${s.id}" data-mod="${m.id}">${esc(m.name)}${ml ? ` · ${ml}` : ""}${on ? " ✓" : ""}</button>
+          const live = on && ml > 0;
+          return `<div class="smod ${live ? "on live" : on ? "on" : ""}">
+            <button class="smod-pick" data-act="pickmod" data-skill="${s.id}" data-mod="${m.id}">${esc(m.name)}${ml ? ` · ${ml}` : ""}${live ? " · Active" : on ? " · selected" : ""}</button>
             <span class="smod-b">${esc(m.blurb)}${m.effect && ml ? ` · ${esc(m.effect(ml, Math.max(1, lvl)))}` : ""}</span>
-            <button class="gbtn slim" data-act="learnmod" data-skill="${s.id}" data-mod="${m.id}" ${canM.ok ? "" : "disabled"}>${canM.ok ? (ml ? "Add point" : "Learn") : esc(canM.why ?? "")}</button>
+            ${on && ml <= 0 ? `<div class="smod-need">Not learned yet — tap Learn (1 skill point) or this does nothing in combat.</div>` : ""}
+            <button class="gbtn slim ${on && ml <= 0 && canM.ok ? "hot" : ""}" data-act="learnmod" data-skill="${s.id}" data-mod="${m.id}" ${canM.ok ? "" : "disabled"}>${canM.ok ? (ml ? "Add point" : "Learn") : esc(canM.why ?? "")}</button>
             ${ml > 0 ? `<button class="gbtn dim slim" data-act="unmod" data-mod="${m.id}">−</button>` : ""}
           </div>`;
         }).join("")}</div>` : ""}

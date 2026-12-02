@@ -10,6 +10,14 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.31",
+    title: "Town dummies, burn and clearer modifiers",
+    notes: [
+      "Camp has a second training yard: four dummies in a diamond, with a wall between them and the original dummy so you can test chains and area effects alone. Burn now shows orange damage numbers and flames for its full duration. Lightning arcs, frost, novas and the Wizard's Familiar and Ward are easier to see.",
+      "A skill modifier only works after you tap Learn and spend a skill point — picking it in the list is not enough. The skills panel says so. Taking a point out of a modifier now gives that skill point back; older saves that lost points this way get them restored on load. Wizards no longer see mana potions, mana leech or +mana (they use Arcane); existing potions stay in the save but stay hidden.",
+    ],
+  },
+  {
     version: "1.30",
     title: "Wizard modifier names",
     notes: [

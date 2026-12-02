@@ -199,8 +199,8 @@ function missile(g: SorcHost, id: string, ax: number, ay: number, speed: number,
 
 /** a burst of spell damage around a point */
 function blast(g: SorcHost, x: number, y: number, r: number, dmg: number, elem: SpellElem, o: { chill?: number; freeze?: number } = {}, ringColor?: string) {
-  g.rings.push({ x, y, t: 0, life: 0.45, radius: r, color: ringColor ?? (elem === "cold" ? "rgba(150,210,255," : elem === "light" ? "rgba(240,240,140," : "rgba(255,140,50,") });
-  for (let k = 0; k < 16; k++) g.spark(x + rand(-r, r) * 0.6, y + rand(-r, r) * 0.6, ELEM_COLOR[elem], 3);
+  g.rings.push({ x, y, t: 0, life: 0.7, radius: r, color: ringColor ?? (elem === "cold" ? "rgba(150,210,255," : elem === "light" ? "rgba(240,240,140," : "rgba(255,140,50,") });
+  for (let k = 0; k < 22; k++) g.spark(x + rand(-r, r) * 0.7, y + rand(-r, r) * 0.7, ELEM_COLOR[elem], 3.4);
   for (const m of [...g.monsters]) if (alive(m) && Math.hypot(m.x - x, m.y - y) < r + m.def.radius) g.elemHit(m, roll(dmg), elem, o);
 }
 
@@ -930,6 +930,7 @@ function stepMissile(g: SorcHost, q: Missile, dt: number): boolean {
     q.x += (q.vx * dt) / steps;
     q.y += (q.vy * dt) / steps;
     q.dist += (Math.hypot(q.vx, q.vy) * dt) / steps;
+    if (q.id === "wiz_familiar" && Math.random() < 0.45) g.spark(q.x, q.y, ELEM_COLOR[q.elem], 1.4);
     if (g.blocked(q.x, q.y, 0.05) || q.dist > q.range) {
       const bx = q.x - q.vx * 0.02;
       const by = q.y - q.vy * 0.02;

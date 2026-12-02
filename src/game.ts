@@ -23,10 +23,10 @@ import {
   iceArrowFreeze, immolationDmg, immolationDps, immolationDur, impaleAR, impaleDmg, innerSightDef, innerSightDur, jabAR, jabDmg, lightningBoltDmg,
   lightningStrikeDmg, lightningStrikeHits, magicArrowDmg, multiShotArrows, multiShotPer, strafeDur, penetrateAR, pierceChance, plagueDps, poisonJavDps,
   powerStrikeLight, slowMissilesDur, strafeArrows, strafeDmg, valkDmg, valkLife,
-  modOnSkill, skillForMod,
+  modOnSkill, skillForMod, classUsesMana,
 } from "./data/skills";
 import { type BagEntry, STASH_H, STASH_W, addItem, addPotions, findSpot, fits, moveItem, potQty, POT_STACK, sizeOf, stackPotions, takeOnePotion } from "./inventory";
-import { type Level, type Room, bfs, entranceStairs, exitStairs, generateLevel, generateTown, idx, isFloor, lineOfSight } from "./map";
+import { type Level, type Room, bfs, entranceStairs, exitStairs, generateLevel, generateTown, idx, isFloor, lineOfSight, TOWN_DUMMY, TOWN_DUMMY_PACK } from "./map";
 import { Rng, chance, rand, randInt } from "./rng";
 import type { MetricCtx } from "./telemetry";
 import { FCR_CAP, SORC_IDS, type SpellBaseParts, castTimeFor, spellBaseParts, warmthRegen } from "./data/sorc";
@@ -440,6 +440,10 @@ export interface Monster {
   freezeImmuneUntil?: number;
   /** v1.3: the camp's training dummy (never dies, never fights, gives nothing) */
   dummy?: boolean;
+  /** v1.31: where a dummy stands (pack dummies have their own home) */
+  home?: { x: number; y: number };
+  /** v1.31: leftover burn damage under 1, carried to the next tick so low-rate burns still land */
+  burnCarry?: number;
   sight?: { t: number; def: number };
 }
 
@@ -637,7 +641,8 @@ const avgHit = (h: Hand | undefined) => (h ? ((h.min + h.max) / 2) * (1 + h.dmgP
  * v1.3 camp training dummy: where it stands (open grass west of the campfire, off the paths), the rolling DPS window
  * (s) and how long without a hit before a session ends (its numbers stay up as "last" until the next hit).
  */
-export const DUMMY_POS = { x: 9.5, y: 17.5 };
+export const DUMMY_POS = TOWN_DUMMY;
+export const DUMMY_PACK_POS = TOWN_DUMMY_PACK;
 export const DUMMY_WINDOW = 5;
 export const DUMMY_IDLE_RESET = 4;
 export interface DummyMeter {
@@ -779,12 +784,58 @@ export interface SaveData {
   actsFrom?: number;
 }
 
+
+/** Skill points granted by character level. Every class starts with 1 at level 1 and gains 1 more on each level-up. */
+export function skillPointsEarned(level: number): number {
+  const lvl = Math.max(1, Math.min(99, Math.floor(Number(level) || 1)));
+  return lvl;
+}
+
+/** Hard points spent in skills plus modifiers (gear +skills do not count). */
+export function skillPointsAllocated(p: { skills?: Record<string, number>; modPts?: Record<string, number> }): number {
+  let n = 0;
+  for (const v of Object.values(p.skills ?? {})) n += Math.max(0, Math.floor(Number(v) || 0));
+  for (const v of Object.values(p.modPts ?? {})) n += Math.max(0, Math.floor(Number(v) || 0));
+  return n;
+}
+
+/**
+ * Return unspent skill points to (points earned for the level) minus (points in skills and modifiers).
+ * Only raises the pool, so a higher value is left alone. Safe to run on every load, every class.
+ */
+export function repairSkillPoints(p: { level: number; skillPoints: number; skills?: Record<string, number>; modPts?: Record<string, number> }): number {
+  const cur = Math.max(0, Math.floor(Number(p.skillPoints) || 0));
+  const expected = Math.max(0, skillPointsEarned(p.level) - skillPointsAllocated(p));
+  if (cur < expected) {
+    p.skillPoints = expected;
+    return expected - cur;
+  }
+  p.skillPoints = cur;
+  return 0;
+}
+
+/** Refund modifier points that no longer belong to a learned skill of this class (unknown id, other class, or the skill was removed). */
+export function refundOrphanMods(p: { cls?: HeroClass; skills?: Record<string, number>; skillPoints: number; skillMods?: Record<string, string>; modPts?: Record<string, number> }): number {
+  if (!p.modPts) return 0;
+  let back = 0;
+  for (const [mid, n] of Object.entries({ ...p.modPts })) {
+    const pts = Math.max(0, Math.floor(Number(n) || 0));
+    const s = skillForMod(mid);
+    const ok = !!s && s.cls !== "any" && (!p.cls || s.cls === p.cls) && (p.skills?.[s.id] ?? 0) > 0 && pts > 0;
+    if (ok) continue;
+    back += pts;
+    delete p.modPts[mid];
+  }
+  if (back) p.skillPoints = (Number(p.skillPoints) || 0) + back;
+  return back;
+}
+
 /**
  * Refund points from any skill the hero can't legally have under the current tree
  * (level too low, a prerequisite with no points, or a skill that no longer exists).
  * Repeats until stable, since refunding one skill can break a later one. Also clears hotbar slots.
  */
-export function refundSkills(p: Pick<Player, "level" | "skills" | "slots" | "skillPoints"> & { cls?: HeroClass }): { names: string[]; points: number } {
+export function refundSkills(p: Pick<Player, "level" | "skills" | "slots" | "skillPoints"> & { cls?: HeroClass; modPts?: Record<string, number>; skillMods?: Record<string, string> }): { names: string[]; points: number } {
   const names: string[] = [];
   let points = 0;
   for (let changed = true; changed; ) {
@@ -797,6 +848,14 @@ export function refundSkills(p: Pick<Player, "level" | "skills" | "slots" | "ski
       points += pts;
       names.push(def ? def.name : id);
       delete p.skills[id];
+      for (const m of def?.mods ?? []) {
+        const mp = Math.max(0, Math.floor(Number(p.modPts?.[m.id]) || 0));
+        if (mp) {
+          points += mp;
+          if (p.modPts) delete p.modPts[m.id];
+        }
+      }
+      if (p.skillMods) delete p.skillMods[id];
       changed = true;
     }
   }
@@ -1022,6 +1081,8 @@ function sanitizeV7(d: SaveData): SaveData {
         delete p.skills[id];
       }
     }
+  refundOrphanMods(p);
+  repairSkillPoints(p);
   // v1.6.3: loose potions in the backpack and stash merge into stacks (same count, fewer cells; nothing is lost)
   if (Array.isArray(p.bag)) stackPotions(p.bag);
   if (Array.isArray(p.stash)) stackPotions(p.stash);
@@ -1290,6 +1351,8 @@ export class Game {
       this.player.skillMods = this.player.skillMods && typeof this.player.skillMods === "object" ? this.player.skillMods : {};
       this.player.modPts = this.player.modPts && typeof this.player.modPts === "object" ? this.player.modPts : {};
       remapWizardMods(this.player);
+      refundOrphanMods(this.player);
+      repairSkillPoints(this.player);
       this.player.unclaimed = this.player.unclaimed ?? [];
       this.clearAmazonOffhand();
       this.fixHands();
@@ -1614,7 +1677,7 @@ export class Game {
     const lvl = Math.max(1, Math.round(mlvlOf(this.maxFloor) * 1.4));
     const add = (it: Item) => addItem(stock, it, VENDOR_W, VENDOR_H);
     add(makeItem("hp_potion"));
-    add(makeItem("mp_potion"));
+    if (this.usesMana()) add(makeItem("mp_potion"));
     // plain gear of every class near your level
     for (const id of ["sword", "axe", "mace", "great_sword", "quarterstaff", "throwing_knife", "throwing_axe", "javelin", "spear", "short_bow", "long_bow", "arrows", "armor", "helm", "shield", "gloves", "boots", "belt"]) add(makeItem(id, Math.max(1, lvl - 1 + Math.floor(r() * 3))));
     // a few magic pieces (Hilde never sells rares)
@@ -1992,7 +2055,7 @@ export class Game {
     const boMul = p.buffs.bo > 0 ? 1 + boPct(this.buffLevel("battle_orders") || 1) / 100 : 1;
     const cd = CLASS_DEF[p.cls] ?? CLASS_DEF.barbarian;
     const maxHp = Math.round((cd.life + (s.vit - cd.stats.vit) * cd.lifePerVit + (p.level - 1) * (cd.lifePerLvl ?? 2) + g("life")) * boMul * (1 + stam / 100));
-    const maxMana = Math.round((cd.mana + (s.ene - cd.stats.ene) * cd.manaPerEne + (p.level - 1) * (cd.manaPerLvl ?? 1.5) + g("mana")) * boMul);
+    const maxMana = Math.round((cd.mana + (s.ene - cd.stats.ene) * cd.manaPerEne + (p.level - 1) * (cd.manaPerLvl ?? 1.5) + (this.usesMana() ? g("mana") : 0)) * boMul);
     const fl = this.skillLevel("frenzy");
     const gearIas = Math.min(60, g("ias"));
     const ias = (fl ? (p.frenzy.stacks * frenzyIas(fl)) / 100 : 0) + gearIas / 100;
@@ -2010,7 +2073,7 @@ export class Game {
       ias,
       dmgMin: m.min, dmgMax: m.max, dmgPct: m.dmgPct, ar: m.ar, crit: m.crit, swing: m.speed / (1 + ias), weaponKind: m.kind,
       res: { fire: cap(g("fres") + all), cold: cap(g("cres") + all), light: cap(g("lres") + all), poison: cap(g("pres") + all) },
-      ll: g("ll"), ml: g("ml"), frw, gearIas, fcr: Math.min(FCR_CAP, g("fcr")), gf: g("gf"), mf: g("mf"), stats: s,
+      ll: g("ll"), ml: this.usesMana() ? g("ml") : 0, frw, gearIas, fcr: Math.min(FCR_CAP, g("fcr")), gf: g("gf"), mf: g("mf"), stats: s,
       sbase: spellBaseParts(p.level, s.ene, this.worn().map((it) => ({ baseId: it.baseId, ilvl: ilvlOf(it) }))).total,
     };
   }
@@ -2099,12 +2162,16 @@ export class Game {
     if (this.monsters.some((m) => m.dummy)) return;
     const base = MONSTERS.zombie;
     const def: MonsterDef = { ...base, name: "Training Dummy", blurb: "", speed: 0, dmgMin: 0, dmgMax: 0, def: 0, xp: 0, aggro: 0, radius: 0.36, pack: [1, 1], blood: "#c8a060", behavior: "melee", shot: undefined, specials: undefined };
-    const m = this.spawn("zombie", 1, DUMMY_POS.x, DUMMY_POS.y, -1, def); // level 1, defense 0: every attack lands 95% of the time
-    m.dummy = true;
-    m.hp = m.maxHp = 1_000_000;
-    m.defense = 0;
-    m.xp = 0;
-    m.dmgMin = m.dmgMax = 0;
+    const homes = [DUMMY_POS, ...DUMMY_PACK_POS];
+    for (const home of homes) {
+      const m = this.spawn("zombie", 1, home.x, home.y, -1, def); // level 1, defense 0: every attack lands 95% of the time
+      m.dummy = true;
+      m.home = { x: home.x, y: home.y };
+      m.hp = m.maxHp = 1_000_000;
+      m.defense = 0;
+      m.xp = 0;
+      m.dmgMin = m.dmgMax = 0;
+    }
     this.dummyHits = [];
     this.dummySess = null;
   }
@@ -2735,6 +2802,7 @@ export class Game {
     if (this.respecFunds() < cost) return { ok: false, why: `Needs ${cost.toLocaleString()} gold`, cost };
     return { ok: true, cost };
   }
+  /** Take one point out of a modifier; the skill point comes back to spend again. */
   unlearnMod(modId: string): string | null {
     const c = this.canUnlearnMod(modId);
     if (!c.ok) return c.why ?? "Can't";
@@ -2743,6 +2811,7 @@ export class Game {
     p.modPts = p.modPts ?? {};
     p.modPts[modId]--;
     if (p.modPts[modId] <= 0) delete p.modPts[modId];
+    p.skillPoints++;
     this.events.sound("gold");
     this.events.changed();
     return null;
@@ -3384,7 +3453,7 @@ export class Game {
     return ((h.min + h.max) / 2) * (1 + h.dmgPct / 100);
   }
   /** Elemental (non-weapon) damage: always hits; cold can slow or freeze. */
-  elemHit(m: Monster, dmg: number, elem: Elem, o: { chill?: number; freeze?: number; quiet?: boolean; noLeech?: boolean } = {}) {
+  elemHit(m: Monster, dmg: number, elem: Elem, o: { chill?: number; freeze?: number; quiet?: boolean; noLeech?: boolean; burn?: boolean } = {}) {
     if (m.state === "dead") return;
     if (m.state === "idle") this.aggroPack(m);
     const n = Math.max(1, Math.round(dmg * this.takenMul(m, elem)));
@@ -3395,8 +3464,10 @@ export class Game {
     m.lastHurt = this.time;
     if (m.dummy) this.dummyHit(m, n);
     this.chillOrFreeze(m, o.chill, o.freeze);
-    this.floatAt(m.x, m.y, `${n}`, ELEM_COLOR[elem], o.quiet ? 11 : 14);
-    if (!o.quiet) for (let i = 0; i < 4; i++) this.spark(m.x, m.y, ELEM_COLOR[elem], 2.5);
+    const col = o.burn ? "#ff6a18" : ELEM_COLOR[elem];
+    const size = o.burn ? 16 : o.quiet ? 11 : 14;
+    this.floatAt(m.x, m.y, `${n}`, col, size, o.burn ? 1.25 : 1);
+    if (!o.quiet || o.burn) for (let i = 0; i < (o.burn ? 3 : 4); i++) this.spark(m.x, m.y, col, o.burn ? 2.2 : 2.5);
     if (m.hp <= 0) this.kill(m);
   }
   /** v1.3: freeze resistance (0..FREEZE_RES_CAP) of a monster on this floor; see freezeResFor */
@@ -3409,7 +3480,6 @@ export class Game {
    * than a normal monster can be chain-frozen; act bosses are never hard-frozen, a freeze only chills them.
    */
   chillOrFreeze(m: Monster, chill?: number, freeze?: number) {
-    if (m.dummy) return;
     const res = this.freezeRes(m);
     const tier = freezeTier(m.def.rank, m.elite);
     if (chill) m.chillT = Math.max(m.chillT ?? 0, chill * (1 - res / 2));
@@ -3465,7 +3535,7 @@ export class Game {
     const n = Math.max(3, Math.round(Math.hypot(x2 - x1, y2 - y1) * 2));
     for (let i = 1; i < n; i++) pts.push({ x: x1 + ((x2 - x1) * i) / n + rand(-0.25, 0.25), y: y1 + ((y2 - y1) * i) / n + rand(-0.25, 0.25) });
     pts.push({ x: x2, y: y2 });
-    this.zaps.push({ pts, t: 0, life: 0.28 });
+    this.zaps.push({ pts, t: 0, life: 0.55 });
   }
   /** Charged Strike: small bolts that wander outward. */
   private chargedBolts(x: number, y: number, n: number, hand: Hand, skill: string) {
@@ -3529,9 +3599,19 @@ export class Game {
       const step = Math.min(BURN_TICK, m.burn.t);
       const dmg = m.burn.dps * step;
       m.burn.t -= BURN_TICK;
-      if (dmg >= 1) this.elemHit(m, dmg, "fire", { quiet: true });
-      if (Math.random() < 0.5) this.spark(m.x, m.y, ELEM_COLOR.fire, 1.3);
-      if (m.burn.t <= 0) m.burn = undefined;
+      m.burnCarry = (m.burnCarry ?? 0) + dmg;
+      const n = Math.floor(m.burnCarry);
+      if (n >= 1) {
+        m.burnCarry -= n;
+        this.elemHit(m, n, "fire", { noLeech: true, burn: true });
+      }
+      for (let i = 0; i < 2; i++) if (Math.random() < 0.7) this.spark(m.x, m.y, ELEM_COLOR.fire, 1.8);
+      if (m.burn.t <= 0) {
+        // leftover fraction still shows as a last tick if it rounds up
+        if ((m.burnCarry ?? 0) >= 0.5) this.elemHit(m, Math.max(1, Math.round(m.burnCarry!)), "fire", { noLeech: true, burn: true });
+        m.burn = undefined;
+        m.burnCarry = undefined;
+      }
     }
   }
   private updatePatches(dt: number) {
@@ -3767,6 +3847,7 @@ export class Game {
   }
 
   private hasMpPotion(): boolean {
+    if (!this.usesMana()) return false;
     const p = this.player;
     return p.mpPots > 0 || p.bag.some((q) => BASE_BY_ID[q.item.baseId].potion === "mp");
   }
@@ -4128,7 +4209,7 @@ export class Game {
         best.searched = true;
         p.action = { type: "cry", t: 0, dur: 0.35 };
         if (chance(findPotionChance(lvl) / 100)) {
-          this.dropAt(best.x, best.y, { item: makeItem(chance(0.7) ? "hp_potion" : "mp_potion") });
+          this.dropAt(best.x, best.y, { item: makeItem(chance(0.7) || !this.usesMana() ? "hp_potion" : "mp_potion") });
           this.events.sound("drop");
         } else {
           this.floatAt(best.x, best.y, "Nothing", "#aaa", 13);
@@ -4413,7 +4494,7 @@ export class Game {
       for (let i = 0; i < (final ? 5 : 3); i++) this.dropAt(m.x, m.y, { item: rollDrop(m.mlvl, mf + (final ? 50 : 0), true, Math.random, this.player.cls) });
       this.dropAt(m.x, m.y, { gold: this.goldAmount(randInt(40, 90) * m.mlvl * (final ? 2 : 1)) });
       this.dropAt(m.x, m.y, { item: makeItem("hp_potion") });
-      this.dropAt(m.x, m.y, { item: makeItem("mp_potion") });
+      this.dropAt(m.x, m.y, { item: makeItem(this.usesMana() ? "mp_potion" : "hp_potion") });
       this.events.sound("boss");
       this.events.bossKilled?.();
       this.mBoss(m);
@@ -4451,7 +4532,7 @@ export class Game {
       // v0.9.1: items 8.5% (was 17%); gold 20% and potions 9% unchanged
       if (r < ITEM_DROP) this.dropAt(m.x, m.y, { item: rollDrop(m.mlvl, mf, false, Math.random, this.player.cls) });
       else if (r < ITEM_DROP + 0.2) this.dropAt(m.x, m.y, { gold: this.goldAmount(randInt(3, 12) * m.mlvl) });
-      else if (r < ITEM_DROP + 0.29) this.dropAt(m.x, m.y, { item: makeItem(chance(0.7) ? "hp_potion" : "mp_potion") }); // v0.8: 9% (was 13%)
+      else if (r < ITEM_DROP + 0.29) this.dropAt(m.x, m.y, { item: makeItem(chance(0.7) || !this.usesMana() ? "hp_potion" : "mp_potion") }); // v0.8: 9% (was 13%)
     }
     // Fire Enchanted monsters burst into flame when they die
     if (m.mods?.includes("fire"))
@@ -4507,12 +4588,27 @@ export class Game {
     for (const m of this.monsters) {
       if (m.dummy) {
         // v1.3: the training dummy stands still and never fights; hits only wobble it
+        // v1.31: ailments are allowed to show (chill, freeze, slow, taken, damp) and wear off on real time
         m.flash = Math.max(0, m.flash - dt * 5);
         m.kx = m.ky = 0;
-        m.x = DUMMY_POS.x;
-        m.y = DUMMY_POS.y;
+        const home = m.home ?? DUMMY_POS;
+        m.x = home.x;
+        m.y = home.y;
         m.stunT = m.fearT = 0;
-        m.chillT = m.frozenT = 0;
+        if (m.chillT) m.chillT = Math.max(0, m.chillT - dt);
+        if (m.frozenT) m.frozenT = Math.max(0, m.frozenT - dt);
+        if (m.slow && m.slow.t > 0) {
+          m.slow.t = Math.max(0, m.slow.t - dt);
+          if (m.slow.t <= 0) m.slow = undefined;
+        }
+        if (m.taken && m.taken.t > 0) {
+          m.taken.t = Math.max(0, m.taken.t - dt);
+          if (m.taken.t <= 0) m.taken = undefined;
+        }
+        if (m.damp && m.damp.t > 0) {
+          m.damp.t = Math.max(0, m.damp.t - dt);
+          if (m.damp.t <= 0) m.damp = undefined;
+        }
         m.state = "idle";
         m.hp = m.maxHp;
         continue;
@@ -5169,6 +5265,11 @@ export class Game {
     } else if (g.item) {
       const b = BASE_BY_ID[g.item.baseId];
       if (b.potion) {
+        if (b.potion === "mp" && !this.usesMana()) {
+          this.events.toast("You don't use mana potions");
+          this.events.sound("nomana");
+          return false;
+        }
         // v1.6.3: a (stack of) potion(s) fills the belt first, then tops up backpack stacks, then new cells
         let n = potQty(g.item);
         const toBelt = Math.max(0, Math.min(n, this.beltCap() - (b.potion === "hp" ? p.hpPots : p.mpPots)));
@@ -5204,6 +5305,10 @@ export class Game {
   /** v1.25: does this class use a build-and-spend bar (not mana) under the hero? */
   hasResourceBar(): boolean {
     return !!CLASS_DEF[this.player.cls]?.resource;
+  }
+  /** Data-driven: false for classes that do not use mana (the Wizard). Hides mana potions, +mana and mana leech. */
+  usesMana(): boolean {
+    return classUsesMana(this.player.cls);
   }
   resourceMax(): number {
     return CLASS_DEF[this.player.cls]?.resource?.max ?? 0;
@@ -5751,6 +5856,7 @@ export class Game {
 
   /** v1.1: top the belt up with potions of this kind from the backpack (after drinking from the belt). */
   refillBelt(kind: "hp" | "mp") {
+    if (kind === "mp" && !this.usesMana()) return;
     const p = this.player;
     const cap = this.beltCap();
     while ((kind === "hp" ? p.hpPots : p.mpPots) < cap) {
@@ -5837,6 +5943,7 @@ export class Game {
     const b = BASE_BY_ID[e.item.baseId];
     if (p.gold < itemPrice(e.item)) return "Not enough gold";
     if (b.potion) {
+      if (b.potion === "mp" && !this.usesMana()) return "You don't use mana";
       if (b.potion === "hp" && p.hpPots < this.beltCap()) p.hpPots++;
       else if (b.potion === "mp" && p.mpPots < this.beltCap()) p.mpPots++;
       else if (addPotions(p.bag, b.id, 1, makeItem) > 0) return "Not enough room in your bag"; // v1.6.3: stacks
@@ -5868,6 +5975,7 @@ export class Game {
   usePotion(kind: "hp" | "mp") {
     const p = this.player;
     if (p.dead) return;
+    if (kind === "mp" && !this.usesMana()) return;
     if (this.potionWait(kind) > 0) return;
     if (kind === "hp" ? p.hpPots > 0 : p.mpPots > 0) {
       if (kind === "hp") p.hpPots--;
@@ -6108,8 +6216,8 @@ export class Game {
   }
 
   // ------------------------------------------------------------------ fx
-  floatAt(x: number, y: number, text: string, color: string, size: number) {
-    this.floaters.push({ x: x + rand(-0.15, 0.15), y, text, color, t: 0, life: 1.0, size });
+  floatAt(x: number, y: number, text: string, color: string, size: number, life = 1.0) {
+    this.floaters.push({ x: x + rand(-0.15, 0.15), y, text, color, t: 0, life, size });
   }
 
   private spark(x: number, y: number, color: string, speed: number) {

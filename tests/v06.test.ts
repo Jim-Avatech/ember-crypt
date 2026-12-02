@@ -45,7 +45,8 @@ describe("v4 migration refunds skills that no longer qualify", () => {
     const d = migrateSave(v3(18, { bash: 5, double_swing: 4, frenzy: 3 }, ["bash", "frenzy", null]))!;
     expect(d.v).toBe(SAVE_VERSION);
     expect(d.player.skills).toEqual({ bash: 5, double_swing: 4 });
-    expect(d.player.skillPoints).toBe(4);
+    // Frenzy's 3 points come back (1 unspent + 3), then v1.31 restores the pool to level 18 minus the 9 still spent
+    expect(d.player.skillPoints).toBe(9);
     expect(d.player.slots).toEqual(["bash", null, null]);
     expect(d.refundedSkills).toEqual(["Frenzy"]);
   });

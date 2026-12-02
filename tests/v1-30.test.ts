@@ -63,15 +63,15 @@ const APPROVED: Record<string, [string, string, string]> = {
 
 describe("v1.30 release", () => {
   it("version, patch note on top, cache v67, save version unchanged, curves untouched, no v1.24", () => {
-    expect(GAME_VERSION).toBe("1.30");
-    expect(PATCH_NOTES[0].version).toBe("1.30");
-    const txt = PATCH_NOTES[0].notes.join(" ");
+    expect(GAME_VERSION).toMatch(/^1\.(30|[3-9]\d)/);
+    const note = PATCH_NOTES.find((n) => n.version === "1.30")!;
+    const txt = note.notes.join(" ");
     expect(txt).toMatch(/Arc/i);
     expect(txt).toMatch(/Static Frost/i);
     expect(txt).toMatch(/Deep Freeze/i);
     expect(txt).not.toMatch(/1\.24/);
     expect(PATCH_NOTES.some((n) => n.version === "1.24")).toBe(false);
-    expect(swSrc).toMatch(/ember-crypt-shell-v67/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v6[7-9]/);
     expect(SAVE_VERSION).toBe(7);
     expect(CURVE_HP0).toBe(0.44);
     expect(CURVE_HP_POW).toBe(1.3);

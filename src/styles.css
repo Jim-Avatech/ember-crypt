@@ -1072,6 +1072,10 @@ body.portrait #rotate {
 .smod { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; margin: 2px 0; }
 .smod-pick { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); color: inherit; border-radius: 4px; padding: 1px 6px; font: inherit; font-size: 11px; }
 .smod.on .smod-pick { border-color: #d450ff; background: rgba(212,80,255,0.15); }
+.smods-hint { font-size: 11px; line-height: 1.25; opacity: 0.9; margin: 0 0 6px; }
+.smod-need { flex: 1 0 100%; font-size: 11px; color: #ffe08a; }
+.smod.live .smod-pick { border-color: #7dff9a; background: rgba(80,200,120,0.18); }
+#btn-mp.hidden { display: none !important; }
 .smod-b { flex: 1 1 120px; font-size: 10px; opacity: 0.85; }
 .gbtn.slim { padding: 2px 7px; font-size: 11px; min-height: 0; }
 

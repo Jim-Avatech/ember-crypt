@@ -7,6 +7,14 @@ export type Tab = "combat" | "masteries" | "warcries" | "bow" | "passive" | "jav
 export type HeroClass = "barbarian" | "amazon" | "sorceress" | "wizard";
 export const CLASS_NAME: Record<HeroClass, string> = { barbarian: "Barbarian", amazon: "Amazon", sorceress: "Sorceress", wizard: "Wizard" };
 export const HERO_CLASSES: HeroClass[] = ["barbarian", "amazon", "sorceress", "wizard"];
+/** Data-driven: whether this class spends mana. A class with a replacement resource (Wizard / Arcane) is false. */
+export const CLASS_USES_MANA: Record<HeroClass, boolean> = {
+  barbarian: true,
+  amazon: true,
+  sorceress: true,
+  wizard: false,
+};
+export const classUsesMana = (cls: HeroClass) => CLASS_USES_MANA[cls] !== false;
 
 export interface SkillDef {
   id: string;

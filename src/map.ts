@@ -553,6 +553,24 @@ export function lineOfSight(level: Level, x0: number, y0: number, x1: number, y1
 export const TOWN_W = 34;
 export const TOWN_H = 28;
 
+/** v1.3 / v1.31: single training dummy, west of the campfire. */
+export const TOWN_DUMMY = { x: 9.5, y: 17.5 };
+/** v1.31: four dummies in a diamond, south of a short wall, for AoE and chain tests. */
+export const TOWN_DUMMY_PACK = [
+  { x: 9.5, y: 21.3 },
+  { x: 11.1, y: 22.5 },
+  { x: 9.5, y: 23.7 },
+  { x: 7.9, y: 22.5 },
+] as const;
+/** v1.31: palisade between the single dummy and the pack; walk around it on the east (x >= 14). */
+export const TOWN_DUMMY_WALL = { y: 19, x0: 6, x1: 13 };
+
+function inDummyYard(x: number, y: number): boolean {
+  if (Math.hypot(x + 0.5 - TOWN_DUMMY.x, y + 0.5 - TOWN_DUMMY.y) < 2.4) return true;
+  if (y >= TOWN_DUMMY_WALL.y - 1 && y <= 25 && x >= 6 && x <= 13) return true;
+  return false;
+}
+
 /** The Rogue-camp style hub: a palisade, dirt paths, tents, a campfire, a trader and a waypoint. */
 export function generateTown(): Level {
   const rng = new Rng(20261124);
@@ -586,8 +604,12 @@ export function generateTown(): Level {
   place("tent", 24, 4, 3, 3);
   place("tent", 4, 20, 3, 3);
   place("tent", 25, 20, 3, 3);
-  for (const [x, y, k] of [[23, 7, "crate"], [27, 7, "barrel"], [7, 6, "barrel"], [7, 23, "crate"], [24, 22, "barrel"], [11, 12, "stump"]] as const)
+  for (const [x, y, k] of [[23, 7, "crate"], [27, 7, "barrel"], [7, 6, "barrel"], [6, 18, "crate"], [24, 22, "barrel"], [11, 12, "stump"]] as const)
     place(k, x, y);
+  // v1.31: a short palisade between the single dummy and the pack yard; leave x>=14 open so you can walk around.
+  // tiles=0 makes it solid (blocks walk and LOS). Do not set solidKind — that hides wall art as a prop footprint.
+  for (let x = TOWN_DUMMY_WALL.x0; x <= TOWN_DUMMY_WALL.x1; x++) tiles[idx(x, TOWN_DUMMY_WALL.y)] = 0;
+
   // trees along the palisade
   let n = 0;
   for (let tries = 0; tries < 400 && n < 26; tries++) {
@@ -596,6 +618,7 @@ export function generateTown(): Level {
     const nearEdge = x < 3 || y < 3 || x > TOWN_W - 4 || y > TOWN_H - 4;
     if (!nearEdge || !tiles[idx(x, y)] || art[idx(x, y)] >= 4) continue;
     if (Math.abs(x - 16.5) < 3 || Math.abs(y - 13.5) < 3) continue;
+    if (inDummyYard(x, y)) continue;
     place("tree", x, y);
     n++;
   }

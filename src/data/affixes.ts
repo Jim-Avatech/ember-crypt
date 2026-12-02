@@ -5,7 +5,7 @@
  * names only build magic item names ("Jagged Axe of the Fox") and never decide what rolls.
  */
 import { BASE_BY_ID, SORC_ITEM_BASES, type Item, type Mod, type Quality, type StatKey, makeItem, rollBase } from "./items";
-import { CLASS_NAME, CLASS_TABS, HERO_CLASSES, type HeroClass, SKILLS, SKILL_BY_ID, TAB_NAMES, type Tab, treeFitsBase } from "./skills";
+import { CLASS_NAME, CLASS_TABS, HERO_CLASSES, type HeroClass, SKILLS, SKILL_BY_ID, TAB_NAMES, type Tab, treeFitsBase, classUsesMana } from "./skills";
 
 export type Cat = "weapon" | "armor" | "helm" | "shield" | "orb" | "gloves" | "boots" | "belt" | "ring" | "amulet";
 type Range = [StatKey, number, number];
@@ -171,6 +171,12 @@ export const classTrees = (c: HeroClass): Tab[] => CLASS_TABS[c].filter((t) => t
 export interface RollCtx {
   baseId?: string;
   cls?: () => HeroClass;
+  /** v1.31: stats this class cannot use (mana / mana leech for a class that doesn't spend mana) */
+  skipStats?: Set<StatKey>;
+}
+
+function skipStatsFor(cls?: string): Set<StatKey> | undefined {
+  if (cls && (HERO_CLASSES as string[]).includes(cls) && !classUsesMana(cls as HeroClass)) return new Set<StatKey>(["mana", "ml"]);
 }
 
 interface Pick {
@@ -182,12 +188,14 @@ interface Pick {
  * v1.4: every (affix, tier) that can still roll on an item: right item type, tier level ≤ item level, and none of its
  * stats already on the item. One flat pool, uniform over affix tiers (as before v1.4, minus the side split).
  */
-function pool(cat: Cat, ilvl: number, taken: Set<StatKey>, baseId?: string): Pick[] {
+function pool(cat: Cat, ilvl: number, taken: Set<StatKey>, baseId?: string, skipStats?: Set<StatKey>): Pick[] {
   const out: Pick[] = [];
   for (const a of AFFIXES) {
     if (!a.cats.includes(cat)) continue;
     if (a.weapons && cat === "weapon" && !(baseId && a.weapons.has(baseId))) continue;
-    if ([...statsOf(a)].some((st) => taken.has(st))) continue;
+    const sts = [...statsOf(a)];
+    if (sts.some((st) => taken.has(st))) continue;
+    if (skipStats && sts.some((st) => skipStats.has(st))) continue;
     const times = a.lean && baseId && a.lean.bases.has(baseId) ? a.lean.mul : 1;
     for (const tier of a.tiers) if (tier.lvl <= ilvl) for (let i = 0; i < times; i++) out.push({ def: a, tier });
   }
@@ -216,7 +224,7 @@ export function rollMore(cat: Cat, ilvl: number, n: number, existing: Mod[], r: 
   const res: Rolled = { mods: [], aff: [], names: [] };
   const taken = new Set<StatKey>(existing.map((m) => m.s));
   for (let i = 0; i < n; i++) {
-    const pl = pool(cat, ilvl, taken, ctx.baseId);
+    const pl = pool(cat, ilvl, taken, ctx.baseId, ctx.skipStats);
     if (!pl.length) break;
     const pk = pl[Math.floor(r() * pl.length)];
     for (const st of statsOf(pk.def)) taken.add(st);
@@ -334,7 +342,7 @@ export function rareName(cat: Cat, r: Rng = Math.random) {
 export function enchant(it: Item, q: Quality, r: Rng = Math.random, cls?: string): Item {
   const cat = catOf(it.baseId);
   if (!cat || q === "normal") return it;
-  const rolled = rollAffixes(cat, it.ilvl ?? 1, q, r, () => skillPoolFor(it.baseId, r, cls), { baseId: it.baseId, cls: () => itemClassFor(it.baseId, r, cls) });
+  const rolled = rollAffixes(cat, it.ilvl ?? 1, q, r, () => skillPoolFor(it.baseId, r, cls), { baseId: it.baseId, cls: () => itemClassFor(it.baseId, r, cls), skipStats: skipStatsFor(cls) });
   if (!rolled.mods.length) return it;
   it.q = q;
   it.mods = rolled.mods;
@@ -438,7 +446,7 @@ export function craftAffix(it: Item, r: Rng = Math.random, cls?: string): { ok: 
   mergeDuplicateMods(it);
   const cat = catOf(it.baseId)!;
   const before = affixCount(it);
-  const rolled = rollMore(cat, it.ilvl ?? 1, 1, it.mods ?? [], r, () => skillPoolFor(it.baseId, r, cls), { baseId: it.baseId, cls: () => itemClassFor(it.baseId, r, cls) });
+  const rolled = rollMore(cat, it.ilvl ?? 1, 1, it.mods ?? [], r, () => skillPoolFor(it.baseId, r, cls), { baseId: it.baseId, cls: () => itemClassFor(it.baseId, r, cls), skipStats: skipStatsFor(cls) });
   if (!rolled.mods.length) return { ok: false, why: "No affix is left that can roll on this item at its level", added: [] };
   it.mods = [...(it.mods ?? []), ...rolled.mods];
   it.aff = [...(it.aff ?? []), ...rolled.aff];

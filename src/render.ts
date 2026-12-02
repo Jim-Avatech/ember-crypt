@@ -450,11 +450,18 @@ export class Renderer {
     list.sort((a, b) => a.d - b.d);
     for (const it of list) it.f();
 
-    // v1.0 lightning arcs
+    // v1.0 lightning arcs; v1.31: a brighter, thicker bolt that's easy to see on a phone
     for (const z of game.zaps) {
       const k = 1 - z.t / z.life;
       if (k <= 0 || z.pts.length < 2) continue;
-      for (const [w, c] of [[3, `rgba(120,160,255,${(0.35 * k).toFixed(2)})`], [1, `rgba(240,245,255,${k.toFixed(2)})`]] as const) {
+      ctx.save();
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      for (const [w, c] of [
+        [8, `rgba(80,130,255,${(0.35 * k).toFixed(2)})`],
+        [4, `rgba(170,210,255,${(0.85 * k).toFixed(2)})`],
+        [2, `rgba(255,255,255,${k.toFixed(2)})`],
+      ] as const) {
         ctx.strokeStyle = c;
         ctx.lineWidth = w;
         ctx.beginPath();
@@ -473,6 +480,7 @@ export class Renderer {
         }
         ctx.stroke();
       }
+      ctx.restore();
     }
     // particles
     for (const q of game.particles) {
@@ -1048,19 +1056,30 @@ export class Renderer {
         const fx = sx + Math.cos(game.time * 2.2) * 7;
         const fy = sy - 28 + Math.sin(game.time * 2.2) * 3;
         const col = game.modOn("wiz_familiar", "wiz_fam_frost") ? ["rgba(220,245,255,0.95)", "rgba(110,190,255,0)"] : game.modOn("wiz_familiar", "wiz_fam_spark") ? ["rgba(255,255,220,0.95)", "rgba(230,230,80,0)"] : ["rgba(255,230,150,0.95)", "rgba(255,120,30,0)"];
-        const grd = ctx.createRadialGradient(fx, fy, 0, fx, fy, 8);
+        const grd = ctx.createRadialGradient(fx, fy, 0, fx, fy, 12);
         grd.addColorStop(0, col[0]);
+        grd.addColorStop(0.45, col[0]);
         grd.addColorStop(1, col[1]);
         ctx.fillStyle = grd;
         ctx.beginPath();
-        ctx.arc(fx, fy, 8, 0, Math.PI * 2);
+        ctx.arc(fx, fy, 11, 0, Math.PI * 2);
         ctx.fill();
       }
       if (sb.ward && sb.ward > 0) {
-        ctx.strokeStyle = `rgba(140,180,255,${0.4 + 0.2 * Math.sin(game.time * 5)})`;
-        ctx.lineWidth = 1.5;
+        const pulse = 0.35 + 0.25 * Math.sin(game.time * 6);
+        ctx.fillStyle = `rgba(120,170,255,${0.12 + 0.08 * Math.sin(game.time * 5)})`;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy0 - 8, 18, 24, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = `rgba(180,210,255,${0.55 + pulse})`;
+        ctx.lineWidth = 2.5;
         ctx.beginPath();
         ctx.ellipse(sx, sy0 - 8, 16, 22, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = `rgba(240,250,255,${0.4 + pulse * 0.5})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy0 - 8, 20, 26, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
       if (sb.wall && sb.wall > 0) {
@@ -1142,17 +1161,22 @@ export class Renderer {
         const k = Math.min(1, sp.t / sp.delay);
         const gx = this.ax(sp.x, sp.y);
         const gy = this.ay(sp.x, sp.y);
-        ctx.strokeStyle = `rgba(255,120,40,${(0.35 + 0.5 * k).toFixed(2)})`;
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = `rgba(255,140,40,${(0.5 + 0.5 * k).toFixed(2)})`;
+        ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.ellipse(gx, gy, 2 * HW * 1.41 * k, HW * 1.41 * k, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = `rgba(255,230,140,${(0.35 * k).toFixed(2)})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(gx, gy, 2 * HW * 1.55 * k, HW * 1.55 * k, 0, 0, Math.PI * 2);
         ctx.stroke();
         const h = (1 - k) * 120;
         const mx = gx + (1 - k) * 50;
         const my = gy - h;
-        ctx.globalAlpha = 0.6;
-        ctx.strokeStyle = "#ff8a2a";
-        ctx.lineWidth = 5;
+        ctx.globalAlpha = 0.85;
+        ctx.strokeStyle = "#ffb040";
+        ctx.lineWidth = 7;
         ctx.lineCap = "round";
         ctx.beginPath();
         ctx.moveTo(mx + 18, my - 40);
@@ -1326,17 +1350,22 @@ export class Renderer {
     const cy = this.ay(pa.x, pa.y);
     const rx = pa.r * HW * 1.41;
     const fire = pa.elem === "fire";
-    ctx.fillStyle = fire ? `rgba(255,110,30,${(0.18 * k).toFixed(2)})` : `rgba(110,200,60,${(0.2 * k).toFixed(2)})`;
+    const cold = pa.elem === "cold";
+    ctx.fillStyle = fire ? `rgba(255,100,20,${(0.32 * k).toFixed(2)})` : cold ? `rgba(140,210,255,${(0.32 * k).toFixed(2)})` : `rgba(110,200,60,${(0.22 * k).toFixed(2)})`;
     ctx.beginPath();
     ctx.ellipse(cx, cy, rx, rx * 0.5, 0, 0, Math.PI * 2);
     ctx.fill();
-    const n = Math.round(pa.r * 9);
+    const n = Math.round(pa.r * (fire || cold ? 12 : 9));
     for (let i = 0; i < n; i++) {
       const a = i * 2.39996;
       const rr = Math.sqrt((i + 0.5) / n) * rx;
-      const h = fire ? ((t * 22 + i * 5) % 9) : ((t * 6 + i * 3) % 6);
-      ctx.fillStyle = fire ? (i % 3 ? `rgba(255,170,60,${(0.85 * k).toFixed(2)})` : `rgba(255,240,160,${(0.9 * k).toFixed(2)})`) : `rgba(150,230,90,${(0.6 * k).toFixed(2)})`;
-      ctx.fillRect(Math.round(cx + Math.cos(a) * rr), Math.round(cy + Math.sin(a) * rr * 0.5 - h), 1, fire ? 2 : 1);
+      const h = fire ? ((t * 22 + i * 5) % 11) : cold ? ((t * 10 + i * 3) % 7) : ((t * 6 + i * 3) % 6);
+      ctx.fillStyle = fire
+        ? (i % 3 ? `rgba(255,170,60,${(0.95 * k).toFixed(2)})` : `rgba(255,240,160,${k.toFixed(2)})`)
+        : cold
+          ? (i % 2 ? `rgba(210,240,255,${(0.95 * k).toFixed(2)})` : `rgba(150,210,255,${(0.85 * k).toFixed(2)})`)
+          : `rgba(150,230,90,${(0.6 * k).toFixed(2)})`;
+      ctx.fillRect(Math.round(cx + Math.cos(a) * rr), Math.round(cy + Math.sin(a) * rr * 0.5 - h), fire || cold ? 2 : 1, fire ? 3 : 2);
     }
   }
 
@@ -1477,16 +1506,37 @@ export class Renderer {
       ctx.fill();
     }
     if ((m.frozenT ?? 0) > 0 || (m.chillT ?? 0) > 0) {
-      // v1.0 cold: frozen solid (icy block) or chilled (blue tint)
+      // v1.0 cold: frozen solid (icy block) or chilled (blue tint); v1.31: stronger tint and frost motes
       const frozen = (m.frozenT ?? 0) > 0;
-      ctx.fillStyle = frozen ? "rgba(170,220,255,0.45)" : "rgba(110,170,255,0.22)";
-      ctx.fillRect(sx - Math.round(fr.c.width * 0.22), top + 3, Math.round(fr.c.width * 0.44), fr.ay - 3);
+      const hw = Math.round(fr.c.width * (frozen ? 0.28 : 0.24));
+      ctx.fillStyle = frozen ? "rgba(180,230,255,0.62)" : "rgba(110,190,255,0.4)";
+      ctx.fillRect(sx - hw, top + 2, hw * 2, fr.ay - 2);
+      if (frozen) {
+        ctx.strokeStyle = "rgba(230,250,255,0.85)";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(sx - hw, top + 2, hw * 2, fr.ay - 2);
+      }
+      const now = performance.now();
+      const motes = frozen ? 5 : 3;
+      for (let i = 0; i < motes; i++) {
+        const t = now / (frozen ? 140 : 220) + i * 1.4;
+        ctx.fillStyle = frozen ? "rgba(240,255,255,0.95)" : "rgba(190,230,255,0.85)";
+        ctx.fillRect(Math.round(sx + Math.cos(t) * (hw - 2)), Math.round(top + 4 + ((now / 80 + i * 7) % Math.max(8, fr.ay - 8))), 2, 2);
+      }
     }
     if (m.burn && m.burn.t > 0) {
-      // v1.26: burning (orange flicker that follows the monster)
-      const flicker = 0.22 + 0.12 * Math.abs(Math.sin(performance.now() / 90));
-      ctx.fillStyle = `rgba(255,110,30,${flicker})`;
-      ctx.fillRect(sx - Math.round(fr.c.width * 0.22), top + 3, Math.round(fr.c.width * 0.44), fr.ay - 3);
+      // v1.26 / v1.31: a hot orange wash plus rising flame licks
+      const now = performance.now();
+      const flicker = 0.38 + 0.2 * Math.abs(Math.sin(now / 70));
+      const hw = Math.round(fr.c.width * 0.26);
+      ctx.fillStyle = `rgba(255,90,20,${flicker})`;
+      ctx.fillRect(sx - hw, top + 2, hw * 2, fr.ay - 2);
+      for (let i = 0; i < 4; i++) {
+        const h = 4 + ((now / 40 + i * 11) % 10);
+        const x = Math.round(sx - 5 + i * 3 + Math.sin(now / 80 + i) * 1.5);
+        ctx.fillStyle = i % 2 ? "rgba(255,230,80,0.95)" : "rgba(255,140,30,0.9)";
+        ctx.fillRect(x, Math.round(top + 6 - h), 2, Math.round(h));
+      }
     }
     if (m.sight && m.sight.t > 0) {
       ctx.strokeStyle = "rgba(255,240,170,0.8)";
