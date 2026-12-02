@@ -10,6 +10,14 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.33",
+    title: "Wizard skill panel",
+    notes: [
+      "The Wizard's skill panel is laid out for a phone: tree tabs run down the left (Basic, Combat, Utility, Ultimates) and open like pages. Skills in each tab stack in rows, and each skill's three modifiers sit to its right as round fire, lightning or cold icons, in unlock order, with the name and required level underneath. The right column is a clean detail pane that shows how much damage the skill does now, what the next level adds, and the buttons to invest or remove a point.",
+      "Other classes keep the existing skill tree. Skill behavior and values are unchanged.",
+    ],
+  },
+  {
     version: "1.32",
     title: "Wizard skill progression",
     notes: [

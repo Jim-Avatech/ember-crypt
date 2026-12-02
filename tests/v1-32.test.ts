@@ -31,9 +31,10 @@ function wizard(level = 1, skills: Record<string, number> = {}) {
 
 describe("v1.32 release", () => {
   it("version, patch note on top, cache v69, save version unchanged, curves untouched, no v1.24", () => {
-    expect(GAME_VERSION).toBe("1.32");
-    expect(PATCH_NOTES[0].version).toBe("1.32");
-    const txt = PATCH_NOTES[0].notes.join(" ");
+    expect(GAME_VERSION).toMatch(/^1\.(32|[4-9]\d|[3-9]\d)/);
+    const note = PATCH_NOTES.find((n) => n.version === "1.32");
+    expect(note).toBeTruthy();
+    const txt = note!.notes.join(" ");
     expect(txt).toMatch(/Basic at 1/i);
     expect(txt).toMatch(/Combat at 6/i);
     expect(txt).toMatch(/Utility at 12/i);
@@ -42,7 +43,7 @@ describe("v1.32 release", () => {
     expect(txt).toMatch(/keep them|already have points/i);
     expect(txt).not.toMatch(/1\.24/);
     expect(PATCH_NOTES.some((n) => n.version === "1.24")).toBe(false);
-    expect(swSrc).toMatch(/ember-crypt-shell-v69/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:69|[7-9]\d)/);
     expect(SAVE_VERSION).toBe(7);
     expect(CURVE_HP0).toBe(0.44);
     expect(CURVE_HP_POW).toBe(1.3);

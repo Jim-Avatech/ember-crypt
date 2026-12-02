@@ -18,6 +18,7 @@ import { ACTS, ARTIFACTS, LEVELS_PER_ACT, SANCTUM_FLOOR, actDef, actOf, firstFlo
 import { MONSTERS } from "./data/monsters";
 import { SPELL_ELEM, SORC_IDS, casterSpellDmg } from "./data/sorc";
 import { SPELL_K, type SorcHost, masteryPct, spellDamageText } from "./spells";
+import { ELEM_ICON, ELEM_WORD, modsInUnlockOrder, modNext, modNow, skillNext, skillNow } from "./data/wizardPanel";
 
 const artUrl = new Map<string, string>();
 /** data: URL of an artifact icon (cached). */
@@ -151,6 +152,8 @@ export class Ui {
   openTab: PanelTab | null = null;
   private skillTab: Tab = "combat";
   private selSkill: string | null = "bash";
+  /** v1.33: selected Wizard modifier in the detail pane (display only; does not pick it). */
+  private selMod: string | null = null;
   private sel: Sel | null = null;
   private lastHud = "";
   private toastT = 0;
@@ -764,12 +767,18 @@ export class Ui {
       case "stree":
         this.skillTab = el.dataset.tree as Tab;
         this.selSkill = SKILLS.find((s) => s.tab === this.skillTab)!.id;
+        this.selMod = null;
         break;
       case "mainatk":
         g.setMainAtk(el.dataset.id || null);
         break;
       case "skill":
         this.selSkill = el.dataset.id!;
+        this.selMod = null;
+        break;
+      case "selmod":
+        this.selSkill = el.dataset.skill!;
+        this.selMod = el.dataset.mod!;
         break;
       case "learn":
         g.learn(el.dataset.id!);
@@ -1731,6 +1740,7 @@ export class Ui {
   private skillsHtml() {
     const g = this.game();
     const p = g.player;
+    if (p.cls === "wizard") return this.wizardSkillsHtml();
     // v1.0: your class's three trees plus the basic attacks
     const myTabs = CLASS_TABS[p.cls];
     if (!myTabs.includes(this.skillTab)) {
@@ -1888,6 +1898,153 @@ export class Ui {
       <div class="sdetail">
         <div class="spts ${p.skillPoints ? "has" : ""}">${p.skillPoints} skill point${p.skillPoints === 1 ? "" : "s"}</div>
         ${detail}
+      </div>`;
+  }
+
+
+  /** v1.33: Wizard-only skill panel. Other classes still use skillsHtml()'s tree grid. */
+  private wizardSkillsHtml() {
+    const g = this.game();
+    const p = g.player;
+    const myTabs = CLASS_TABS[p.cls];
+    if (!myTabs.includes(this.skillTab)) {
+      this.skillTab = myTabs[0];
+      this.selSkill = SKILLS.find((s) => s.tab === this.skillTab)!.id;
+      this.selMod = null;
+    }
+    if (this.selSkill && SKILL_BY_ID[this.selSkill]?.tab !== this.skillTab) {
+      this.selSkill = SKILLS.find((s) => s.tab === this.skillTab)!.id;
+      this.selMod = null;
+    }
+    const tabNames: Record<string, string> = { wbasic: "Basic", wcombat: "Combat", wutility: "Utility", wultimate: "Ultimates" };
+    const tabIndex = myTabs.indexOf(this.skillTab);
+    const pageEdge = tabIndex <= 0 ? "edge-first" : tabIndex >= myTabs.length - 1 ? "edge-last" : "edge-mid";
+    const tabs = myTabs
+      .map((t) => {
+        const need = treeUnlockLevel(p.cls, t);
+        const locked = need > 1 && p.level < need;
+        const on = t === this.skillTab;
+        return `<button type="button" class="wtree ${on ? "on" : ""} ${locked ? "locked" : ""}" data-act="stree" data-tree="${t}">
+          <span>${tabNames[t] ?? TAB_NAMES[t]}</span>
+          ${locked ? `<span class="lvl">Lv ${need}</span>` : ""}
+        </button>`;
+      })
+      .join("");
+    const list = SKILLS.filter((s) => s.tab === this.skillTab);
+    const rows = list
+      .map((s) => {
+        const hard = g.hardLevel(s.id);
+        const lvl = g.skillLevel(s.id);
+        const locked = p.level < skillUnlockLevel(s) && hard <= 0;
+        const can = g.canLearn(s.id);
+        const picked = this.selSkill === s.id && !this.selMod;
+        const rowOn = this.selSkill === s.id;
+        const badge = hard || lvl ? `<span class="sl">${lvl}</span>` : locked ? `<span class="sl need">Lv ${skillUnlockLevel(s)}</span>` : "";
+        const mods = modsInUnlockOrder(s)
+          .map((m) => {
+            const ml = p.modPts?.[m.id] ?? 0;
+            const need = modUnlockLevel(s, m.id);
+            const mLocked = p.level < need && ml <= 0;
+            const live = g.modOn(s.id, m.id);
+            const canM = g.canLearnMod(s.id, m.id);
+            const on = this.selSkill === s.id && this.selMod === m.id;
+            const rank = ml ? `<span class="sl">${ml}</span>` : "";
+            return `<button type="button" class="wmod ${m.elem ?? ""} ${mLocked ? "locked" : ""} ${live ? "live" : ""} ${canM.ok && !live ? "can" : ""} ${on ? "on" : ""}" data-act="selmod" data-skill="${s.id}" data-mod="${m.id}">
+              <span class="ico">${ELEM_ICON[m.elem ?? "fire"]}${rank}</span>
+              <span class="nm">${esc(m.name)}</span>
+              <span class="meta">Lv ${need}</span>
+            </button>`;
+          })
+          .join("");
+        return `<div class="wrow ${rowOn ? "on" : ""}">
+          <button type="button" class="wskill ${hard || lvl ? "learned" : ""} ${locked ? "locked" : ""} ${can.ok ? "can" : ""} ${picked ? "picked" : ""}" data-act="skill" data-id="${s.id}">
+            <span class="sg">${s.glyph}${badge}</span>
+            <span class="sn">${esc(s.name)}</span>
+          </button>
+          <div class="wmods">${mods}</div>
+        </div>`;
+      })
+      .join("");
+
+    let detail = `<div class="hint">Pick a skill.</div>`;
+    const s = this.selSkill ? SKILL_BY_ID[this.selSkill] : null;
+    const selMod = s && this.selMod ? s.mods?.find((m) => m.id === this.selMod) : null;
+    if (s && selMod) {
+      const ml = p.modPts?.[selMod.id] ?? 0;
+      const need = modUnlockLevel(s, selMod.id);
+      const locked = p.level < need && ml <= 0;
+      const live = g.modOn(s.id, selMod.id);
+      const canM = g.canLearnMod(s.id, selMod.id);
+      const why = canM.ok ? "" : (canM.why ?? "");
+      const now = modNow(selMod.id, Math.max(1, ml), g.skillLevel(s.id));
+      const next = modNext(selMod.id, ml, g.skillLevel(s.id));
+      const elem = selMod.elem ?? "fire";
+      detail = `
+        <div class="dscroll">
+          <div class="iname"><span class="kind-tag ${elem}">${ELEM_WORD[elem]}</span>${esc(selMod.name)}</div>
+          <div class="itype">Modifier of ${esc(s.name)} · ${live ? `Active · Level ${ml}` : ml ? `Level ${ml}` : "Not learned"}</div>
+          <div class="sblurb">${esc(selMod.blurb)}</div>
+          ${ml ? `<div class="seff">Now: ${esc(now)}</div>` : `<div class="seff">At rank 1: ${esc(now)}</div>`}
+          ${next ? `<div class="seff next">${esc(next)}</div>` : ""}
+          <div class="sreq ${locked ? "bad" : ""}">Required level: ${need}</div>
+          ${ml > 0 && p.level < need ? `<div class="sreq">You already have points in this modifier and it still works. More points require level ${need}.</div>` : ""}
+          ${!ml && !locked ? `<div class="hint">Tap Learn to spend a skill point and turn it on in combat.</div>` : ""}
+        </div>
+        <div class="ibtns">
+          <button class="gbtn ${canM.ok && !ml ? "hot" : ""}" data-act="learnmod" data-skill="${s.id}" data-mod="${selMod.id}" ${canM.ok ? "" : "disabled"}>${canM.ok ? (ml ? "Add point" : "Learn") : esc(why)}</button>
+          ${ml > 0 ? `<button class="gbtn dim" data-act="unmod" data-mod="${selMod.id}" aria-label="Remove a point">− Point</button>` : ""}
+        </div>`;
+    } else if (s) {
+      const lvl = g.skillLevel(s.id);
+      const hard = g.hardLevel(s.id);
+      const can = g.canLearn(s.id);
+      const cap = p.level >= s.reqLvl && Math.min(MAX_SKILL_LVL, 1 + p.level - s.reqLvl) < MAX_SKILL_LVL ? ` (cap ${1 + p.level - s.reqLvl} at your level)` : "";
+      const res = s.implemented && s.resCost ? ` · ${g.resourceName()} ${s.resCost(Math.max(1, lvl))}` : s.implemented && s.resGain ? ` · +${s.resGain(Math.max(1, lvl))} ${g.resourceName()}` : "";
+      const now = skillNow(s.id, Math.max(1, lvl));
+      const next = skillNext(s.id, lvl);
+      const onMain = p.mainAtk === s.id;
+      const mainBtn = s.kind === "active" && s.implemented && (lvl || isBasic(s.id)) ? `<button class="slotb mainb ${onMain ? "on" : ""}" data-act="mainatk" data-id="${onMain ? "" : s.id}" aria-label="Main attack button">⚔${onMain ? " ✓" : ""}</button>` : "";
+      const slotBtns =
+        s.kind === "active" && s.implemented && (lvl || isBasic(s.id))
+          ? `<div class="assign"><span>Button:</span>${Array.from({ length: SKILL_SLOTS }, (_, i) => i)
+              .map((i) =>
+                p.slots[i] === s.id
+                  ? `<button class="slotb on" data-act="unassign" data-slot="${i}">${i + 1} ✓</button>`
+                  : `<button class="slotb" data-act="assign" data-slot="${i}" data-id="${s.id}">${i + 1}</button>`,
+              )
+              .join("")}${mainBtn}</div>`
+          : "";
+      const granted =
+        lvl > hard
+          ? `<div class="sfrom">${hard ? `${hard} point${hard === 1 ? "" : "s"} + <b>${lvl - hard} from items</b>` : `<b>Granted by your gear (+${lvl})</b>. It goes away if you take the item off, and doesn't open the skills after it.`}</div>`
+          : "";
+      detail = `
+        <div class="dscroll">
+          <div class="iname">${s.glyph} ${esc(s.name)}</div>
+          <div class="itype">${s.kind === "passive" ? "Passive" : "Active"} · Level ${lvl}/${MAX_SKILL_LVL}${cap}${res}</div>
+          ${granted}
+          <div class="sblurb">${esc(s.blurb)}</div>
+          ${s.implemented ? `${lvl ? `<div class="seff">Now: ${esc(now)}</div>` : `<div class="seff">At level 1: ${esc(now)}</div>`}${next ? `<div class="seff next">${esc(next)}</div>` : ""}` : `<div class="seff soon">Coming soon</div>`}
+          <div class="sreq ${p.level < skillUnlockLevel(s) ? "bad" : ""}">Required level: ${skillUnlockLevel(s)}</div>
+          ${hard > 0 && p.level < skillUnlockLevel(s) ? `<div class="sreq">You already have points in this skill and can still use it. More points require level ${skillUnlockLevel(s)}.</div>` : ""}
+        </div>
+        <div class="ibtns">
+          <button class="gbtn ${can.ok && !hard ? "hot" : ""}" data-act="learn" data-id="${s.id}" ${can.ok ? "" : "disabled"}>${can.ok ? (hard ? "Add point" : "Learn") : esc(can.why ?? "")}</button>
+          ${hard > 0 ? `<button class="gbtn dim" data-act="unskill" data-id="${s.id}" aria-label="Remove a point">− Point</button>` : ""}
+        </div>
+        ${slotBtns}`;
+    }
+
+    return `
+      <div class="wpanel">
+        <div class="wtrees">${tabs}</div>
+        <div class="wpage ${pageEdge}">
+          <div class="wlist">${rows}</div>
+          <div class="sdetail wdetail">
+            <div class="spts ${p.skillPoints ? "has" : ""}">${p.skillPoints} skill point${p.skillPoints === 1 ? "" : "s"}</div>
+            ${detail}
+          </div>
+        </div>
       </div>`;
   }
 

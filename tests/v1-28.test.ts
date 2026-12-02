@@ -55,7 +55,7 @@ describe("v1.28 release", () => {
     expect(txt).toMatch(/modifier/i);
     expect(txt).toMatch(/Cinder Frost/i);
     expect(txt).not.toMatch(/1\.24/);
-    expect(swSrc).toMatch(/ember-crypt-shell-v6[5-9]/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:6[5-9]|[7-9]\d)/);
     expect(SAVE_VERSION).toBe(7);
     expect(CURVE_HP0).toBe(0.44);
     expect(CURVE_HP_POW).toBe(1.3);

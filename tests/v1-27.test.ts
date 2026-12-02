@@ -53,7 +53,7 @@ describe("v1.27 release", () => {
     expect(txt).toMatch(/Frost Orb/i);
     expect(txt).toMatch(/modifier/i);
     expect(txt).not.toMatch(/1\.24/);
-    expect(swSrc).toMatch(/ember-crypt-shell-v6[4-9]/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:6[4-9]|[7-9]\d)/);
     expect(SAVE_VERSION).toBe(7);
     expect(CURVE_HP0).toBe(0.44);
     expect(CURVE_HP_POW).toBe(1.3);
