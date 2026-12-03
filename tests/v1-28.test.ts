@@ -7,6 +7,7 @@ import { fireBoltK, meteorK } from "../src/data/sorc";
 import {
   CINDER_CHILL, CINDER_FIRE_TAKEN, COMBAT_COST, emberBoltK, wizMeteorBurnK, wizMeteorK, wizChainK,
 } from "../src/data/wizard";
+import { cinderTaken } from "../src/data/wizard";
 import {
   BURN_DUR, BOSS_EASE0, CURVE_DMG0, CURVE_DMG_POW, CURVE_HP0, CURVE_HP_POW, Game, SAVE_VERSION, TOWER_HP_GROWTH,
   type GameEvents, type Monster, migrateSave,
@@ -113,21 +114,21 @@ describe("v1.28 three modifiers per Basic and Combat skill", () => {
     tick(g, 0.25);
     expect(m.hp).toBeLessThan(before);
     expect(m.chillT ?? 0).toBeGreaterThan(1.0);
-    expect(m.taken?.fire).toBe(0.15);
+    expect(m.taken?.fire).toBeCloseTo(cinderTaken(5), 6); // v1.35: scales with Cinder Frost rank (0.15 at rank 1)
     expect(m.burn).toBeFalsy();
     const mul = g.takenMul(m, "fire");
-    expect(mul).toBeCloseTo(1.15, 5);
+    expect(mul).toBeCloseTo(1 + cinderTaken(5), 5);
     const fire = 200;
     const hp = m.hp;
     g.elemHit(m, fire, "fire", { quiet: true, noLeech: true });
-    expect(hp - m.hp).toBe(Math.max(1, Math.round(fire * 1.15)));
+    expect(hp - m.hp).toBe(Math.max(1, Math.round(fire * (1 + cinderTaken(5)))));
   });
 
   it("modifiers use shared systems with no Wizard hard-coding of burn, chill, or damage-taken", () => {
     expect(gameSrc).toMatch(/applyTaken\(/);
     expect(gameSrc).not.toMatch(/applyTaken\([^\n]*cls === ["']wizard["']/);
     expect(spellsSrc).toMatch(/applyTaken\(/);
-    expect(spellsSrc).toMatch(/CINDER_CHILL/);
+    expect(spellsSrc).toMatch(/cinderChill\(/);
     expect(modOnSkill("wiz_ember_bolt", "wiz_ember_cinder")?.name).toBe("Cinder Frost");
   });
 });

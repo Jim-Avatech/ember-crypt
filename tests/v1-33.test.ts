@@ -117,12 +117,12 @@ describe("v1.33 damage copy uses real formulas", () => {
     expect(skillNext("wiz_rain", 1)).toMatch(/Burn 26% → 32%/);
   });
 
-  it("Frost Orb Storm interval matches combat (flat 0.45s), not the scaling effect() in wizard.ts", () => {
+  it("Frost Orb Storm interval shrinks with rank in the panel (0.45s at rank 1) and combat reads it", () => {
     expect(ORB_STORM_EVERY).toBe(0.45);
     expect(modNow("wiz_orb_storm", 1, 6)).toMatch(/every 0\.45s/);
-    expect(modNow("wiz_orb_storm", 10, 6)).toMatch(/every 0\.45s/);
-    expect(modNext("wiz_orb_storm", 1, 6)).toBe("");
-    expect(spellsSrc).toMatch(/const every = 0\.45/);
+    expect(modNow("wiz_orb_storm", 10, 6)).toMatch(/every 0\.36s/);
+    expect(modNext("wiz_orb_storm", 1, 6)).toMatch(/zap interval 0\.45s → 0\.44s/);
+    expect(spellsSrc).toMatch(/zapEvery \?\? 0\.45/);
   });
 
   it("covers every Wizard skill and modifier with a description", () => {

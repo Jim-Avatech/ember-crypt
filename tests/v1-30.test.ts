@@ -8,7 +8,7 @@ import {
   DEEP_FREEZE_BURST, DEEP_FREEZE_CHILL_MUL, DEEP_FREEZE_DAMP, FLARE_BURN_PCT, FLARE_BURN_T,
   OVERCHARGE_ABSORB, PERMAFROST_DEF, SHOCK_CHAIN_PCT, STATIC_CHILL, STATIC_LIGHT_TAKEN,
   THAW_R, THUNDERFALL_N, THUNDERFALL_PCT, WILDFIRE_BURN_PCT, WIZ_MOD_REMAP, WIZ_ORB_DUR,
-  WIZ_SKILLS, emberBoltK, sparkK, wallDefPct, wardAbsorb, wizOrbChill, wizOrbDamp, wizMeteorK,
+  WIZ_SKILLS, deepDamp, staticTaken, emberBoltK, sparkK, wallDefPct, wardAbsorb, wizOrbChill, wizOrbDamp, wizMeteorK,
 } from "../src/data/wizard";
 import {
   BOSS_EASE0, CURVE_DMG0, CURVE_DMG_POW, CURVE_HP0, CURVE_HP_POW, Game, SAVE_VERSION, TOWER_HP_GROWTH,
@@ -155,12 +155,12 @@ describe("v1.30 flagged effect fixes", () => {
     expect(g.castSkill("wiz_spark", g.derived())).toBe(true);
     tick(g, 0.25);
     expect(m.chillT ?? 0).toBeGreaterThan(0.7);
-    expect(m.taken?.light).toBe(0.15);
-    expect(g.takenMul(m, "light")).toBeCloseTo(1.15, 5);
+    expect(m.taken?.light).toBeCloseTo(staticTaken(5), 6); // v1.35: scales with Static Frost rank (0.15 at rank 1)
+    expect(g.takenMul(m, "light")).toBeCloseTo(1 + staticTaken(5), 5);
     const light = 200;
     const hp = m.hp;
     g.elemHit(m, light, "light", { quiet: true, noLeech: true });
-    expect(hp - m.hp).toBe(Math.max(1, Math.round(light * 1.15)));
+    expect(hp - m.hp).toBe(Math.max(1, Math.round(light * (1 + staticTaken(5)))));
   });
 
   it("Deep Freeze is a stronger chill, about 10% less damage dealt, and a freeze-weak burst that bosses resist", () => {
@@ -179,8 +179,8 @@ describe("v1.30 flagged effect fixes", () => {
     expect(g.castSkill("wiz_frost_orb", g.derived())).toBe(true);
     tick(g, 0.7);
     expect(n.chillT ?? 0).toBeGreaterThan(wizOrbChill(20) * 0.9);
-    expect(n.damp?.dmg).toBe(wizOrbDamp(20) + DEEP_FREEZE_DAMP);
-    expect(g.weaken(n)).toBeCloseTo(1 - (wizOrbDamp(20) + DEEP_FREEZE_DAMP) / 100, 5);
+    expect(n.damp?.dmg).toBeCloseTo(wizOrbDamp(20) + deepDamp(5), 6); // v1.35: +0.4 per rank after 1
+    expect(g.weaken(n)).toBeCloseTo(1 - (wizOrbDamp(20) + deepDamp(5)) / 100, 5);
     expect(n.frozenT ?? 0).toBe(0);
     tick(g, WIZ_ORB_DUR);
     expect(n.frozenT ?? 0).toBeGreaterThan(0);

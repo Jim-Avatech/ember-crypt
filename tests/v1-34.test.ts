@@ -35,15 +35,15 @@ const withMana = (base: string, v: number): Item => {
 
 describe("v1.34 release", () => {
   it("version, patch note on top, cache v71, save version unchanged, curves untouched", () => {
-    expect(GAME_VERSION).toBe("1.34");
-    expect(PATCH_NOTES[0].version).toBe("1.34");
-    const txt = PATCH_NOTES[0].notes.join(" ");
+    const note = PATCH_NOTES.find((n) => n.version === "1.34")!; // v1.35 now sits on top
+    expect(GAME_VERSION).toMatch(/^1\.3[4-9]$/);
+    const txt = note.notes.join(" ");
     expect(txt).toMatch(/DPS/);
     expect(txt).toMatch(/buff bar/i);
     expect(txt).toMatch(/3 times as long/);
     expect(txt).toMatch(/Arcane/);
     expect(txt).not.toMatch(/on hit|Arcane-on-hit/i);
-    expect(swSrc).toMatch(/ember-crypt-shell-v71/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v7\d/);
     expect(SAVE_VERSION).toBe(7);
     expect(CURVE_HP0).toBe(0.44);
     expect(CURVE_HP_POW).toBe(1.3);

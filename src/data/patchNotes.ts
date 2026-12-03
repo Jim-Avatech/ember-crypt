@@ -10,6 +10,17 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.35",
+    title: "Every Wizard modifier now gets stronger as you invest",
+    notes: [
+      "All 31 Wizard modifiers that used to simply switch on at rank 1 now grow with their own rank, up to rank 20. Rank 1 is exactly what it was before, so a build with one point in a modifier plays the same. Each extra point adds a small, steady step: a longer chill or burn, a bigger damage share, a wider reach, a faster rhythm, or an extra target.",
+      "The bigger steps matter for killing speed: Arc and Shock Shard gain an extra target at rank 10, Thunderfall chains one more enemy every 6 ranks, Spark Familiar shoots faster, and Frost Orb's Storm zaps faster.",
+      "Frost Orb Storm now really zaps faster with rank: every 0.45 seconds at rank 1, 0.01 seconds quicker per rank, down to 0.30 seconds. The description and the skill panel show the same number.",
+      "Ice Wall's description now also says that normal monsters hitting you can be frozen for 0.6 seconds, as well as chilled. That was already true in combat.",
+      "The Wizard skill panel's \"Next level\" line now shows what every modifier gains at its next rank. Blast, Fork, Rime, Crater and Comet already scaled and are unchanged. Skill behavior, the other classes and the difficulty curves are unchanged.",
+    ],
+  },
+  {
     version: "1.34",
     title: "Wizard buffs, Arcane gear and a better DPS counter",
     notes: [
