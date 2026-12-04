@@ -10,6 +10,16 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.36",
+    title: "The Wizard's Frost Orb is now easy to see",
+    notes: [
+      "Frost Orb was almost invisible on dark dungeon floors. It is now a big, bright, glowing icy sphere with a white core, a pulsing cyan outline that stands out on both dark and icy ground, and little ice shards spinning around it.",
+      "It leaves a thicker frosty trail as it floats, throws icy flakes where it hits enemies, and ends with a clear burst of rings and flakes when it fades.",
+      "Storm zaps from Frost Orb are now wider, icy-white bolts that last a bit longer on screen and flash where they strike.",
+      "Looks only: damage, speed, size, timing and hit areas are exactly the same as before.",
+    ],
+  },
+  {
     version: "1.35",
     title: "Every Wizard modifier now gets stronger as you invest",
     notes: [

@@ -444,7 +444,7 @@ export class Renderer {
     // v1.6 Sorceress spells (ground effects under everything, the rest sorted with the world)
     for (const sp of game.spells) {
       if (sp.k === "blizzard" || sp.k === "stormfield" || sp.k === "wall" || sp.k === "cone" || sp.k === "blink") list.push({ d: -1e5, f: () => this.drawSpell(sp, game.time) });
-      else if (sp.k === "missile" || sp.k === "hydra") list.push({ d: sp.x + sp.y + 0.3, f: () => this.drawSpell(sp, game.time) });
+      else if (sp.k === "missile" || sp.k === "hydra" || sp.k === "wizorb") list.push({ d: sp.x + sp.y + 0.3, f: () => this.drawSpell(sp, game.time) });
       else list.push({ d: 1e6, f: () => this.drawSpell(sp, game.time) });
     }
     list.sort((a, b) => a.d - b.d);
@@ -457,10 +457,11 @@ export class Renderer {
       ctx.save();
       ctx.lineJoin = "round";
       ctx.lineCap = "round";
+      const bz = z.bold ? 1.7 : 1;
       for (const [w, c] of [
-        [8, `rgba(80,130,255,${(0.35 * k).toFixed(2)})`],
-        [4, `rgba(170,210,255,${(0.85 * k).toFixed(2)})`],
-        [2, `rgba(255,255,255,${k.toFixed(2)})`],
+        [8 * bz, z.bold ? `rgba(90,200,255,${(0.45 * k).toFixed(2)})` : `rgba(80,130,255,${(0.35 * k).toFixed(2)})`],
+        [4 * bz, `rgba(170,225,255,${(0.9 * k).toFixed(2)})`],
+        [2 * bz, `rgba(255,255,255,${k.toFixed(2)})`],
       ] as const) {
         ctx.strokeStyle = c;
         ctx.lineWidth = w;
@@ -1154,6 +1155,46 @@ export class Renderer {
           ctx.lineTo(x, y - 2);
           ctx.lineTo(x + 3, y - j);
           ctx.stroke();
+        }
+        break;
+      }
+      case "wizorb": {
+        // v1.36 Wizard Frost Orb: a big bright icy sphere, pulsing cyan outline, white core, orbiting shards
+        const x = this.ax(sp.x, sp.y);
+        const y = this.ay(sp.x, sp.y, 0.9);
+        const pulse = 0.5 + 0.5 * Math.sin(t * 9);
+        glow(x, y, 26 + pulse * 4, "rgba(170,230,255,0.45)", "rgba(80,170,255,0)");
+        glow(x, y, 13 + pulse * 1.5, "rgba(255,255,255,1)", "rgba(120,205,255,0.55)");
+        ctx.strokeStyle = `rgba(20,60,120,${(0.55 + 0.25 * pulse).toFixed(2)})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(x, y, 13.5 + pulse * 1.5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = `rgba(190,245,255,${(0.7 + 0.3 * pulse).toFixed(2)})`;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(x, y, 13.5 + pulse * 1.5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = "rgba(255,255,255,0.95)";
+        ctx.beginPath();
+        ctx.arc(x, y, 5, 0, Math.PI * 2);
+        ctx.fill();
+        for (let i = 0; i < 5; i++) {
+          const a = t * 4 + (i * Math.PI * 2) / 5;
+          const sx = x + Math.cos(a) * 19;
+          const sy = y + Math.sin(a) * 10;
+          ctx.fillStyle = i % 2 ? "#ffffff" : "#aee6ff";
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.rotate(a * 2);
+          ctx.beginPath();
+          ctx.moveTo(0, -4);
+          ctx.lineTo(2, 0);
+          ctx.lineTo(0, 4);
+          ctx.lineTo(-2, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
         }
         break;
       }

@@ -257,6 +257,8 @@ export interface Patch {
 
 /** v1.0: a lightning arc drawn for a moment (Lightning Strike, Lightning Fury). */
 export interface Zap {
+  /** v1.36: Frost Orb Storm zaps draw wider, icy-white bolts with an impact flash. */
+  bold?: boolean;
   pts: { x: number; y: number }[];
   t: number;
   life: number;
@@ -3568,12 +3570,12 @@ export class Game {
     }
     this.events.sound("bolt");
   }
-  private zap(x1: number, y1: number, x2: number, y2: number) {
+  private zap(x1: number, y1: number, x2: number, y2: number, bold = false) {
     const pts = [{ x: x1, y: y1 }];
     const n = Math.max(3, Math.round(Math.hypot(x2 - x1, y2 - y1) * 2));
     for (let i = 1; i < n; i++) pts.push({ x: x1 + ((x2 - x1) * i) / n + rand(-0.25, 0.25), y: y1 + ((y2 - y1) * i) / n + rand(-0.25, 0.25) });
     pts.push({ x: x2, y: y2 });
-    this.zaps.push({ pts, t: 0, life: 0.55 });
+    this.zaps.push({ pts, t: 0, life: bold ? 0.7 : 0.55, bold });
   }
   /** Charged Strike: small bolts that wander outward. */
   private chargedBolts(x: number, y: number, n: number, hand: Hand, skill: string) {

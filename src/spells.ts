@@ -126,7 +126,7 @@ export interface SorcHost {
   spark(x: number, y: number, color: string, speed: number): void;
   floatAt(x: number, y: number, text: string, color: string, size: number): void;
   blocked(x: number, y: number, r: number): boolean;
-  zap(x1: number, y1: number, x2: number, y2: number): void;
+  zap(x1: number, y1: number, x2: number, y2: number, bold?: boolean): void;
   addPatch(x: number, y: number, r: number, life: number, dps: number, elem: Elem, extra?: number | { id?: number; chill?: number; slow?: number }): void;
   /** v1.26: shared fire burn that follows the monster */
   applyBurn(m: Monster, dps: number, t?: number): void;
@@ -829,6 +829,7 @@ export function updateSorc(g: SorcHost, dt: number) {
           for (const m of [...g.monsters]) if (alive(m) && Math.hypot(m.x - s.x, m.y - s.y) < WIZ_ORB_R + m.def.radius) {
             g.elemHit(m, roll(s.dps * WIZ_ORB_TICK), "cold", { chill: s.chill, quiet: true });
             g.applyDamp(m, s.damp, 1.6);
+            for (let i = 0; i < 2; i++) g.spark(m.x, m.y, "#dff6ff", 2);
           }
         }
         if (s.zap) {
@@ -844,13 +845,19 @@ export function updateSorc(g: SorcHost, dt: number) {
               if (d < bd) { bd = d; best = m; }
             }
             if (best) {
-              g.zap(s.x, s.y, best.x, best.y);
+              g.zap(s.x, s.y, best.x, best.y, true);
+              for (let i = 0; i < 4; i++) g.spark(best.x, best.y, "#e8fbff", 2.4);
               g.elemHit(best, roll(s.zap), "light");
             }
           }
         }
-        if (Math.random() < dt * 18) g.spark(s.x, s.y, ELEM_COLOR.cold, 1.4);
+        // v1.36: a denser frosty trail (pale and icy-blue flakes) so the orb reads on dark floors
+        if (Math.random() < dt * 40) g.spark(s.x, s.y, Math.random() < 0.5 ? "#f2fcff" : "#7fd0ff", 1.8);
         if (s.t >= s.life) {
+          // v1.36: a clear burst when the orb ends
+          g.rings.push({ x: s.x, y: s.y, t: 0, life: 0.6, radius: WIZ_ORB_R + 0.8, color: "rgba(200,240,255," });
+          g.rings.push({ x: s.x, y: s.y, t: 0, life: 0.4, radius: WIZ_ORB_R * 0.6, color: "rgba(255,255,255," });
+          for (let i = 0; i < 16; i++) g.spark(s.x, s.y, i % 2 ? "#f2fcff" : "#7fd0ff", 3.4);
           if (s.fireEnd) {
             blast(g, s.x, s.y, s.fireEnd, s.dps * 2.2, "fire");
             for (const m of [...g.monsters]) if (alive(m) && Math.hypot(m.x - s.x, m.y - s.y) < s.fireEnd + m.def.radius) g.applyBurn(m, s.dps);
