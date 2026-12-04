@@ -262,11 +262,14 @@ describe("v1.4 crafting (Brann the Runesmith)", () => {
     let seen = 0, helmSk = 0, helmAmazon = 0;
     for (let i = 0; i < 600; i++) {
       const bow = makeItem("long_bow", 30);
-      for (let k = 0; k < 4; k++) craftAffix(bow, r, "barbarian");
+      for (let k = 0; k < 4; k++) craftAffix(bow, r, "amazon"); // v1.37: crafted +skills are the crafter's own class
       for (const m of bow.mods ?? []) if (m.s === "skill") {
         seen++;
         expect(SKILL_BY_ID[m.sk!].tab).toBe("bow");
       }
+      const offBow = makeItem("long_bow", 30);
+      for (let k = 0; k < 4; k++) craftAffix(offBow, r, "barbarian");
+      expect((offBow.mods ?? []).some((m) => m.s === "skill" || m.s === "tabsk" || m.s === "clsk")).toBe(false);
       const helm = makeItem("helm", 30);
       for (let k = 0; k < 4; k++) craftAffix(helm, r, "amazon");
       for (const m of helm.mods ?? []) if (m.s === "skill") { helmSk++; if (SKILL_BY_ID[m.sk!].cls === "amazon") helmAmazon++; }

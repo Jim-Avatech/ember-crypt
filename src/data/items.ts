@@ -56,6 +56,11 @@ export interface ItemBase {
    * Bows still shoot; this is only used if they bump in melee.
    */
   reach?: number;
+  /**
+   * v1.37: which affix family this base is for. "caster" bases (staves, wands, orbs) never roll attack stats; "attack" bases
+   * (melee, bows, javelins, throwing weapons) never roll caster stats. Unset (armor, jewelry): both may roll.
+   */
+  role?: "caster" | "attack";
   /** price of a level-1 normal one */
   price: number;
   /** relative drop weight */
@@ -147,6 +152,11 @@ export const CLASS_USE: Record<string, string> = {
 export const BASE_BY_ID: Record<string, ItemBase> = Object.fromEntries(ITEM_BASES.map((b) => [b.id, b]));
 /** v1.6 Sorceress items: battle staves, wands and orbs (their +skill rolls are Sorceress spells only) */
 export const SORC_ITEM_BASES = new Set(["battle_staff", "wand", "orb"]);
+/** v1.37: affix family by base: caster bases (staves, wands, orbs) vs attack bases (every other weapon). Armor and jewelry stay neutral. */
+for (const b of ITEM_BASES) {
+  if (SORC_ITEM_BASES.has(b.id)) b.role = "caster";
+  else if (b.slot === "weapon") b.role = "attack";
+}
 
 export interface Item {
   uid: number;

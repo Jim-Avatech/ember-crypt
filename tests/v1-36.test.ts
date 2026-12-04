@@ -8,10 +8,10 @@ import { SAVE_VERSION } from "../src/game";
 
 describe("v1.36 Frost Orb visuals", () => {
   it("version, patch note on top, cache v73, save version 7", () => {
-    expect(GAME_VERSION).toBe("1.36");
-    expect(PATCH_NOTES[0].version).toBe("1.36");
-    expect(PATCH_NOTES[0].notes.join(" ")).toMatch(/Frost Orb/);
-    expect(swSrc).toMatch(/ember-crypt-shell-v73/);
+    expect(GAME_VERSION).toMatch(/^1\.\d+$/);
+    expect(PATCH_NOTES.find((p) => p.version === "1.36")).toBeTruthy();
+    expect(PATCH_NOTES.find((p) => p.version === "1.36")!.notes.join(" ")).toMatch(/Frost Orb/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v\d+/);
     expect(SAVE_VERSION).toBe(7);
   });
   it("the Wizard orb now has its own drawing, and Storm zaps are bold", () => {

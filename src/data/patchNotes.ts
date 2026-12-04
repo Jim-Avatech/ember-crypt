@@ -10,6 +10,17 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.37",
+    title: "Smarter loot and crafting: caster gear and weapons keep to their own stats",
+    notes: [
+      "Staves, wands and orbs no longer roll damage, Enhanced Damage, attack speed or attack rating. That includes Enhanced Damage + Attack Rating and the +minimum and +maximum damage rolls.",
+      "Swords, axes, maces, spears, javelins, bows, throwing weapons and the quarterstaff never roll Faster Cast Rate. Armor, jewelry and other slots are unchanged.",
+      "This applies to drops, the vendor and Brann's crafting alike.",
+      "When you craft with Brann, +skill affixes (a single skill, a skill tree, or all skills of a class) only roll for your own class. If nothing from your class fits the item, no +skill rolls on it and you get a different affix.",
+      "Normal drops are unchanged, including helms and amulets mostly rolling your own class's skills. Items you already own keep every affix they have.",
+    ],
+  },
+  {
     version: "1.36",
     title: "The Wizard's Frost Orb is now easy to see",
     notes: [

@@ -20,6 +20,11 @@ export interface AffixDef {
   tiers: Tier[];
   /** v1.6.1: on weapons, only these bases may roll it (Faster Cast Rate: staves and wands) */
   weapons?: Set<string>;
+  /**
+   * v1.37: "attack" affixes (damage, attack speed, attack rating) never roll on caster bases; "caster" affixes (faster cast
+   * rate) never roll on attack bases. Which bases are which is ItemBase.role (data), so no class is hard-coded here.
+   */
+  trait?: "attack" | "caster";
   /** v1.6.1: these bases see it this many times as often (Faster Cast Rate leans to staves, wands and orbs) */
   lean?: { bases: Set<string>; mul: number };
 }
@@ -102,6 +107,15 @@ export const AFFIXES: AffixDef[] = [
   A("tabsk", ["weapon", "orb", "helm", "amulet"],
     T(6, "Adept's", ["tabsk", 1, 1]), T(16, "Master's", ["tabsk", 2, 2]), T(28, "Grandmaster's", ["tabsk", 3, 3])),
 ];
+/** v1.37: affix ids by trait (the lists the tests and the patch note report) */
+for (const id of ["edmg", "edmg_ar", "ar", "ias", "maxdmg", "mindmg"]) AFFIXES.find((x) => x.id === id)!.trait = "attack";
+AFFIXES.find((x) => x.id === "fcr")!.trait = "caster";
+/** v1.37: can this affix roll on this base (the attack / caster split)? */
+export function traitAllows(a: AffixDef, baseId?: string): boolean {
+  const role = baseId ? BASE_BY_ID[baseId]?.role : undefined;
+  if (!a.trait || !role) return true;
+  return a.trait === "attack" ? role !== "caster" : role !== "attack";
+}
 export const AFFIX_BY_ID: Record<string, AffixDef> = Object.fromEntries(AFFIXES.map((a) => [a.id, a]));
 /** v1.4: an affix by id; items from before v1.4 store "p:edmg" / "s:life" style keys */
 export const affixDef = (key: string): AffixDef | undefined => AFFIX_BY_ID[key.replace(/^[ps]:/, "")];
@@ -173,11 +187,22 @@ export interface RollCtx {
   cls?: () => HeroClass;
   /** v1.31: stats this class cannot use (mana leech for a class that doesn't spend mana; v1.34: +mana stays: it is +max Arcane) */
   skipStats?: Set<StatKey>;
+  /** v1.37: crafting: +class-skill affixes roll only for this class (and are left out when no tree of it fits the item) */
+  lock?: HeroClass;
 }
 
 function skipStatsFor(cls?: string): Set<StatKey> | undefined {
   if (cls && (HERO_CLASSES as string[]).includes(cls) && !classUsesMana(cls as HeroClass)) return new Set<StatKey>(["ml"]);
 }
+
+/** v1.37: with a class lock, +skill affixes need a skill, tree or class of that class that fits the item */
+function lockAllows(a: AffixDef, baseId: string, cls: HeroClass): boolean {
+  const sts = statsOf(a);
+  if (!sts.has("skill") && !sts.has("clsk") && !sts.has("tabsk")) return true;
+  return lockedSkills(baseId, cls).length > 0;
+}
+/** v1.37: the implemented skills of one class that fit an item base */
+const lockedSkills = (baseId: string, cls: HeroClass): string[] => SKILLS.filter((s) => s.implemented && s.cls === cls && fits(s.tab, baseId)).map((s) => s.id);
 
 interface Pick {
   def: AffixDef;
@@ -188,10 +213,12 @@ interface Pick {
  * v1.4: every (affix, tier) that can still roll on an item: right item type, tier level ≤ item level, and none of its
  * stats already on the item. One flat pool, uniform over affix tiers (as before v1.4, minus the side split).
  */
-function pool(cat: Cat, ilvl: number, taken: Set<StatKey>, baseId?: string, skipStats?: Set<StatKey>): Pick[] {
+function pool(cat: Cat, ilvl: number, taken: Set<StatKey>, baseId?: string, skipStats?: Set<StatKey>, lock?: HeroClass): Pick[] {
   const out: Pick[] = [];
   for (const a of AFFIXES) {
     if (!a.cats.includes(cat)) continue;
+    if (!traitAllows(a, baseId)) continue;
+    if (lock && baseId && !lockAllows(a, baseId, lock)) continue;
     if (a.weapons && cat === "weapon" && !(baseId && a.weapons.has(baseId))) continue;
     const sts = [...statsOf(a)];
     if (sts.some((st) => taken.has(st))) continue;
@@ -224,7 +251,7 @@ export function rollMore(cat: Cat, ilvl: number, n: number, existing: Mod[], r: 
   const res: Rolled = { mods: [], aff: [], names: [] };
   const taken = new Set<StatKey>(existing.map((m) => m.s));
   for (let i = 0; i < n; i++) {
-    const pl = pool(cat, ilvl, taken, ctx.baseId, ctx.skipStats);
+    const pl = pool(cat, ilvl, taken, ctx.baseId, ctx.skipStats, ctx.lock);
     if (!pl.length) break;
     const pk = pl[Math.floor(r() * pl.length)];
     for (const st of statsOf(pk.def)) taken.add(st);
@@ -426,7 +453,7 @@ export function modText(m: Mod, res?: string): string {
 export const CRAFT_STEP = [1, 3, 8, 20];
 export const craftCost = (ilvl: number, count: number) => Math.round(((50 + 20 * Math.max(1, ilvl)) * (CRAFT_STEP[count] ?? CRAFT_STEP[CRAFT_STEP.length - 1])) / 10) * 10;
 /** v1.4: why an item can't take one more affix (null = it can) */
-export function craftBlock(it: Item): string | null {
+export function craftBlock(it: Item, crafter?: HeroClass): string | null {
   const b = BASE_BY_ID[it.baseId];
   const cat = catOf(it.baseId);
   if (!b || b.potion) return "Potions can't be enchanted";
@@ -434,7 +461,7 @@ export function craftBlock(it: Item): string | null {
   const q = it.q ?? "normal";
   if (q !== "normal" && q !== "magic" && q !== "rare") return "Only normal, magic and rare items can be enchanted";
   if (affixCount(it) >= MAX_AFFIXES) return `This item already has ${MAX_AFFIXES} affixes, the most an item can hold`;
-  if (!pool(cat, it.ilvl ?? 1, new Set((it.mods ?? []).map((m) => m.s)), it.baseId).length) return "No affix is left that can roll on this item at its level";
+  if (!pool(cat, it.ilvl ?? 1, new Set((it.mods ?? []).map((m) => m.s)), it.baseId, undefined, crafter).length) return "No affix is left that can roll on this item at its level";
   return null;
 }
 /**
@@ -442,12 +469,15 @@ export function craftBlock(it: Item): string | null {
  * 1–2 affixes: magic (renamed from its affixes); 3–4: rare (a new rare name when it turns rare). Returns the new rows.
  */
 export function craftAffix(it: Item, r: Rng = Math.random, cls?: string): { ok: boolean; why?: string; added: Mod[] } {
-  const why = craftBlock(it);
+  const crafter = cls && (HERO_CLASSES as string[]).includes(cls) ? (cls as HeroClass) : undefined;
+  const why = craftBlock(it, crafter);
   if (why) return { ok: false, why, added: [] };
   mergeDuplicateMods(it);
   const cat = catOf(it.baseId)!;
   const before = affixCount(it);
-  const rolled = rollMore(cat, it.ilvl ?? 1, 1, it.mods ?? [], r, () => skillPoolFor(it.baseId, r, cls), { baseId: it.baseId, cls: () => itemClassFor(it.baseId, r, cls), skipStats: skipStatsFor(cls) });
+  // v1.37: crafting is strict: every +skill belongs to the crafter's own class (drops keep the 70% own-class rule)
+  const lock = cls && (HERO_CLASSES as string[]).includes(cls) ? (cls as HeroClass) : undefined;
+  const rolled = rollMore(cat, it.ilvl ?? 1, 1, it.mods ?? [], r, lock ? () => lockedSkills(it.baseId, lock) : () => skillPoolFor(it.baseId, r, cls), { baseId: it.baseId, cls: () => (lock ?? itemClassFor(it.baseId, r, cls)), skipStats: skipStatsFor(cls), lock });
   if (!rolled.mods.length) return { ok: false, why: "No affix is left that can roll on this item at its level", added: [] };
   it.mods = [...(it.mods ?? []), ...rolled.mods];
   it.aff = [...(it.aff ?? []), ...rolled.aff];

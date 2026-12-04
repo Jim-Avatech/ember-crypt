@@ -6149,7 +6149,7 @@ export class Game {
     const from = qualityOf(it);
     const to: Quality = count + 1 >= 3 ? "rare" : "magic";
     const cost = craftCost(ilvlOf(it), Math.min(count, MAX_AFFIXES - 1));
-    const block = craftBlock(it);
+    const block = craftBlock(it, this.player.cls as HeroClass);
     if (block) return { ok: false, why: block, cost, count, from, to };
     if (!this.inTown) return { ok: false, why: "Brann works in Ember Camp", cost, count, from, to };
     if (this.respecFunds() < cost) return { ok: false, why: `Not enough gold (${cost.toLocaleString()} needed)`, cost, count, from, to };
