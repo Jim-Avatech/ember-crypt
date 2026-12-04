@@ -3492,6 +3492,11 @@ export class Game {
   private avgHit(h: Hand) {
     return ((h.min + h.max) / 2) * (1 + h.dmgPct / 100);
   }
+  /** v1.38: add class resource (Wizard Arcane) from a Basic hit; never past the bar's max, never for a class without a bar */
+  gainResource(n: number) {
+    if (!this.hasResourceBar() || !(n > 0)) return;
+    this.player.resource = Math.min(this.resourceMax(), Math.max(0, (this.player.resource ?? 0) + n));
+  }
   /** Elemental (non-weapon) damage: always hits; cold can slow or freeze. */
   elemHit(m: Monster, dmg: number, elem: Elem, o: { chill?: number; freeze?: number; quiet?: boolean; noLeech?: boolean; burn?: boolean } = {}) {
     if (m.state === "dead") return;
@@ -3931,7 +3936,6 @@ export class Game {
     }
     const cost = s.mana ? s.mana(lvl) : 0;
     const resCost = s.resCost?.(lvl) ?? 0;
-    const resGain = s.resGain?.(lvl) ?? 0;
     if (resCost > 0 && (p.resource ?? 0) < resCost) {
       this.floatAt(p.x, p.y, `Not enough ${this.resourceName()}`, this.resourceColor(), 13);
       this.events.sound("nomana");
@@ -3979,7 +3983,8 @@ export class Game {
     if (SORC_IDS.has(id) || WIZ_IDS.has(id)) {
       // v1.6: a spell: face the target, cast; it goes off partway through (runAction → castSorc)
       p.mana -= cost;
-      if (resCost || resGain) p.resource = Math.max(0, Math.min(this.resourceMax(), (p.resource ?? 0) - resCost + resGain));
+      // v1.38: Basics no longer pay on the cast; their Arcane comes from hits (see spells.ts arcaneHit / gainResource)
+      if (resCost) p.resource = Math.max(0, Math.min(this.resourceMax(), (p.resource ?? 0) - resCost));
       const t = this.nearestMonster(10);
       if (t) {
         p.fx = t.x - p.x;

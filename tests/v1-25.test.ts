@@ -6,7 +6,7 @@ import { CLASS_DROP_WEIGHTS, CLASS_WEAPON_BASES, makeItem } from "../src/data/it
 import { GAME_VERSION, PATCH_NOTES } from "../src/data/patchNotes";
 import { fireBoltK, fireMastery, iceBoltK } from "../src/data/sorc";
 import { CLASS_TABS, CLASS_NAME, HERO_CLASSES, SKILL_BY_ID, TREE_FIT, treeFitsBase } from "../src/data/skills";
-import { BASIC_GAIN, BURST_COST, COMBAT_COST, RES_MAX, RES_NAME, WIZ_METEOR_DELAY, WIZ_METEOR_R, WIZ_SKILLS, emberBoltK, sparkK, frostBoltK, wizMeteorK } from "../src/data/wizard";
+import { BURST_COST, COMBAT_COST, RES_MAX, RES_NAME, WIZ_METEOR_DELAY, WIZ_METEOR_R, WIZ_SKILLS, emberBoltK, sparkK, frostBoltK, wizMeteorK } from "../src/data/wizard";
 import { CLASS_WEAPONS, Game, SAVE_VERSION, type GameEvents, migrateSave } from "../src/game";
 import { spellDps, spellHit } from "../src/spells";
 import swSrc from "../public/sw.js?raw";
@@ -98,21 +98,19 @@ describe("v1.25 Wizard shell", () => {
     expect(["wiz_familiar", "wiz_ward", "wiz_ice_wall", "wiz_rain", "wiz_storm", "wiz_hail"].every((id) => !!SKILL_BY_ID[id])).toBe(true);
   });
 
-  it("Arcane is build-and-spend: basics generate it, Burst spends it, it does not regen, mana potions do not fill it", () => {
+  it("Arcane is build-and-spend: basics generate it on hit, Burst spends it, it does not regen, mana potions do not fill it", () => {
     const g = wizard(10, { wiz_ember_bolt: 5, wiz_meteor: 5 });
     g.goDungeon(1);
     const p = g.player;
     expect(p.resource).toBe(0);
     expect(g.castSkill("wiz_meteor", g.derived())).toBe(false);
     expect(p.resource).toBe(0);
+    // v1.38: Arcane comes from hits (see v1-38.test.ts); a bolt cast into an empty floor gives nothing
+    g.monsters.length = 0;
     expect(g.castSkill("wiz_ember_bolt", g.derived())).toBe(true);
-    finishCast(g);
-    expect(p.resource).toBe(BASIC_GAIN);
-    for (let i = 0; i < 4; i++) {
-      p.action = null;
-      expect(g.castSkill("wiz_ember_bolt", g.derived())).toBe(true);
-      finishCast(g);
-    }
+    finishCast(g, 120);
+    expect(p.resource).toBe(0);
+    p.resource = RES_MAX;
     expect(p.resource).toBe(RES_MAX);
     const manaBefore = p.mana;
     p.action = null;

@@ -22,7 +22,7 @@ import {
 import {
     FAM_RATE, FLARE_BURN_T,   HAIL_DUR, HAIL_R, HAIL_TICK, RAIN_DUR, RAIN_R, RAIN_TICK,   STORM_DUR, STORM_R, STORM_RATE, THUNDERFALL_N,   WIZ_CHAIN_NEXT, WIZ_CHAIN_RANGE, WIZ_ELEM, WIZ_METEOR_DELAY, WIZ_METEOR_R, WIZ_ORB_DUR, WIZ_ORB_R,
   WIZ_ORB_SPEED, WIZ_ORB_TICK, arcPct, arcReach, arcTargets, ashSlow, backfirePct, blizzardFreeze, chargedPct, cinderChill, cinderTaken, cometChill, deepBurst, deepChillMul, deepDamp, emberstormChain, famFrostChill, famSparkRate, firestormBurnT, firestormMul, flarePct, frostbiteBurst, frostbiteChill, frostbiteRadius, glacialChill, infernoPct, moltenPct, orbStormEvery, overchargeAbsorb, overchargeNova, permafrostDef, shockChains, shockPct, shockReach, staticChill, staticTaken, stormFireBurn, stormFrozenChill, surgeMul, tempestMul, thawPct, thawRadius, thunderN, thunderPct, thunderReach, wallSting, wildfirePct, emberBoltK, famDur, famK, frostBoltChill, frostBoltK, hailK, rainK, sparkK, stormK,
-  wallDefPct, wallDur, wardAbsorb, wardDur, wizChainHits, wizChainK, wizMeteorBurnK, wizMeteorK, wizOrbChill, wizOrbDamp, wizOrbK,
+  ARCANE_BASICS, basicHitGain, wallDefPct, wallDur, wardAbsorb, wardDur, wizChainHits, wizChainK, wizMeteorBurnK, wizMeteorK, wizOrbChill, wizOrbDamp, wizOrbK,
 } from "./data/wizard";
 import { SKILL_BY_ID } from "./data/skills";
 
@@ -54,6 +54,8 @@ export interface Missile {
   /** Frozen Orb: it hits nothing itself */
   ghost?: boolean;
   hits: number[];
+  /** v1.38: a Basic cast's Arcane tally: the distinct enemies this cast has hit so far (burns and patches never count) */
+  arc?: number[];
   t: number;
   size: number;
 }
@@ -121,6 +123,8 @@ export interface SorcHost {
   spells: Spell[];
   sorcCd: Record<string, number>;
   events: GameEvents;
+  /** v1.38: add Arcane (a class bar; ignored without one, never past the max) */
+  gainResource(n: number): void;
   elemHit(m: Monster, dmg: number, elem: Elem, o?: { chill?: number; freeze?: number; quiet?: boolean }): void;
   chillOrFreeze(m: Monster, chill?: number, freeze?: number): void;
   spark(x: number, y: number, color: string, speed: number): void;
@@ -204,14 +208,27 @@ export function rayEnd(g: Pick<SorcHost, "blocked" | "player">, ax: number, ay: 
 
 function missile(g: SorcHost, id: string, ax: number, ay: number, speed: number, range: number, dmg: number, elem: SpellElem, extra: Partial<Missile> = {}) {
   const p = g.player;
-  g.spells.push({ k: "missile", id, x: p.x + ax * 0.35, y: p.y + ay * 0.35, vx: ax * speed, vy: ay * speed, dist: 0, range, dmg, elem, aoe: 0, hits: [], t: 0, size: 1, ...extra });
+  g.spells.push({ k: "missile", id, x: p.x + ax * 0.35, y: p.y + ay * 0.35, vx: ax * speed, vy: ay * speed, dist: 0, range, dmg, elem, aoe: 0, hits: [], arc: ARCANE_BASICS.has(id) ? [] : undefined, t: 0, size: 1, ...extra });
+}
+
+/** v1.38: a Basic bolt's cast just hit this enemy (directly, by a splash, a jump or a chain): pay Arcane for the first time this cast hits it. Misses, burns and patches never call this. */
+function arcaneHit(g: SorcHost, q: Missile, m: Monster) {
+  if (!q.arc || q.arc.includes(m.id)) return;
+  q.arc.push(m.id);
+  g.gainResource(basicHitGain(q.arc.length));
+}
+/** credit every enemy a splash of this cast hit */
+function arcaneHits(g: SorcHost, q: Missile, ms: Monster[]) {
+  for (const m of ms) arcaneHit(g, q, m);
 }
 
 /** a burst of spell damage around a point */
-function blast(g: SorcHost, x: number, y: number, r: number, dmg: number, elem: SpellElem, o: { chill?: number; freeze?: number } = {}, ringColor?: string) {
+function blast(g: SorcHost, x: number, y: number, r: number, dmg: number, elem: SpellElem, o: { chill?: number; freeze?: number } = {}, ringColor?: string): Monster[] {
   g.rings.push({ x, y, t: 0, life: 0.7, radius: r, color: ringColor ?? (elem === "cold" ? "rgba(150,210,255," : elem === "light" ? "rgba(240,240,140," : "rgba(255,140,50,") });
   for (let k = 0; k < 22; k++) g.spark(x + rand(-r, r) * 0.7, y + rand(-r, r) * 0.7, ELEM_COLOR[elem], 3.4);
-  for (const m of [...g.monsters]) if (alive(m) && Math.hypot(m.x - x, m.y - y) < r + m.def.radius) g.elemHit(m, roll(dmg), elem, o);
+  const hit: Monster[] = [];
+  for (const m of [...g.monsters]) if (alive(m) && Math.hypot(m.x - x, m.y - y) < r + m.def.radius) { g.elemHit(m, roll(dmg), elem, o); hit.push(m); }
+  return hit;
 }
 
 /** may this spell be cast right now? (cooldown, a place to land); a reason when not */
@@ -975,10 +992,11 @@ function stepMissile(g: SorcHost, q: Missile, dt: number): boolean {
           return true;
         }
         g.elemHit(m, roll(q.dmg), q.elem, { chill: q.chill, freeze: q.freeze });
+        arcaneHit(g, q, m);
         if (q.id === "wiz_ember_bolt") {
           if (g.modOn("wiz_ember_bolt", "wiz_ember_blast")) {
             const mr = 1.1 + 0.04 * g.modLevel("wiz_ember_bolt");
-            blast(g, m.x, m.y, mr, q.dmg * 0.45, "fire");
+            arcaneHits(g, q, blast(g, m.x, m.y, mr, q.dmg * 0.45, "fire"));
             g.applyBurn(m, (q.dmg * 0.25) / 3);
           }
           if (g.modOn("wiz_ember_bolt", "wiz_ember_arc")) {
@@ -995,6 +1013,7 @@ function stepMissile(g: SorcHost, q: Missile, dt: number): boolean {
               if (!best) break;
               g.zap(from.x, from.y, best.x, best.y);
               g.elemHit(best, roll(q.dmg * arcPct(al)), "light");
+              arcaneHit(g, q, best);
               q.hits.push(best.id);
               from = best;
             }
@@ -1028,6 +1047,7 @@ function stepMissile(g: SorcHost, q: Missile, dt: number): boolean {
               if (!best) break;
               g.zap(from.x, from.y, best.x, best.y);
               g.elemHit(best, roll(q.dmg * 1.15), "light", { chill: g.modOn("wiz_spark", "wiz_spark_static") ? staticChill(ml) : undefined });
+              arcaneHit(g, q, best);
               if (g.modOn("wiz_spark", "wiz_spark_flare")) g.applyBurn(best, (q.dmg * 0.2) / 2, 2);
               q.hits.push(best.id);
               from = best;
@@ -1037,11 +1057,11 @@ function stepMissile(g: SorcHost, q: Missile, dt: number): boolean {
         if (q.id === "wiz_frost_bolt") {
           if (g.modOn("wiz_frost_bolt", "wiz_frost_rime")) {
             const mr = 1.0 + 0.05 * g.modLevel("wiz_frost_bolt");
-            blast(g, m.x, m.y, mr, q.dmg * 0.35, "cold", { chill: q.chill ?? 1.2 });
+            arcaneHits(g, q, blast(g, m.x, m.y, mr, q.dmg * 0.35, "cold", { chill: q.chill ?? 1.2 }));
           }
           if (g.modOn("wiz_frost_bolt", "wiz_frost_thaw")) {
             const tl = g.modLevel("wiz_frost_bolt");
-            blast(g, m.x, m.y, thawRadius(tl), q.dmg * thawPct(tl), "fire");
+            arcaneHits(g, q, blast(g, m.x, m.y, thawRadius(tl), q.dmg * thawPct(tl), "fire"));
           }
           if (g.modOn("wiz_frost_bolt", "wiz_frost_shock") && q.hits.length === 1) {
             const sl = g.modLevel("wiz_frost_bolt");
@@ -1057,6 +1077,7 @@ function stepMissile(g: SorcHost, q: Missile, dt: number): boolean {
               if (!best) break;
               g.zap(from.x, from.y, best.x, best.y);
               g.elemHit(best, roll(q.dmg * shockPct(sl)), "light", { chill: q.chill });
+              arcaneHit(g, q, best);
               q.hits.push(best.id);
               from = best;
             }

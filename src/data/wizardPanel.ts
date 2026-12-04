@@ -8,7 +8,7 @@
  */
 import { modUnlockLevel, type SkillDef, type SkillModDef } from "./skills";
 import {
-  BASIC_GAIN, COMBAT_COST,
+  BASIC_CAP, BASIC_EXTRA, BASIC_GAIN, COMBAT_COST,
     FAM_RATE, FLARE_BURN_T, HAIL_DUR, HAIL_R, HAIL_TICK,   RAIN_DUR, RAIN_R, RAIN_TICK, STORM_DUR,
   STORM_R, STORM_RATE, WIZ_CHAIN_NEXT,
   WIZ_METEOR_R, WIZ_ORB_DUR, WIZ_ORB_R, WIZ_ORB_TICK, WIZ_ULT_CD,
@@ -64,16 +64,18 @@ function secNext(a: number, b: number) {
   return `${a.toFixed(d)}s → ${b.toFixed(d)}s`;
 }
 
+const ARC_TXT = `Builds Arcane on hit: ${BASIC_GAIN} for the first enemy hit, +${BASIC_EXTRA} for each more enemy it hits (up to ${BASIC_CAP} per cast). Nothing on a miss.`;
+
 /** Current (or level-1 preview) description of a Wizard skill. */
 export function skillNow(id: string, l: number): string {
   l = Math.max(1, l);
   switch (id) {
     case "wiz_ember_bolt":
-      return `Hits for ${pcts(emberBoltK(l))} base damage. Generates ${BASIC_GAIN} Arcane.`;
+      return `Hits for ${pcts(emberBoltK(l))} base damage. ${ARC_TXT}`;
     case "wiz_spark":
-      return `Hits for ${pcts(sparkK(l))} base damage. Generates ${BASIC_GAIN} Arcane.`;
+      return `Hits for ${pcts(sparkK(l))} base damage. ${ARC_TXT}`;
     case "wiz_frost_bolt":
-      return `Hits for ${pcts(frostBoltK(l))} base damage and chills for ${frostBoltChill(l).toFixed(1)}s. Generates ${BASIC_GAIN} Arcane.`;
+      return `Hits for ${pcts(frostBoltK(l))} base damage and chills for ${frostBoltChill(l).toFixed(1)}s. ${ARC_TXT}`;
     case "wiz_meteor":
       return `Hits for ${pcts(wizMeteorK(l))} base damage. Adds ${pcts(wizMeteorBurnK(l) * 3)} burning damage over 3 seconds. Radius ${WIZ_METEOR_R}. Costs ${COMBAT_COST} Arcane.`;
     case "wiz_chain":

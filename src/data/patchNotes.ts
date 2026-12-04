@@ -10,6 +10,17 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.38",
+    title: "Wizard: Arcane now builds when your bolts hit",
+    notes: [
+      "Ember Bolt, Spark and Frost Bolt no longer give Arcane just for being cast. You now gain Arcane when they actually hit an enemy.",
+      "The first enemy a bolt hits gives 20 Arcane. Each extra enemy the same cast hits (a Blast splash, an Arc or Fork jump, a Shock Shard chain, a Rime or Thaw burst) gives 5 more, up to 30 Arcane from one cast.",
+      "A bolt that misses gives nothing, so you can't fill the bar by firing into empty air. Burns and other lingering effects give no Arcane either.",
+      "Nothing else changes: Combat skills still cost 50, the bar still holds 100 (plus your gear's +Mana), there is still no base regen, and Utility and Ultimates still cost no Arcane. Skill text now says \"on hit\".",
+      "Your saves are untouched. Practice on the dummies in camp to stock up for a Meteor.",
+    ],
+  },
+  {
     version: "1.37",
     title: "Smarter loot and crafting: caster gear and weapons keep to their own stats",
     notes: [

@@ -15,10 +15,10 @@ const ATTACK_STATS = new Set(["edmg", "mindmg", "maxdmg", "ar", "ias"]);
 const CASTER_STATS = new Set(["fcr"]);
 
 describe("v1.37 release", () => {
-  it("version, patch note on top, cache v74, save version 7", () => {
-    expect(PATCH_NOTES[0].version).toBe("1.37");
-    expect(PATCH_NOTES[0].notes.join(" ")).toMatch(/Faster Cast Rate/);
-    expect(swSrc).toMatch(/ember-crypt-shell-v74/);
+  it("version, patch note on top, cache v74+, save version 7", () => {
+    expect(PATCH_NOTES.find((n) => n.version === "1.37")).toBeTruthy();
+    expect(PATCH_NOTES.find((n) => n.version === "1.37")!.notes.join(" ")).toMatch(/Faster Cast Rate/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v7[4-9]/);
     expect(SAVE_VERSION).toBe(7);
   });
 });

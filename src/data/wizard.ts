@@ -13,8 +13,18 @@ export const spellGrow = (k: number, g: number) => (l: number) => Math.max(0, (k
 export const RES_NAME = "Arcane";
 export const RES_MAX = 100;
 export const RES_COLOR = "#d450ff";
-/** resource each Basic bolt generates on a successful cast */
+/** v1.38: Arcane comes from hits, not casts. The first enemy a Basic cast hits gives BASIC_GAIN; each further enemy that same cast hits gives BASIC_EXTRA; one cast gives at most BASIC_CAP. A miss gives nothing; burns, patches and other lingering effects give nothing. */
 export const BASIC_GAIN = 20;
+export const BASIC_EXTRA = 5;
+export const BASIC_CAP = 30;
+/** the Arcane the n-th (1-based) distinct enemy hit of one Basic cast gives, with the per-cast cap applied */
+export function basicHitGain(n: number): number {
+  if (!(n >= 1)) return 0;
+  const total = (k: number) => (k < 1 ? 0 : Math.min(BASIC_CAP, BASIC_GAIN + BASIC_EXTRA * (k - 1)));
+  return total(n) - total(n - 1);
+}
+/** the ids of the Basic skills whose hits build Arcane (Combat, Utility, Ultimates and the Familiar never do) */
+export const ARCANE_BASICS = new Set(["wiz_ember_bolt", "wiz_spark", "wiz_frost_bolt"]);
 /** Combat spender cost (was Arcane Burst's cost in v1.25) */
 export const COMBAT_COST = 50;
 export const BURST_COST = COMBAT_COST;
@@ -232,8 +242,8 @@ export const WIZ_SKILLS: SkillDef[] = [
   // ---- Basic: single-target bolts that build the bar ----
   D({ id: "wiz_ember_bolt", elem: "fire", name: "Ember Bolt", tab: "wbasic", reqLvl: 1, row: 0, col: 0, glyph: "☄",
     resGain: () => BASIC_GAIN,
-    blurb: "A fire bolt that builds Arcane. Single target.",
-    effect: () => `Fire bolt · +${BASIC_GAIN} Arcane`,
+    blurb: "A fire bolt that builds Arcane when it hits.",
+    effect: () => `Fire bolt · +${BASIC_GAIN} Arcane on hit`,
     mods: [
       M({ id: "wiz_ember_blast", elem: "fire", name: "Blast", blurb: "The bolt explodes and leaves enemies burning.",
         effect: (m) => `Explodes (radius ${(1.1 + 0.04 * m).toFixed(1)}) and applies a short burn` }),
@@ -245,8 +255,8 @@ export const WIZ_SKILLS: SkillDef[] = [
   }),
   D({ id: "wiz_spark", elem: "light", name: "Spark", tab: "wbasic", reqLvl: 1, row: 0, col: 1, glyph: "⚡",
     resGain: () => BASIC_GAIN,
-    blurb: "A lightning bolt that builds Arcane. Single target.",
-    effect: () => `Lightning bolt · +${BASIC_GAIN} Arcane`,
+    blurb: "A lightning bolt that builds Arcane when it hits.",
+    effect: () => `Lightning bolt · +${BASIC_GAIN} Arcane on hit`,
     mods: [
       M({ id: "wiz_spark_flare", elem: "fire", name: "Flare", blurb: "The spark leaves the target burning.",
         effect: (m) => `${P(flarePct(m))} of the bolt as a ${FLARE_BURN_T}s burn` }),
@@ -258,8 +268,8 @@ export const WIZ_SKILLS: SkillDef[] = [
   }),
   D({ id: "wiz_frost_bolt", elem: "cold", name: "Frost Bolt", tab: "wbasic", reqLvl: 1, row: 0, col: 2, glyph: "❄",
     resGain: () => BASIC_GAIN,
-    blurb: "An ice bolt that chills and builds Arcane. Single target.",
-    effect: (l) => `Cold bolt, chills ${frostBoltChill(l).toFixed(1)}s · +${BASIC_GAIN} Arcane`,
+    blurb: "An ice bolt that chills and builds Arcane when it hits.",
+    effect: (l) => `Cold bolt, chills ${frostBoltChill(l).toFixed(1)}s · +${BASIC_GAIN} Arcane on hit`,
     mods: [
       M({ id: "wiz_frost_thaw", elem: "fire", name: "Thaw", blurb: "The ice bursts into a splash of fire.",
         effect: (m) => `Fire splash ${P(thawPct(m))}, radius ${thawRadius(m).toFixed(1)}` }),

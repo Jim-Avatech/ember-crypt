@@ -1862,7 +1862,7 @@ export class Ui {
       } else
       detail = `
         <div class="iname">${s.glyph} ${esc(s.name)}</div>
-        <div class="itype">${s.kind === "passive" ? "Passive" : "Active"} · Level ${lvl}/${MAX_SKILL_LVL}${p.level >= s.reqLvl && Math.min(MAX_SKILL_LVL, 1 + p.level - s.reqLvl) < MAX_SKILL_LVL ? ` (cap ${1 + p.level - s.reqLvl} at your level)` : ""}${s.implemented && s.resCost ? ` · ${this.game().resourceName()} ${s.resCost(Math.max(1, lvl))}` : s.implemented && s.resGain ? ` · +${s.resGain(Math.max(1, lvl))} ${this.game().resourceName()}` : s.mana && s.implemented ? ` · Mana ${s.mana(Math.max(1, lvl))}` : ""}</div>
+        <div class="itype">${s.kind === "passive" ? "Passive" : "Active"} · Level ${lvl}/${MAX_SKILL_LVL}${p.level >= s.reqLvl && Math.min(MAX_SKILL_LVL, 1 + p.level - s.reqLvl) < MAX_SKILL_LVL ? ` (cap ${1 + p.level - s.reqLvl} at your level)` : ""}${s.implemented && s.resCost ? ` · ${this.game().resourceName()} ${s.resCost(Math.max(1, lvl))}` : s.implemented && s.resGain ? ` · +${s.resGain(Math.max(1, lvl))} ${this.game().resourceName()} on hit` : s.mana && s.implemented ? ` · Mana ${s.mana(Math.max(1, lvl))}` : ""}</div>
         ${lvl > g.hardLevel(s.id) ? `<div class="sfrom">${g.hardLevel(s.id) ? `${g.hardLevel(s.id)} point${g.hardLevel(s.id) === 1 ? "" : "s"} + <b>${lvl - g.hardLevel(s.id)} from items</b>` : `<b>Granted by your gear (+${lvl})</b>. It goes away if you take the item off, and doesn't open the skills after it.`}</div>` : ""}
         <div class="sblurb">${esc(s.blurb)}</div>
         ${s.implemented && s.effect ? `${lvl ? `<div class="seff">Now: ${esc(s.effect(lvl))}${dmgAt(lvl)}</div>` : ""}${lvl < MAX_SKILL_LVL ? `<div class="seff next">Next: ${esc(s.effect(lvl + 1))}${dmgAt(lvl + 1)}</div>` : ""}` : `<div class="seff soon">Coming soon</div>`}
@@ -2003,7 +2003,7 @@ export class Ui {
       const hard = g.hardLevel(s.id);
       const can = g.canLearn(s.id);
       const cap = p.level >= s.reqLvl && Math.min(MAX_SKILL_LVL, 1 + p.level - s.reqLvl) < MAX_SKILL_LVL ? ` (cap ${1 + p.level - s.reqLvl} at your level)` : "";
-      const res = s.implemented && s.resCost ? ` · ${g.resourceName()} ${s.resCost(Math.max(1, lvl))}` : s.implemented && s.resGain ? ` · +${s.resGain(Math.max(1, lvl))} ${g.resourceName()}` : "";
+      const res = s.implemented && s.resCost ? ` · ${g.resourceName()} ${s.resCost(Math.max(1, lvl))}` : s.implemented && s.resGain ? ` · +${s.resGain(Math.max(1, lvl))} ${g.resourceName()} on hit` : "";
       const now = skillNow(s.id, Math.max(1, lvl));
       const next = skillNext(s.id, lvl);
       const onMain = p.mainAtk === s.id;

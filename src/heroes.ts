@@ -31,7 +31,7 @@ const CLASS_BLURB: Record<HeroClass, string> = {
   barbarian: "A towering warrior of the high steppes. Masters every weapon, fights two-handed or with one in each hand, and shouts to turn the tide.",
   amazon: "A swift huntress from the Skovos Isles. Bows and javelins, dodging and evading blows, with fire, cold and lightning in her missiles.",
   sorceress: "A mage of the Zann Esu. Fire, cold and lightning spells from a staff, wand or orb; frail, but with deep mana.",
-  wizard: "A new caster, apart from the Sorceress. Basic bolts build Arcane; spend it on bursts. Shares staves, wands and orbs.",
+  wizard: "A new caster, apart from the Sorceress. Basic bolts build Arcane when they hit; spend it on bursts. Shares staves, wands and orbs.",
 };
 const START_LOOK: Record<HeroClass, Look> = {
   barbarian: { main: "short_sword", off: "buckler", chest: "quilted_armor" },
