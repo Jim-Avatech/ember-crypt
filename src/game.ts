@@ -29,7 +29,7 @@ import { type BagEntry, STASH_H, STASH_W, addItem, addPotions, findSpot, fits, m
 import { type Level, type Room, bfs, entranceStairs, exitStairs, generateLevel, generateTown, idx, isFloor, lineOfSight, TOWN_DUMMY, TOWN_DUMMY_PACK } from "./map";
 import { Rng, chance, rand, randInt } from "./rng";
 import { type GroundFx, quakeBurst, spawnQuake, spawnStomp, updateGroundFx } from "./vfx";
-import { type ChainLash, spawnLash, updateLashes } from "./vfxChain";
+import { type ChainBite, spawnBite, updateBites } from "./vfxChain";
 import type { MetricCtx } from "./telemetry";
 import { FCR_CAP, SORC_IDS, type SpellBaseParts, castTimeFor, spellBaseParts, warmthRegen } from "./data/sorc";
 import { WIZ_IDS, WIZ_MOD_REMAP } from "./data/wizard";
@@ -477,15 +477,40 @@ export interface BzBuffs { shout: number; iron: number; wrath: number; leap2: nu
 /** v1.39 Berserker ground effects: Earthquake (stays where cast) and Chain Blades (follows the hero) */
 /**
  * v1.40: the one attack-speed rule. Every attack (a weapon swing, throw or bow shot, a Whirlwind spin's hits, an attack
- * leap, and weapon-damage pulses such as Ground Stomp, Earthquake and Chain Blades) runs at the hero's CURRENT attack
+ * leap, and weapon-damage pulses such as Ground Stomp and Earthquake, plus the spin of Chain Blades) runs at the hero's CURRENT attack
  * speed: gear IAS + Frenzy stacks + Unbridled Wrath, all summed in Derived.ias. No class or skill is special-cased.
  * Spells keep using cast speed (castTime / FCR).
  */
 export function atkTime(base: number, ias: number): number {
   return base / (1 + Math.max(0, ias));
 }
+/** how far the blades have spun out (and later pulled back) along a 0..R radius */
+function chainRadius(t: number, life: number, R: number): number {
+  const out = 0.28;
+  const back = 0.22;
+  if (t <= out) return R * (1 - Math.pow(1 - t / out, 3));
+  if (t >= life - back) return R * Math.max(0.12, (life - t) / back);
+  return R;
+}
+/** distance from a point to a line segment */
+function distToSeg(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const l2 = dx * dx + dy * dy;
+  if (l2 < 1e-8) return Math.hypot(px - ax, py - ay);
+  const k = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2));
+  return Math.hypot(px - (ax + k * dx), py - (ay + k * dy));
+}
 
-export interface BzZone { k: "quake" | "chains"; x: number; y: number; t: number; life: number; tick: number; lvl: number; pulses: number }
+export interface ChainBlade { a: number; r: number }
+export interface BzZone {
+  k: "quake" | "chains";
+  x: number; y: number; t: number; life: number; tick: number; lvl: number; pulses: number;
+  /** v1.46: the spinning blades (Chain Blades only); angles in world radians, radius in tiles */
+  blades?: ChainBlade[];
+  /** v1.46: last time each monster was hit by this zone (monster id → game time) */
+  hitAt?: Record<number, number>;
+}
 
 /** Seconds between two potions of the same kind (v0.8). */
 export const POTION_CD = 1.5;
@@ -1345,9 +1370,9 @@ export class Game {
   rings: Ring[] = [];
   /** v1.40: Hammer of the Ancients' spirit hammers (visual only) */
   hammers: SpiritHammer[] = [];
-  /** v1.45: Earthquake rifts, Ground Stomp splash and Chain Blades lashes (visual only) */
+  /** v1.45: Earthquake rifts, Ground Stomp splash; v1.46: Chain Blades bite flashes (visual only) */
   gfx: GroundFx[] = [];
-  lashes: ChainLash[] = [];
+  lashes: ChainBite[] = [];
   stairs: { x: number; y: number } | null = null;
   boss: Monster | null = null;
   time = 0;
@@ -4141,7 +4166,9 @@ export class Game {
       }
       case "bzk_chains": {
         cool();
-        this.bzZones.push({ k: "chains", x: p.x, y: p.y, t: 0, life: BZ.CHAINS_DUR, tick: 0, lvl, pulses: 0 });
+        const n = BZ.CHAINS_BLADES + (this.modOn(id, "bzk_chains_more") ? 1 : 0);
+        const blades = Array.from({ length: n }, (_, i) => ({ a: (i / n) * Math.PI * 2, r: 0 }));
+        this.bzZones.push({ k: "chains", x: p.x, y: p.y, t: 0, life: BZ.CHAINS_DUR, tick: 0, lvl, pulses: 0, blades, hitAt: {} });
         p.action = { type: "cry", t: 0, dur: 0.3 };
         this.events.sound("swing");
         return true;
@@ -4391,15 +4418,16 @@ export class Game {
     const h = d.hands[0];
     for (const z of this.bzZones) {
       z.t += dt;
-      z.tick -= dt;
       if (z.k === "chains") {
         z.x = p.x;
         z.y = p.y;
+        this.bzChainsSpin(z, h, dt, d);
+        continue;
       }
+      z.tick -= dt;
       while (z.tick <= 0 && z.t <= z.life + 1e-6) {
-        z.tick += atkTime(z.k === "quake" ? BZ.QUAKE_TICK : BZ.CHAINS_TICK, d.ias);
-        if (z.k === "quake") this.bzQuakePulse(z, h);
-        else this.bzChainsLash(z, h);
+        z.tick += atkTime(BZ.QUAKE_TICK, d.ias);
+        this.bzQuakePulse(z, h);
         z.pulses++;
       }
     }
@@ -4422,25 +4450,49 @@ export class Game {
       if (z.pulses === 0) this.applyStun(m, BZ.STAGGER_FIRST_STUN);
     }
   }
-  private bzChainsLash(z: BzZone, h: Hand) {
+  /** v1.46: blades spin out and sweep a set orbit. No homing. Hits whoever the chain path crosses. */
+  private bzChainsSpin(z: BzZone, h: Hand, dt: number, d: Derived) {
     const p = this.player;
     const id = "bzk_chains";
+    const blades = z.blades;
+    if (!blades || !blades.length) return;
     const ml = this.modLevel(id);
     const R = BZ.CHAINS_R + (this.modOn(id, "bzk_chains_long") ? BZ.longChainsR(ml) : 0);
-    const more = this.modOn(id, "bzk_chains_more");
-    const n = BZ.CHAINS_TARGETS + (more ? 1 : 0);
-    const dmgPct = BZ.chainsDmg(z.lvl) + (more ? BZ.moreBladesDmg(ml) : 0);
-    const near = this.monsters.filter((m) => m.state !== "dead" && Math.hypot(m.x - p.x, m.y - p.y) < R && lineOfSight(this.level, p.x, p.y, m.x, m.y));
-    for (let i = near.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [near[i], near[j]] = [near[j], near[i]];
+    const dmgPct = BZ.chainsDmg(z.lvl) + (this.modOn(id, "bzk_chains_more") ? BZ.moreBladesDmg(ml) : 0);
+    const omega = BZ.CHAINS_SPIN * (1 + Math.max(0, d.ias));
+    const rNow = chainRadius(z.t, z.life, R);
+    const cd = atkTime(BZ.CHAINS_HIT_CD, d.ias);
+    const prev = blades.map((b) => ({ x: p.x + Math.cos(b.a) * b.r, y: p.y + Math.sin(b.a) * b.r }));
+    for (const b of blades) {
+      b.a += omega * dt;
+      b.r = rNow;
     }
-    for (const m of near.slice(0, n)) {
-      spawnLash(this.lashes, m.x, m.y);
-      if (!this.playerHit(m, h, { dmgPct, sure: true, knock: 0.6 })) continue;
-      if (this.modOn(id, "bzk_chains_barbed")) this.applyBleed(m, (this.lastHitDmg * BZ.barbedPct(ml)) / 100 / BZ.BLEED_T);
+    const hitAt = z.hitAt ?? (z.hitAt = {});
+    // at most one blade may land on a given enemy this frame (no stacking)
+    const best = new Map<number, { m: Monster; dist: number; x: number; y: number }>();
+    for (let i = 0; i < blades.length; i++) {
+      const b = blades[i];
+      const bx = p.x + Math.cos(b.a) * b.r;
+      const by = p.y + Math.sin(b.a) * b.r;
+      const px0 = prev[i].x;
+      const py0 = prev[i].y;
+      for (const m of this.monsters) {
+        if (m.state === "dead") continue;
+        if (this.time - (hitAt[m.id] ?? -99) < cd) continue;
+        if (!lineOfSight(this.level, p.x, p.y, m.x, m.y)) continue;
+        const w = BZ.CHAINS_HIT_W + m.def.radius;
+        const dist = Math.min(distToSeg(m.x, m.y, p.x, p.y, bx, by), distToSeg(m.x, m.y, px0, py0, bx, by));
+        if (dist > w) continue;
+        const cur = best.get(m.id);
+        if (!cur || dist < cur.dist) best.set(m.id, { m, dist, x: m.x, y: m.y });
+      }
     }
-    if (!near.length && Math.random() < 0.3) this.events.sound("whiff");
+    for (const hit of best.values()) {
+      hitAt[hit.m.id] = this.time;
+      spawnBite(this.lashes, hit.x, hit.y);
+      if (!this.playerHit(hit.m, h, { dmgPct, sure: true, knock: 0.45 })) continue;
+      if (this.modOn(id, "bzk_chains_barbed")) this.applyBleed(hit.m, (this.lastHitDmg * BZ.barbedPct(ml)) / 100 / BZ.BLEED_T);
+    }
   }
 
   /**
@@ -7196,7 +7248,7 @@ export class Game {
     this.rings = this.rings.filter((r) => r.t < r.life);
     const gs = updateGroundFx(this.gfx, dt);
     if (gs > 0) this.events.shake(gs);
-    updateLashes(this.lashes, dt);
+    updateBites(this.lashes, dt);
     for (const h of this.hammers) h.t += dt;
     // a hammer whose swing was cut short fades out; a landed one plays its impact
     this.hammers = this.hammers.filter((h) => (h.hitT < 0 ? h.t < h.fall + 0.25 : h.t - h.hitT < HAMMER_IMPACT_LIFE));

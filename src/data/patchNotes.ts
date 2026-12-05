@@ -10,6 +10,15 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.46",
+    title: "Chain Blades spin around you, and no longer home in",
+    notes: [
+      "Chain Blades no longer lash and home in on a target. The cleavers now spin out from you and sweep around on their chains, and they hit whatever they pass through.",
+      "One enemy can only be hit so often, and several blades won't stack onto the same target, so a single foe no longer takes every hit.",
+      "Your saves are untouched.",
+    ],
+  },
+  {
     version: "1.45",
     title: "Lava rifts, a dirt-splash Stomp, iron Chain Blades, and a fiery mane",
     notes: [

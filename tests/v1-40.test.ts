@@ -209,7 +209,9 @@ describe("v1.40 attacks use the hero's current attack speed", () => {
     expect(c1.hits).toBeGreaterThan(c0.hits);
     expect(WW_TICK).toBe(0.22); // the base numbers themselves are unchanged
     expect(BZ.QUAKE_TICK).toBe(0.5);
-    expect(BZ.CHAINS_TICK).toBe(0.2);
+    expect(BZ.CHAINS_HIT_CD).toBe(0.45);
+    expect(BZ.CHAINS_SPIN).toBeCloseTo(Math.PI * 1.6);
+    expect(BZ.CHAINS_BLADES).toBe(3);
   });
   it("plain Leap (a jump, not an attack) and spells keep their own timing: spells use cast speed", () => {
     expect(measure("barbarian", "leap", 0.8).dur).toBe(measure("barbarian", "leap", 0).dur);

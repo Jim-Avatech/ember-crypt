@@ -62,7 +62,7 @@ function place(g: Game, x: number, y: number): Monster {
 
 describe("v1.45 release", () => {
   it("version, patch note, cache v82+, save version unchanged", () => {
-    expect(GAME_VERSION).toBe("1.45");
+    expect(GAME_VERSION >= "1.45").toBe(true);
     const note = PATCH_NOTES.find((n) => n.version === "1.45")!;
     expect(note).toBeTruthy();
     const txt = note.notes.join(" ");
@@ -112,14 +112,15 @@ describe("v1.45 picked VFX is the default (visual only)", () => {
     expect(s!.cracks.length).toBe(0); // dirt splash, not the unpicked crack-star
   });
 
-  it("Chain Blades spawn iron lashes, not red death-ray zaps", () => {
+  it("Chain Blades spawn spinning blades, not red death-ray zaps", () => {
     const g = berserker();
     arena(g);
     g.zaps = [];
     place(g, g.player.x + 2, g.player.y);
     expect(g.castSkill("bzk_chains", g.derived())).toBe(true);
-    tick(g, 0.25);
-    expect(g.lashes.length).toBeGreaterThan(0);
-    expect(g.zaps.filter((z) => (z as { tint?: string }).tint === "blood").length).toBe(0);
+    const z = g.bzZones.find((q) => q.k === "chains");
+    expect(z?.blades?.length).toBeGreaterThanOrEqual(3);
+    tick(g, 0.4);
+    expect(g.zaps.filter((q) => (q as { tint?: string }).tint === "blood").length).toBe(0);
   });
 });

@@ -530,7 +530,7 @@ export class Renderer {
     const air = { cx: (x: number, y: number) => this.cx(x, y), cy: (x: number, y: number, z = 0) => this.cy(x, y, z), S: this.ascale };
     for (const gf of game.gfx) drawGroundAir(f, gf, air);
     const cz = game.bzZones.find((z) => z.k === "chains");
-    if (game.lashes.length || cz) drawChains(f, game.lashes, cz ? { t: cz.t, life: cz.life } : null, game.player, air);
+    if (game.lashes.length || cz) drawChains(f, game.lashes, cz ?? null, game.player, air);
     this.labels = [];
     this.drawLabels(game, showLabels);
     this.drawEliteNames(game);

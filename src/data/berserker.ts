@@ -135,9 +135,14 @@ export const bloodthirstPct = (m: number) => Math.min(8, 3 + 0.3 * (L(m) - 1));
 export const unstoppablePct = (m: number) => Math.min(30, 15 + 1 * (L(m) - 1));
 
 export const CHAINS_DUR = 2;
-export const CHAINS_TICK = 0.2;
+/** radians / second at 0 IAS; attack speed scales the spin (v1.46, was a 0.2 s homing pulse) */
+export const CHAINS_SPIN = Math.PI * 1.6;
+/** per-enemy hit cooldown, so one target can't take every blade pass */
+export const CHAINS_HIT_CD = 0.45;
+/** width of a sweeping chain / blade, in tiles */
+export const CHAINS_HIT_W = 0.45;
 export const CHAINS_R = 4.5;
-export const CHAINS_TARGETS = 3;
+export const CHAINS_BLADES = 3;
 export const chainsDmg = lin(-30, 5);
 export const moreBladesDmg = (m: number) => 10 + 2 * (L(m) - 1);
 export const longChainsR = (m: number) => 2 + 0.1 * (L(m) - 1);
@@ -260,10 +265,10 @@ export const BZK_SKILLS: SkillDef[] = [
     ],
   }),
   D({ id: "bzk_chains", name: "Chain Blades", tab: "bultimate", reqLvl: 18, row: 0, col: 2, glyph: "⛓", cool: BZK_ULT_CD,
-    blurb: "For two seconds, blades on chains lash the enemies around you.",
-    effect: (l) => `${CHAINS_DUR}s, every ${CHAINS_TICK}s up to ${CHAINS_TARGETS} enemies within ${CHAINS_R} tiles take ${pm(chainsDmg(l))} weapon damage · ${BZK_ULT_CD}s cooldown`,
+    blurb: "For two seconds, blades on chains spin out and sweep around you.",
+    effect: (l) => `${CHAINS_DUR}s, ${CHAINS_BLADES} blades spin out and sweep around you out to ${CHAINS_R} tiles. Enemies they pass through take ${pm(chainsDmg(l))} weapon damage · ${BZK_ULT_CD}s cooldown`,
     mods: [
-      M({ id: "bzk_chains_more", name: "More Blades", blurb: "One more blade each lash and more damage.", effect: (m) => `+1 enemy per lash, +${P(moreBladesDmg(m))} damage` }),
+      M({ id: "bzk_chains_more", name: "More Blades", blurb: "One more spinning blade and more damage.", effect: (m) => `+1 blade, +${P(moreBladesDmg(m))} damage` }),
       M({ id: "bzk_chains_long", name: "Long Chains", blurb: "The chains reach further.", effect: (m) => `+${longChainsR(m).toFixed(1)} tiles reach` }),
       M({ id: "bzk_chains_barbed", name: "Barbed Chains", blurb: "Blades leave enemies bleeding.", effect: (m) => `Bleed ${P(barbedPct(m))} of the hit over ${BLEED_T}s` }),
     ],
