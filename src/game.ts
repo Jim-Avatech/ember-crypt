@@ -1328,6 +1328,16 @@ export class Game {
   /** v1.6 Sorceress spell entities and cooldowns (game time each is ready again) */
   spells: Spell[] = [];
   sorcCd: Record<string, number> = {};
+  /** sfx v2 prototype: what a sound belongs to (the skill being cast, the monster species, the item quality...).
+   *  Read by main.ts for the ?sfx=v2 sound set only; it never changes gameplay. */
+  sfxCtx = "";
+  /** play a sound with a context for the ?sfx=v2 prototype (same sound name as before for the current set) */
+  snd(name: string, ctx: string) {
+    const o = this.sfxCtx;
+    this.sfxCtx = ctx;
+    this.events.sound(name);
+    this.sfxCtx = o;
+  }
   allies: Ally[] = [];
   /** v1.0: when the stash last changed (ms), so the newest copy of the shared stash wins */
   stashAt = 0;
@@ -1702,7 +1712,7 @@ export class Game {
     }
     if (refilled) setTimeout(() => this.events.toast(p.cls === "amazon" ? "Hilde restocked your javelins and arrows" : "Hilde restocked your throwing weapons"), silent ? 900 : 1600);
     if (!silent) {
-      this.events.sound("stairs");
+      this.snd("stairs", "town");
       this.events.toast("Ember Camp — you're safe here");
       this.events.changed();
     }
@@ -1711,7 +1721,7 @@ export class Game {
   /** Travel to a dungeon level (by waypoint or stairs). */
   goDungeon(floor: number, arrive: "entrance" | "exit" = "entrance") {
     this.startFloor(floor, arrive);
-    this.events.sound("stairs");
+    this.snd("stairs", "dungeon");
     const a = actDef(this.floor);
     const l = levelInAct(this.floor);
     this.events.toast(
@@ -2470,7 +2480,9 @@ export class Game {
     this.updateMonsters(dt, d);
     this.updateFx(dt);
     this.updateProjectiles(dt);
+    this.sfxCtx = "";
     if (this.spells.length || this.player.sb) updateSorc(this as unknown as SorcHost, dt);
+    this.sfxCtx = "";
     this.updatePatches(dt);
     this.updatePoison(dt);
     this.updateBurn(dt);
@@ -2826,7 +2838,7 @@ export class Game {
       const empty = p.slots.indexOf(null);
       if (empty >= 0) p.slots[empty] = id;
     }
-    this.events.sound("learn");
+    this.snd("learn", "learn");
     this.events.changed();
     return true;
   }
@@ -2881,7 +2893,7 @@ export class Game {
     p.modPts[modId] = (p.modPts[modId] ?? 0) + 1;
     p.skillMods = p.skillMods ?? {};
     p.skillMods[skillId] = modId;
-    this.events.sound("learn");
+    this.snd("learn", "learn");
     this.events.changed();
     return true;
   }
@@ -2904,7 +2916,7 @@ export class Game {
     p.modPts[modId]--;
     if (p.modPts[modId] <= 0) delete p.modPts[modId];
     p.skillPoints++;
-    this.events.sound("gold");
+    this.snd("gold", "respec");
     this.events.changed();
     return null;
   }
@@ -2994,7 +3006,7 @@ export class Game {
       }
     }
     this.clampVitals();
-    this.events.sound("gold");
+    this.snd("gold", "respec");
     this.events.changed();
     return null;
   }
@@ -3025,7 +3037,7 @@ export class Game {
     p.base[k]--;
     p.statPoints++;
     this.clampVitals();
-    this.events.sound("gold");
+    this.snd("gold", "respec");
     this.events.changed();
     return null;
   }
@@ -3113,7 +3125,7 @@ export class Game {
     if (d.dual && !skill) p.nextHand = 1 - hands[0];
     p.action = { type: "throw", skill, t: 0, dur, releaseAt: hands.length === 2 ? [0.28, 0.78] : [0.55], hands, done: 0, target };
     p.moveTarget = null;
-    this.events.sound("swing");
+    this.snd("swing", `${this.sfxCtx}|throw`);
   }
 
   private release(a: Extract<Action, { type: "throw" }>, handIdx: number) {
@@ -3154,6 +3166,7 @@ export class Game {
   private updateProjectiles(dt: number) {
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const q = this.projectiles[i];
+      this.sfxCtx = q.skill ?? q.kind ?? "";
       q.t += dt;
       // Guided Arrow seeks and steers toward a target (v1.2.2); charged bolts wander
       if (q.seek) this.steerGuided(q, dt);
@@ -3438,7 +3451,7 @@ export class Game {
     dur /= 1 + d.ias;
     p.action = { type: "swing", skill, t: 0, dur, hitAt: hitAt ?? (hands.length === 2 ? [0.32, 0.72] : [0.5]), hands, hitsDone: 0, target };
     p.moveTarget = null;
-    this.events.sound("swing");
+    this.snd("swing", this.hitSfxCtx());
   }
 
   // ------------------------------------------------------------------ v1.0 bows and Amazon effects
@@ -3541,7 +3554,7 @@ export class Game {
     }
     this.hitLog.push({ hand: 0, skill: a.skill ?? "shoot", t: this.time });
     if (this.hitLog.length > 40) this.hitLog.shift();
-    this.events.sound("shoot");
+    this.snd("shoot", `${this.sfxCtx}|player`);
     if (!free && q!.qty === 0) this.events.toast("Out of arrows: your quiver refills in camp");
     this.events.changed();
   }
@@ -4552,6 +4565,15 @@ export class Game {
   }
 
   castSkill(id: string, d: Derived): boolean {
+    const o = this.sfxCtx;
+    this.sfxCtx = id;
+    try {
+      return this.castSkillInner(id, d);
+    } finally {
+      this.sfxCtx = o;
+    }
+  }
+  private castSkillInner(id: string, d: Derived): boolean {
     const p = this.player;
     if (isBasic(id)) return this.castBasic(id, d);
     const s = SKILL_BY_ID[id];
@@ -4922,6 +4944,15 @@ export class Game {
   }
 
   private runAction(dt: number, d: Derived) {
+    const o = this.sfxCtx;
+    this.sfxCtx = ((this.player.action as { skill?: string | null } | null)?.skill ?? "");
+    try {
+      this.runActionInner(dt, d);
+    } finally {
+      this.sfxCtx = o;
+    }
+  }
+  private runActionInner(dt: number, d: Derived) {
     const p = this.player;
     const a = p.action!;
     a.t += dt;
@@ -5110,7 +5141,7 @@ export class Game {
     if (m.state === "idle") this.aggroPack(m);
     if (!o.sure && !chance(hitChance)) {
       this.floatAt(m.x, m.y, "Miss", "#b8b8b8", 13);
-      this.events.sound("miss");
+      this.snd("miss", this.hitSfxCtx());
       return false;
     }
     let dmg = randInt(d.min, d.max) * (1 + (d.dmgPct + (o.dmgPct ?? 0)) / 100);
@@ -5160,12 +5191,18 @@ export class Game {
     }
     this.floatAt(m.x, m.y, crit ? `${dmg}!` : `${dmg}`, crit ? "#ffd84a" : o.elem ? ELEM_COLOR[o.elem.e] : o.magic ? "#c89aff" : "#fff", crit ? 20 : 15);
     for (let i = 0; i < (crit ? 12 : 7); i++) this.spark(m.x, m.y, m.def.blood, 3);
-    this.events.sound(crit ? "crit" : "hit");
+    this.snd(crit ? "crit" : "hit", this.hitSfxCtx() + (o.elem ? `|${o.elem.e}` : ""));
     if (crit || o.stun) this.events.shake(crit ? 4 : 2);
     if (m.hp <= 0) this.kill(m);
     return true;
   }
 
+  /** sfx v2: "<skill>|<weapon kind>" for the hit being resolved */
+  private hitSfxCtx(): string {
+    const w = this.player.equip.main;
+    const kind = w ? BASE_BY_ID[w.baseId]?.kind ?? "" : "fist";
+    return `${this.sfxCtx}|${kind}`;
+  }
   /** v1.39: damage of the last weapon hit that landed (for bleeds that take a share of it) */
   lastHitDmg = 0;
   private aggroPack(m: Monster) {
@@ -5186,7 +5223,7 @@ export class Game {
     p.kills++;
     this.mKill(m);
     const small = m.def.radius < 0.27;
-    this.events.sound(small ? "die_fallen" : "die_zombie");
+    this.snd(small ? "die_fallen" : "die_zombie", `${m.def.species}|${m.def.rank}`);
     for (let i = 0; i < 16; i++) this.spark(m.x, m.y, m.def.blood, 4);
     m.fuse = -1;
     m.charging = 0;
@@ -5788,7 +5825,7 @@ export class Game {
       dist: 0, range: s.range, dmgMin: m.dmgMin * (final ? finalBoltMul(this.floor) : 1) * this.weaken(m), dmgMax: m.dmgMax * (final ? finalBoltMul(this.floor) : 1) * this.weaken(m), ar: m.ar, mlvl: m.mlvl,
       elem: m.def.elem, look: s.look, color: s.color, t: 0, big: final,
     });
-    this.events.sound(s.look === "arrow" ? "shoot" : "bolt");
+    this.snd(s.look === "arrow" ? "shoot" : "bolt", "enemy");
   }
 
   private updateShots(dt: number, d: Derived) {
@@ -5943,7 +5980,7 @@ export class Game {
     }
     if (this.fs && g.item && !BASE_BY_ID[g.item.baseId].potion) this.fs.drops[g.item.q ?? "normal"] = (this.fs.drops[g.item.q ?? "normal"] ?? 0) + 1;
     this.ground.push({ id: this.nextId++, x: gx, y: gy, t: 0, ...g });
-    if (g.item) this.events.sound("drop");
+    if (g.item) this.snd("drop", BASE_BY_ID[g.item.baseId]?.potion ? "potion" : g.item.q ?? "normal");
   }
 
   /** Tap on a ground item: pick up if close, otherwise walk to it. */
@@ -6008,7 +6045,7 @@ export class Game {
       }
       if (p.unclaimed?.length) p.unclaimed = p.unclaimed.filter((q) => q.uid !== g.item!.uid);
       this.floatAt(g.x, g.y, itemName(g.item), QUALITY_COLOR[qualityOf(g.item)], 13);
-      this.events.sound("pickup");
+      this.snd("pickup", BASE_BY_ID[g.item.baseId]?.potion ? "potion" : BASE_BY_ID[g.item.baseId]?.kind ?? "");
     }
     this.ground.splice(this.ground.indexOf(g), 1);
     this.events.changed();
@@ -6196,7 +6233,7 @@ export class Game {
     p.equip[target] = it;
     if (target === "main" && offBlocked(it, p.equip.off)) delete p.equip.off;
     p.nextHand = 0;
-    this.events.sound("equip");
+    this.snd("equip", "equip");
     this.clampVitals();
     this.events.changed();
     return null;
@@ -6269,7 +6306,7 @@ export class Game {
     p.weaponSet = p.weaponSet === 1 ? 0 : 1;
     if (!p.weaponSet) delete p.weaponSet;
     p.action = null;
-    this.events.sound("equip");
+    this.snd("equip", "swap");
     const w = (it?: Item) => (it ? itemName(it) : "—");
     this.hint(`Weapon set ${p.weaponSet === 1 ? "II" : "I"}: ${w(p.equip.main)}${p.equip.off ? ` · ${w(p.equip.off)}` : ""}`);
     this.dropLostSkills(true);
@@ -6301,7 +6338,7 @@ export class Game {
     else delete p.equip[a];
     p.equip[b] = ia;
     p.nextHand = 0;
-    this.events.sound("equip");
+    this.snd("equip", "swap");
     this.events.changed();
     return null;
   }
@@ -6313,7 +6350,7 @@ export class Game {
     p.action = null;
     p.moveTarget = null;
     this.recall = { t: 0, dur: RECALL_TIME };
-    this.events.sound("shout");
+    this.snd("shout", "recall");
     this.events.changed();
     return true;
   }
@@ -6333,7 +6370,7 @@ export class Game {
     }
     if (this.portal && isTower(this.portal.floor) && !isTower(floor)) this.endTowerRun("You opened a new portal, so the tower portal closed");
     this.portal = { x: px, y: py, floor, snap, ...(isTower(floor) ? { expires: this.now() + TOWER_PORTAL_MS } : {}) };
-    this.events.sound("stairs");
+    this.snd("stairs", "portal_open");
     this.events.toast(
       isTower(floor) ? `Back in Ember Camp. The portal back to tower floor ${towerLevel(floor)} stays open for ${Math.round(TOWER_PORTAL_MS / 60000)} minutes.`
       : `Back in Ember Camp. The blue portal returns you to ${floorName(floor)}.`,
@@ -6373,7 +6410,7 @@ export class Game {
     p.moveTarget = null;
     // monsters that were chasing you lose interest while you were away
     for (const m of this.monsters) if (m.state !== "dead") { m.state = "idle"; }
-    this.events.sound("stairs");
+    this.snd("stairs", "portal");
     this.events.toast(floorName(this.floor));
     this.events.changed();
     return true;
@@ -6407,7 +6444,7 @@ export class Game {
     a.used = true;
     a.riseT = ALTAR_RISE;
     this.rings.push({ x: a.x, y: a.y, t: 0, life: ALTAR_RISE, radius: 4, color: "rgba(255,210,120," });
-    this.events.sound("artifact");
+    this.snd("artifact", "altar");
     this.events.toast("The four artifacts blaze on the altar. Stand back: Kharos rises!");
     this.events.changed();
     return null;
@@ -6423,7 +6460,7 @@ export class Game {
     b.state = "chase";
     this.boss = b;
     this.events.shake(14);
-    this.events.sound("boss");
+    this.snd("boss", "altar");
     this.events.changed();
   }
 
@@ -6484,7 +6521,7 @@ export class Game {
     p.bag.push({ item: it, ...spot });
     delete p.equip[slot];
     p.nextHand = 0;
-    this.events.sound("equip");
+    this.snd("equip", "unequip");
     this.clampVitals();
     this.events.changed();
     return null;
@@ -6514,7 +6551,7 @@ export class Game {
     p.stash.push({ item: e.item, ...spot });
     stackPotions(p.stash); // v1.6.3
     this.stashAt = Date.now();
-    this.events.sound("equip");
+    this.snd("equip", "stash");
     this.events.changed();
     return null;
   }
@@ -6534,7 +6571,7 @@ export class Game {
     stackPotions(p.bag); // v1.6.3
     this.beltFromBag();
     this.stashAt = Date.now();
-    this.events.sound("equip");
+    this.snd("equip", "stash");
     this.events.changed();
     return null;
   }
@@ -6544,7 +6581,7 @@ export class Game {
     const ok = moveItem(this.player.stash, uid, x, y, STASH_W, STASH_H);
     if (ok) {
       this.stashAt = Date.now();
-      this.events.sound("equip");
+      this.snd("equip", "stash");
       this.events.changed();
     }
     return ok;
@@ -6554,7 +6591,7 @@ export class Game {
   moveInBag(uid: number, x: number, y: number): boolean {
     const ok = moveItem(this.player.bag, uid, x, y);
     if (ok) {
-      this.events.sound("equip");
+      this.snd("equip", "bag");
       this.events.changed();
     }
     return ok;
@@ -6638,7 +6675,7 @@ export class Game {
       this.buyback.unshift(e.item);
       this.buyback.length = Math.min(this.buyback.length, BUYBACK_MAX);
     }
-    this.events.sound("gold");
+    this.snd("gold", "sell");
     this.events.changed();
     return price;
   }
@@ -6654,7 +6691,7 @@ export class Game {
     this.buyback = this.buyback.filter((q) => q !== it);
     p.gold -= price;
     this.spent("buyback", price);
-    this.events.sound("gold");
+    this.snd("gold", "buy");
     this.events.changed();
     return null;
   }
@@ -6677,7 +6714,7 @@ export class Game {
     }
     p.gold -= itemPrice(e.item);
     this.spent(b.potion ? "potion" : "shop", itemPrice(e.item));
-    this.events.sound("gold");
+    this.snd("gold", "buy");
     this.events.changed();
     return null;
   }
@@ -6690,7 +6727,7 @@ export class Game {
     if (!amt) return 0;
     p.gold -= amt;
     p.stashGold += amt;
-    this.events.sound("gold");
+    this.snd("gold", "stash");
     this.events.changed();
     return amt;
   }
@@ -6849,7 +6886,7 @@ export class Game {
     this.life().crafts++;
     this.m("craft", { cost: q.cost, base: it.baseId, rarity: qBefore, to_rarity: it.q ?? "normal", ilvl: it.ilvl ?? 1, mods_from: q.from, mods_to: q.to, added: res.added.map((x) => x.s) });
     this.lastCraft = { uid: it.uid, added: res.added, cost: q.cost };
-    this.events.sound("gold");
+    this.snd("gold", "craft");
     this.clampVitals();
     this.events.changed();
     return null;

@@ -1,5 +1,8 @@
+import type { SfxV2 } from "./audioV2";
 /** Tiny WebAudio synth for game sounds. No audio files needed. */
 export class Sfx {
+  /** sfx v2 prototype (?sfx=v2): recorded sounds; null = the v1 synth below (the default) */
+  v2: SfxV2 | null = null;
   private ctx: AudioContext | null = null;
   private noise: AudioBuffer | null = null;
   private master: GainNode | null = null;
@@ -166,12 +169,13 @@ export class Sfx {
     s.stop(t + dur + 0.02);
   }
 
-  play(name: string) {
+  play(name: string, ctx = "") {
     if (!this.enabled || !this.ctx) return;
     if (this.ctx.state !== "running") {
       void this.ctx.resume().catch(() => {});
       return;
     }
+    if (this.v2 && this.v2.play(this.ctx, this.master!, name, ctx)) return;
     const now = performance.now();
     const min = name === "hit" || name === "gold" ? 40 : 60;
     if (now - (this.last.get(name) ?? 0) < min) return;

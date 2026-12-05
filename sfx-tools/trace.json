@@ -1,0 +1,357 @@
+{
+ "barbarian:bash": {
+  "swing@bash|sword": 3,
+  "hit@bash|sword": 1
+ },
+ "barbarian:leap": {
+  "leap@leap": 3,
+  "land@leap": 3
+ },
+ "barbarian:double_swing": {
+  "swing@double_swing|sword": 3,
+  "hit@double_swing|sword": 2
+ },
+ "barbarian:stun": {
+  "swing@stun|sword": 3,
+  "hit@stun|sword": 1
+ },
+ "barbarian:double_throw": {
+  "(cast failed)": 1
+ },
+ "barbarian:leap_attack": {
+  "leap@leap_attack": 3,
+  "land@leap_attack": 3,
+  "hit@leap_attack|sword": 3
+ },
+ "barbarian:concentrate": {
+  "swing@concentrate|sword": 3,
+  "hit@concentrate|sword": 1
+ },
+ "barbarian:frenzy": {
+  "swing@frenzy|sword": 3,
+  "hit@frenzy|sword": 1,
+  "miss@frenzy|sword": 1
+ },
+ "barbarian:whirlwind": {
+  "swing@whirlwind": 3,
+  "hit@|sword": 10,
+  "swing@": 5
+ },
+ "barbarian:berserk": {
+  "swing@berserk|sword": 3,
+  "hit@berserk|sword": 1
+ },
+ "barbarian:howl": {
+  "howl@howl": 3
+ },
+ "barbarian:find_potion": {
+  "(cast failed)": 1
+ },
+ "barbarian:taunt": {
+  "howl@taunt": 3
+ },
+ "barbarian:shout": {
+  "shout@shout": 3
+ },
+ "barbarian:find_item": {
+  "(cast failed)": 1
+ },
+ "barbarian:battle_cry": {
+  "howl@battle_cry": 3
+ },
+ "barbarian:battle_orders": {
+  "shout@battle_orders": 3
+ },
+ "barbarian:grim_ward": {
+  "(cast failed)": 1
+ },
+ "barbarian:war_cry": {
+  "shout@war_cry": 3
+ },
+ "barbarian:battle_command": {
+  "shout@battle_command": 3
+ },
+ "amazon:magic_arrow": {
+  "shoot@magic_arrow|player": 3,
+  "hit@magic_arrow|bow": 3
+ },
+ "amazon:fire_arrow": {
+  "shoot@fire_arrow|player": 3,
+  "hit@fire_arrow|bow|fire": 2,
+  "miss@fire_arrow|bow": 1
+ },
+ "amazon:cold_arrow": {
+  "shoot@cold_arrow|player": 3,
+  "hit@cold_arrow|bow|cold": 2,
+  "miss@cold_arrow|bow": 1
+ },
+ "amazon:multiple_shot": {
+  "shoot@multiple_shot|player": 3,
+  "hit@multiple_shot|bow": 16,
+  "miss@multiple_shot|bow": 2
+ },
+ "amazon:exploding_arrow": {
+  "shoot@exploding_arrow|player": 3,
+  "hit@exploding_arrow|bow": 3,
+  "nova@exploding_arrow": 3
+ },
+ "amazon:ice_arrow": {
+  "shoot@ice_arrow|player": 3,
+  "hit@ice_arrow|bow|cold": 2,
+  "miss@ice_arrow|bow": 1
+ },
+ "amazon:guided_arrow": {
+  "shoot@guided_arrow|player": 3,
+  "hit@guided_arrow|bow": 3
+ },
+ "amazon:strafe": {
+  "shoot@strafe|player": 27,
+  "hit@strafe|bow": 24,
+  "miss@strafe|bow": 3
+ },
+ "amazon:immolation_arrow": {
+  "shoot@immolation_arrow|player": 3,
+  "miss@immolation_arrow|bow": 1,
+  "nova@immolation_arrow": 3,
+  "hit@immolation_arrow|bow": 2
+ },
+ "amazon:freezing_arrow": {
+  "shoot@freezing_arrow|player": 3,
+  "hit@freezing_arrow|bow": 3,
+  "chill@freezing_arrow": 3
+ },
+ "amazon:inner_sight": {
+  "shout@inner_sight": 3
+ },
+ "amazon:slow_missiles": {
+  "shout@slow_missiles": 3
+ },
+ "amazon:decoy": {
+  "summon@decoy": 3
+ },
+ "amazon:valkyrie": {
+  "summon@valkyrie": 3
+ },
+ "amazon:jab": {
+  "swing@jab|spear": 3,
+  "hit@jab|spear": 3
+ },
+ "amazon:power_strike": {
+  "swing@power_strike|spear": 3,
+  "hit@power_strike|spear|light": 1
+ },
+ "amazon:poison_javelin": {
+  "swing@poison_javelin|throw": 3,
+  "hit@poison_javelin|spear": 3
+ },
+ "amazon:impale": {
+  "swing@impale|spear": 3,
+  "hit@impale|spear": 1
+ },
+ "amazon:lightning_bolt": {
+  "swing@lightning_bolt|throw": 3,
+  "bolt@lightning_bolt": 3
+ },
+ "amazon:charged_strike": {
+  "swing@charged_strike|spear": 3,
+  "hit@charged_strike|spear": 1,
+  "bolt@charged_strike": 1
+ },
+ "amazon:plague_javelin": {
+  "swing@plague_javelin|throw": 3,
+  "hit@plague_javelin|spear": 3,
+  "poison@plague_javelin": 3
+ },
+ "amazon:fend": {
+  "swing@fend|spear": 3,
+  "hit@fend|spear": 1
+ },
+ "amazon:lightning_strike": {
+  "swing@lightning_strike|spear": 3,
+  "hit@lightning_strike|spear": 1,
+  "bolt@lightning_strike": 1
+ },
+ "amazon:lightning_fury": {
+  "swing@lightning_fury|throw": 3,
+  "hit@lightning_fury|spear": 3,
+  "bolt@lightning_fury": 3
+ },
+ "sorceress:fire_bolt": {
+  "bolt@fire_bolt": 3,
+  "spellhit@spell:fire_bolt": 3
+ },
+ "sorceress:inferno": {
+  "nova@inferno": 3
+ },
+ "sorceress:blaze": {
+  "nova@blaze": 3
+ },
+ "sorceress:fire_ball": {
+  "bolt@fire_ball": 3,
+  "spellhit@spell:fire_ball": 3
+ },
+ "sorceress:fire_wall": {
+  "nova@fire_wall": 3
+ },
+ "sorceress:enchant": {
+  "shout@enchant": 3
+ },
+ "sorceress:meteor": {
+  "meteor_fall@meteor": 3,
+  "nova@spell:meteor": 3
+ },
+ "sorceress:hydra": {
+  "nova@hydra": 3,
+  "spellhit@spell:hydra": 22
+ },
+ "sorceress:ice_bolt": {
+  "bolt@ice_bolt": 3,
+  "spellhit@spell:ice_bolt": 3
+ },
+ "sorceress:frozen_armor": {
+  "chill@frozen_armor": 3
+ },
+ "sorceress:frost_nova": {
+  "chill@frost_nova": 3
+ },
+ "sorceress:ice_blast": {
+  "bolt@ice_blast": 3,
+  "spellhit@spell:ice_blast": 3
+ },
+ "sorceress:shiver_armor": {
+  "chill@shiver_armor": 3
+ },
+ "sorceress:glacial_spike": {
+  "bolt@glacial_spike": 3,
+  "spellhit@spell:glacial_spike": 3
+ },
+ "sorceress:blizzard": {
+  "chill@blizzard": 3
+ },
+ "sorceress:chilling_armor": {
+  "chill@chilling_armor": 3
+ },
+ "sorceress:frozen_orb": {
+  "chill@frozen_orb": 3,
+  "spellhit@spell:orb_shard": 17
+ },
+ "sorceress:charged_bolt": {
+  "bolt@charged_bolt": 3,
+  "spellhit@spell:charged_bolt": 22
+ },
+ "sorceress:static_field": {
+  "bolt@static_field": 3
+ },
+ "sorceress:telekinesis": {
+  "spellhit@spell:telekinesis": 3
+ },
+ "sorceress:nova": {
+  "bolt@nova": 3
+ },
+ "sorceress:lightning": {
+  "bolt@lightning": 3
+ },
+ "sorceress:chain_lightning": {
+  "bolt@chain_lightning": 3
+ },
+ "sorceress:teleport": {
+  "bolt@teleport": 3
+ },
+ "sorceress:thunder_storm": {
+  "shout@thunder_storm": 3,
+  "bolt@spell:thunder_storm": 9
+ },
+ "sorceress:energy_shield": {
+  "shout@energy_shield": 3
+ },
+ "wizard:wiz_ember_bolt": {
+  "bolt@wiz_ember_bolt": 3,
+  "spellhit@spell:wiz_ember_bolt": 3
+ },
+ "wizard:wiz_spark": {
+  "bolt@wiz_spark": 3,
+  "spellhit@spell:wiz_spark": 3
+ },
+ "wizard:wiz_frost_bolt": {
+  "bolt@wiz_frost_bolt": 3,
+  "spellhit@spell:wiz_frost_bolt": 3
+ },
+ "wizard:wiz_meteor": {
+  "meteor_fall@wiz_meteor": 3,
+  "nova@spell:meteor": 3
+ },
+ "wizard:wiz_chain": {
+  "bolt@wiz_chain": 3
+ },
+ "wizard:wiz_frost_orb": {
+  "chill@wiz_frost_orb": 3
+ },
+ "wizard:wiz_familiar": {
+  "shout@wiz_familiar": 3,
+  "spellhit@spell:wiz_familiar": 14
+ },
+ "wizard:wiz_ward": {
+  "shout@wiz_ward": 3
+ },
+ "wizard:wiz_ice_wall": {
+  "chill@wiz_ice_wall": 3
+ },
+ "wizard:wiz_rain": {
+  "nova@wiz_rain": 3
+ },
+ "wizard:wiz_storm": {
+  "shout@wiz_storm": 3,
+  "bolt@spell:wiz_storm": 18
+ },
+ "wizard:wiz_hail": {
+  "chill@wiz_hail": 3
+ },
+ "berserker:bzk_bash": {
+  "swing@bzk_bash|sword": 3,
+  "hit@bzk_bash|sword": 1
+ },
+ "berserker:bzk_frenzy": {
+  "swing@bzk_frenzy|sword": 3,
+  "hit@bzk_frenzy|sword": 2
+ },
+ "berserker:bzk_cleave": {
+  "swing@bzk_cleave|sword": 3,
+  "hit@bzk_cleave|sword": 1
+ },
+ "berserker:bzk_hammer": {
+  "swing@bzk_hammer|sword": 3,
+  "land@bzk_hammer": 3,
+  "hit@bzk_hammer|sword": 2
+ },
+ "berserker:bzk_whirlwind": {
+  "swing@bzk_whirlwind": 8,
+  "hit@bzk_whirlwind|sword": 9,
+  "miss@bzk_whirlwind|sword": 1
+ },
+ "berserker:bzk_leap": {
+  "leap@bzk_leap": 3,
+  "land@bzk_leap": 3,
+  "hit@bzk_leap|sword": 3
+ },
+ "berserker:bzk_war_shout": {
+  "shout@bzk_war_shout": 3
+ },
+ "berserker:bzk_iron_skin": {
+  "shout@bzk_iron_skin": 3
+ },
+ "berserker:bzk_stomp": {
+  "land@bzk_stomp": 3,
+  "hit@bzk_stomp|sword": 2
+ },
+ "berserker:bzk_quake": {
+  "land@bzk_quake": 3,
+  "hit@|sword": 12
+ },
+ "berserker:bzk_wrath": {
+  "howl@bzk_wrath": 3
+ },
+ "berserker:bzk_chains": {
+  "swing@bzk_chains": 3,
+  "hit@|sword": 30
+ }
+}

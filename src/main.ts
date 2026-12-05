@@ -6,6 +6,7 @@ import { ITEM_BASES, lookOf, makeItem, migrateItem } from "./data/items";
 import type { HeroClass } from "./data/skills";
 import { HeroSelect, type HeroCard } from "./heroes";
 import { Sfx } from "./audio";
+import { SfxV2 } from "./audioV2";
 import { Game, type GameEvents, type SaveData, isHeroClass } from "./game";
 import { Input } from "./input";
 import { LOW_LIFE, Renderer } from "./render";
@@ -43,6 +44,28 @@ const fxCanvas = document.getElementById("fx") as HTMLCanvasElement;
 const settings = loadSettings();
 const sfx = new Sfx();
 sfx.enabled = settings.sound;
+// sfx v2 PROTOTYPE: ?sfx=v2 turns the new sound set on for this device (remembered), ?sfx=v1 turns it off again
+{
+  const q = new URLSearchParams(location.search).get("sfx");
+  try {
+    if (q === "v2") localStorage.setItem("ec_sfx", "v2");
+    else if (q === "v1") localStorage.removeItem("ec_sfx");
+  } catch {
+    /* private mode */
+  }
+  let on = q === "v2";
+  try {
+    on = on || localStorage.getItem("ec_sfx") === "v2";
+  } catch {
+    /* private mode */
+  }
+  if (on) {
+    sfx.v2 = new SfxV2(import.meta.env.BASE_URL);
+    void sfx.v2.load().catch(() => {
+      sfx.v2 = null; // no sprite: keep the v1 sounds
+    });
+  }
+}
 const renderer = new Renderer(canvas, fxCanvas);
 renderer.shakeOn = settings.shake;
 const input = new Input(canvas);
@@ -74,12 +97,20 @@ const fbGate = new PromptGate(tele.storage);
 let fbPending: { kind: CardKind; at: number } | null = null;
 let adminOpen = false;
 let dirty = false;
+/** sfx v2: the context of the sound being played (the game may not exist yet while it is being built) */
+function sfxCtxNow(): string {
+  try {
+    return game ? game.sfxCtx : "";
+  } catch {
+    return "";
+  }
+}
 const events: GameEvents = {
   metric: (type, ctx, data) => {
     actionLog.push(type, data);
     tele.track(type, ctx, data);
   },
-  sound: (n) => sfx.play(n),
+  sound: (n) => sfx.play(n, sfxCtxNow()),
   toast: (t) => ui.toast(t),
   changed: () => {
     dirty = true;

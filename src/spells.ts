@@ -113,6 +113,8 @@ export const TIMED_SB_BUFFS: { id: string; key: "es" | "ench" | "storm" | "blaze
 
 /** what spells need from the game (game.ts passes itself) */
 export interface SorcHost {
+  /** sfx v2 prototype: the context of the next sound (see Game.sfxCtx) */
+  sfxCtx: string;
   player: Player & { sb?: SorcBuffs };
   monsters: Monster[];
   level: Level;
@@ -283,6 +285,7 @@ export function castSorc(g: SorcHost, id: string, lvl: number) {
       const chill = cometOn ? cometChill(tl) : 0;
       const shock = thunderOn ? hit(wizMeteorK(lvl)) * thunderPct(tl) : 0;
       g.spells.push({ k: "meteor", x: a.tx, y: a.ty, t: 0, delay: WIZ_METEOR_DELAY, dmg: hit(wizMeteorK(lvl)), burn: spellHit(g, "fire", wizMeteorBurnK(lvl)), r, burnT, chill: chill || undefined, shock: shock || undefined, shockN: thunderOn ? thunderN(tl) : undefined, shockReach: thunderOn ? thunderReach(tl) : undefined });
+      g.events.sound("meteor_fall"); // sfx v2 only
       return;
     }
     case "wiz_chain": {
@@ -479,6 +482,7 @@ export function castSorc(g: SorcHost, id: string, lvl: number) {
     case "meteor": {
       const a = aimOf(g, 10);
       g.spells.push({ k: "meteor", x: a.tx, y: a.ty, t: 0, delay: METEOR_DELAY, dmg: hit(meteorK(lvl)), burn: spellHit(g, "fire", meteorBurnK(lvl)) });
+      g.events.sound("meteor_fall"); // sfx v2 only
       return;
     }
     case "hydra": {
@@ -686,7 +690,9 @@ export function updateSorc(g: SorcHost, dt: number) {
           const m = near[Math.floor(Math.random() * near.length)];
           g.spells.push({ k: "strike", x: m.x, y: m.y, ang: 0, t: 0, life: 0.35, range: 0 });
           g.elemHit(m, roll(spellHit(g, "light", thunderK(lvl))), "light");
+          g.sfxCtx = "spell:thunder_storm";
           g.events.sound("bolt");
+          g.sfxCtx = "";
           b.stormCd = thunderRate(lvl);
         } else b.stormCd = 0.25;
       }
@@ -736,7 +742,9 @@ export function updateSorc(g: SorcHost, dt: number) {
           g.spells.push({ k: "strike", x: m.x, y: m.y, ang: 0, t: 0, life: 0.35, range: 0 });
           g.elemHit(m, roll(dmg), elem, { chill: g.modOn("wiz_storm", "wiz_storm_frozen") ? stormFrozenChill(sl) : undefined });
           if (fire) g.applyBurn(m, (dmg * stormFireBurn(sl)) / 2, 2);
+          g.sfxCtx = "spell:wiz_storm";
           g.events.sound("bolt");
+          g.sfxCtx = "";
           b.wstormCd = STORM_RATE;
         } else b.wstormCd = 0.2;
       }
@@ -744,6 +752,7 @@ export function updateSorc(g: SorcHost, dt: number) {
   }
   for (let i = g.spells.length - 1; i >= 0; i--) {
     const s = g.spells[i];
+    g.sfxCtx = "spell:" + (s.k === "missile" ? s.id : s.k);
     s.t += dt;
     let gone = false;
     switch (s.k) {
@@ -978,6 +987,7 @@ function stepMissile(g: SorcHost, q: Missile, dt: number): boolean {
       const bx = q.x - q.vx * 0.02;
       const by = q.y - q.vy * 0.02;
       if (q.aoe) blast(g, bx, by, q.aoe, q.dmg, q.elem, { chill: q.chill, freeze: q.freeze });
+      if (q.aoe) g.events.sound("spellhit"); // sfx v2 only (the v1 synth has no "spellhit" and stays silent)
       if (q.orb) for (let i = 0; i < 12; i++) shard(g, { ...q, x: bx, y: by }, (i / 12) * Math.PI * 2);
       for (let i = 0; i < 4; i++) g.spark(q.x, q.y, ELEM_COLOR[q.elem], 1.6);
       return true;
@@ -989,9 +999,11 @@ function stepMissile(g: SorcHost, q: Missile, dt: number): boolean {
         q.hits.push(m.id);
         if (q.aoe) {
           blast(g, q.x, q.y, q.aoe, q.dmg, q.elem, { chill: q.chill, freeze: q.freeze });
+          g.events.sound("spellhit"); // sfx v2 only
           return true;
         }
         g.elemHit(m, roll(q.dmg), q.elem, { chill: q.chill, freeze: q.freeze });
+        g.events.sound("spellhit"); // sfx v2 only
         arcaneHit(g, q, m);
         if (q.id === "wiz_ember_bolt") {
           if (g.modOn("wiz_ember_bolt", "wiz_ember_blast")) {
