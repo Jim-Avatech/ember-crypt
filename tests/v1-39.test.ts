@@ -13,7 +13,10 @@ import { generateTown } from "../src/map";
 const generateTownForTest = generateTown;
 import swSrc from "../public/sw.js?raw";
 import { snapshot } from "./classSnap";
-import base from "./fixtures/v139-class-snapshot.json";
+// v1.40: the baseline moved once, on purpose: Whirlwind and Leap Attack now use attack speed (the Barbarian's Frenzy
+// stacks speed up the following Whirlwind / Leap Attack in this play-through). The v1.39 fixture is kept for history.
+import base from "./fixtures/v140-class-snapshot.json";
+import base139 from "./fixtures/v139-class-snapshot.json";
 
 const events: GameEvents = { sound() {}, toast() {}, changed() {}, died() {}, levelUp() {}, shake() {} };
 const idle = { mx: 0, my: 0, mag: 0, attack: false, skills: [false, false, false] };
@@ -83,12 +86,12 @@ function withRandom<T>(v: number, f: () => T): T {
 }
 
 describe("v1.39 release", () => {
-  it("version, patch note on top, cache v76, save version unchanged (7)", () => {
-    expect(GAME_VERSION).toBe("1.39");
-    expect(PATCH_NOTES[0].version).toBe("1.39");
-    expect(PATCH_NOTES[0].notes.join(" ")).toMatch(/Berserker/);
-    expect(PATCH_NOTES[0].notes.join(" ")).toMatch(/Fury/);
-    expect(swSrc).toMatch(/ember-crypt-shell-v76/);
+  it("version, patch note, cache v76+, save version unchanged (7)", () => {
+    expect(GAME_VERSION >= "1.39").toBe(true);
+    const note = PATCH_NOTES.find((n) => n.version === "1.39")!;
+    expect(note.notes.join(" ")).toMatch(/Berserker/);
+    expect(note.notes.join(" ")).toMatch(/Fury/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(7[6-9]|[89][0-9])/);
     expect(SAVE_VERSION).toBe(7);
   });
 });
@@ -441,7 +444,13 @@ describe("v1.39 every Berserker skill works in town and in a dungeon", () => {
 
 describe("v1.39 the other classes are unchanged", () => {
   it("a fixed-random play-through of Barbarian, Amazon, Sorceress and Wizard matches v1.38 exactly (damage, resource, buffs, derived stats, drop weights)", () => {
-    expect(snapshot()).toEqual(base);
+    const now = snapshot();
+    expect(now).toEqual(base);
+    // vs v1.39 only the first Barbarian's Whirlwind / Leap Attack damage (and the totals after them) differ
+    const b0 = base139 as unknown as { log: { total: number }[] }[];
+    const n0 = now as unknown as { log: { total: number }[] }[];
+    for (let i = 1; i < b0.length; i++) expect(n0[i]).toEqual(b0[i]);
+    for (let j = 0; j < 5; j++) expect(n0[0].log[j]).toEqual(b0[0].log[j]);
   });
   it("old saves load with no data loss and the class kept", () => {
     for (const cls of ["barbarian", "amazon", "sorceress", "wizard"] as const) {

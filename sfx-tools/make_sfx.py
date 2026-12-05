@@ -1,4 +1,4 @@
-"""Build the sfx v2 prototype: sprite (public/sfx/v2/sfx.mp3 + sfx.json), src/sfxV2Map.ts, CREDITS, reels and a
+"""Build the sfx v2 prototype: sprite (src/assets/sfx/sfx.mp3 + sfx.json), src/sfxV2Map.ts, CREDITS, reels and a
 catalogue for the Page.  python3 sfx-tools/make_sfx.py  (run from the repo root)"""
 import json, os, subprocess, sys
 sys.path.insert(0, os.path.dirname(__file__))
@@ -7,7 +7,7 @@ from recipes import GROUPS
 from rules import R, SYSTEM
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-OUT = os.path.join(ROOT, "public/sfx/v2")
+OUT = os.path.join(ROOT, "src/assets/sfx")
 MEDIA = "/workspace/side-projects/ember-crypt-sfx-media"
 os.makedirs(OUT, exist_ok=True); os.makedirs(MEDIA + "/reels", exist_ok=True); os.makedirs(MEDIA + "/clips", exist_ok=True)
 BITRATE = os.environ.get("EC_SFX_KBPS", "80k")

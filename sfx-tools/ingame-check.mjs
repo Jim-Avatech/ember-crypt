@@ -1,7 +1,7 @@
 // sfx v2: cast real skills in the running game and check the context reaches the sound map
 import { chromium } from "@playwright/test";
 import { readFileSync } from "node:fs";
-const clips = JSON.parse(readFileSync("public/sfx/v2/sfx.json", "utf8")).clips;
+const clips = JSON.parse(readFileSync("src/assets/sfx/sfx.json", "utf8")).clips;
 const at = (off) => Object.entries(clips).find(([, [s]]) => Math.abs(s - off) < 0.005)?.[0] ?? `?${off}`;
 const b = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
 const page = await b.newPage({ viewport: { width: 852, height: 393 } });

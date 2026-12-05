@@ -41,6 +41,6 @@ if __name__ == "__main__":
         out.append(f"| {name} | {lic} | {url} | {', '.join(sorted(set(used[k])))} |")
     txt = "\n".join(out) + "\n"
     root = os.path.join(os.path.dirname(__file__), "..")
-    open(os.path.join(root, "public/sfx/v2/CREDITS.md"), "w").write(txt)
+    open(os.path.join(root, "src/assets/sfx/CREDITS.md"), "w").write(txt)
     open("/workspace/side-projects/ember-crypt-sfx-media/CREDITS.md", "w").write(txt)
     print(len(used), "sources used")

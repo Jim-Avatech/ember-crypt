@@ -18,6 +18,7 @@ import { type Anim, FRAMES, type Look, dirOf, getFrame, heroModel, lookKey, spri
 import type { Spell } from "./spells";
 import * as T from "./sprites/tiles";
 import { berserkerLookOn, drawBerserkerBehind, drawBerserkerFront } from "./berserkerLook";
+import { drawSpiritHammer } from "./spiritHammer";
 
 /** v1.4: how Brann the Runesmith looks (a smith's mace as his hammer, mail, gloves and boots) */
 const CRAFTER_LOOK: Look = (() => {
@@ -519,6 +520,8 @@ export class Renderer {
     const f = this.fctx;
     f.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     f.clearRect(0, 0, this.W, this.H);
+    // v1.40: Hammer of the Ancients' spirit hammers (hi-res, above the lighting so they glow on a phone)
+    for (const h of game.hammers) drawSpiritHammer(f, h, this.cx(h.x, h.y), this.cy(h.x, h.y), h.r * HW * 1.41 * this.ascale, this.ascale);
     this.labels = [];
     this.drawLabels(game, showLabels);
     this.drawEliteNames(game);

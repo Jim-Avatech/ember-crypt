@@ -1,8 +1,8 @@
-# sfx v2 prototype tools (branch sfx/v2-proto, NOT shipped)
+# sfx v2 sound tools (the default sound set since v1.40)
 
-- Turn on in a build: open the game with `?sfx=v2` (remembered on the device); `?sfx=v1` turns it off. Default is the old synth.
-- Sources: CC0 packs in /workspace/side-projects/ember-crypt-sfx-media/sources (not committed). Credits: public/sfx/v2/CREDITS.md.
-- `sfx-tools/run_all.sh` rebuilds: skill trace -> sprite (public/sfx/v2/sfx.mp3 + sfx.json) -> src/sfxV2Map.ts -> reels + catalogue in ember-crypt-sfx-media.
+- Default since v1.40. `?sfx=classic` plays the old v1 synth for a session (debug/compare). The sprite is bundled by Vite (hashed name under assets/), so the service worker caches it like any build file.
+- Sources: CC0 packs in /workspace/side-projects/ember-crypt-sfx-media/sources (not committed). Credits: src/assets/sfx/CREDITS.md.
+- `sfx-tools/run_all.sh` rebuilds: skill trace -> sprite (src/assets/sfx/sfx.mp3 + sfx.json) -> src/sfxV2Map.ts -> reels + catalogue in ember-crypt-sfx-media.
 - recipes.py = every sound group (what it is, how it is layered, voice cap, gap, priority). rules.py = (old sound name, context) -> group.
 - Game side: Game.sfxCtx / Game.snd() add a context (skill id, weapon kind, species|rank, item quality...) to the old sound names.
   New v2-only names: "spellhit", "meteor_fall" (the v1 synth ignores unknown names).

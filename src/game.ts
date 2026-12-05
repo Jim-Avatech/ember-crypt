@@ -471,6 +471,16 @@ export interface Monster {
 /** v1.39 Berserker buff timers (seconds left) */
 export interface BzBuffs { shout: number; iron: number; wrath: number; leap2: number; demorT?: number }
 /** v1.39 Berserker ground effects: Earthquake (stays where cast) and Chain Blades (follows the hero) */
+/**
+ * v1.40: the one attack-speed rule. Every attack (a weapon swing, throw or bow shot, a Whirlwind spin's hits, an attack
+ * leap, and weapon-damage pulses such as Ground Stomp, Earthquake and Chain Blades) runs at the hero's CURRENT attack
+ * speed: gear IAS + Frenzy stacks + Unbridled Wrath, all summed in Derived.ias. No class or skill is special-cased.
+ * Spells keep using cast speed (castTime / FCR).
+ */
+export function atkTime(base: number, ias: number): number {
+  return base / (1 + Math.max(0, ias));
+}
+
 export interface BzZone { k: "quake" | "chains"; x: number; y: number; t: number; life: number; tick: number; lvl: number; pulses: number }
 
 /** Seconds between two potions of the same kind (v0.8). */
@@ -565,6 +575,22 @@ export interface Particle {
   color: string;
   size: number;
 }
+
+/** v1.40: Hammer of the Ancients' spirit hammer: appears above the target area, falls, and crashes down on the hit */
+export interface SpiritHammer {
+  x: number;
+  y: number;
+  /** seconds since the cast */
+  t: number;
+  /** when it should land (the swing's hit moment, so it speeds up with attack speed) */
+  fall: number;
+  /** the moment it actually landed (t), or -1 while it is still coming down */
+  hitT: number;
+  /** impact radius (tiles) */
+  r: number;
+  seed: number;
+}
+export const HAMMER_IMPACT_LIFE = 0.75;
 
 export interface Ring {
   x: number;
@@ -1296,6 +1322,8 @@ export class Game {
   floaters: Floater[] = [];
   particles: Particle[] = [];
   rings: Ring[] = [];
+  /** v1.40: Hammer of the Ancients' spirit hammers (visual only) */
+  hammers: SpiritHammer[] = [];
   stairs: { x: number; y: number } | null = null;
   boss: Monster | null = null;
   time = 0;
@@ -1669,6 +1697,7 @@ export class Game {
     this.floaters = [];
     this.particles = [];
     this.rings = [];
+    this.hammers = [];
     this.stairs = null;
     this.boss = null;
     this.flowFrom = -1;
@@ -1780,6 +1809,7 @@ export class Game {
     this.floaters = [];
     this.particles = [];
     this.rings = [];
+    this.hammers = [];
     this.projectiles = [];
     this.spells = [];
     this.shots = [];
@@ -3120,7 +3150,7 @@ export class Game {
     }
     let dur = hands.reduce((a, h) => a + d.hands[Math.min(h, d.hands.length - 1)].speed, 0) / hands.length;
     if (hands.length === 2) dur *= 1.15;
-    dur /= 1 + d.ias;
+    dur = atkTime(dur, d.ias);
     if (p.cls === "amazon" && hands.every((h) => isSpearLike(p.equip[sl(h)]))) dur /= AMAZON_SPEED;
     if (d.dual && !skill) p.nextHand = 1 - hands[0];
     p.action = { type: "throw", skill, t: 0, dur, releaseAt: hands.length === 2 ? [0.28, 0.78] : [0.55], hands, done: 0, target };
@@ -3448,9 +3478,14 @@ export class Game {
       dur = d.hands[h].speed;
       if (d.dual) p.nextHand = 1 - h;
     }
-    dur /= 1 + d.ias;
+    dur = atkTime(dur, d.ias);
     p.action = { type: "swing", skill, t: 0, dur, hitAt: hitAt ?? (hands.length === 2 ? [0.32, 0.72] : [0.5]), hands, hitsDone: 0, target };
     p.moveTarget = null;
+    if (skill === "bzk_hammer") {
+      // v1.40: the spirit hammer appears over the spot the slam will hit and lands exactly on the swing's hit
+      const r = BZ.HAMMER_R + (this.modOn(skill, "bzk_hammer_earth") ? BZ.earthbreakerR(this.modLevel(skill)) : 0);
+      this.hammers.push({ x: p.x + p.fx * BZ.HAMMER_AHEAD, y: p.y + p.fy * BZ.HAMMER_AHEAD, t: 0, fall: hitAt![0] * dur, hitT: -1, r, seed: Math.random() * 1000 });
+    }
     this.snd("swing", this.hitSfxCtx());
   }
 
@@ -3491,7 +3526,7 @@ export class Game {
     const p = this.player;
     const h = d.hands[0];
     const amz = p.cls === "amazon" ? AMAZON_SPEED : 1;
-    let dur = h.speed / (1 + d.ias) / amz;
+    let dur = atkTime(h.speed, d.ias) / amz;
     let releaseAt = [BOW_RELEASE];
     let targets: Monster[] = [];
     let target: Monster | null = null;
@@ -3499,7 +3534,7 @@ export class Game {
       const lvl = this.skillLevel("strafe");
       targets = this.strafeTargets(lvl);
       const n = strafeArrows(lvl);
-      dur = (h.speed * strafeDur(n)) / (1 + d.ias) / amz;
+      dur = atkTime(h.speed * strafeDur(n), d.ias) / amz;
       releaseAt = Array.from({ length: n }, (_, i) => 0.15 + (0.78 * i) / (n - 1));
       target = targets[0] ?? null;
     } else target = this.nearestMonster(this.bowRange());
@@ -3928,7 +3963,7 @@ export class Game {
         }
         pay();
         if (free) b.leap2 = 0;
-        p.action = { type: "leap", skill: id, t: 0, dur: BZ.LEAP_DUR, fx: p.x, fy: p.y, tx, ty, target, free };
+        p.action = { type: "leap", skill: id, t: 0, dur: atkTime(BZ.LEAP_DUR, d.ias), fx: p.x, fy: p.y, tx, ty, target, free };
         p.moveTarget = null;
         this.events.sound("leap");
         return true;
@@ -3957,7 +3992,7 @@ export class Game {
       case "bzk_stomp": {
         cool();
         this.bzStomp(lvl, d);
-        p.action = { type: "cry", t: 0, dur: 0.35 };
+        p.action = { type: "cry", t: 0, dur: atkTime(0.35, d.ias) };
         return true;
       }
       case "bzk_quake": {
@@ -4060,8 +4095,13 @@ export class Game {
       const mult = earth ? BZ.earthbreakerMul(ml) : 1;
       const c = { x: p.x + p.fx * BZ.HAMMER_AHEAD, y: p.y + p.fy * BZ.HAMMER_AHEAD };
       this.rings.push({ x: c.x, y: c.y, t: 0, life: 0.45, radius: r, color: "rgba(255,150,60,", full: true });
-      for (let i = 0; i < 18; i++) this.spark(c.x + rand(-r, r) * 0.5, c.y + rand(-r, r) * 0.5, i % 2 ? "#8a6a4a" : "#ff8a3a", 3);
-      this.events.shake(7);
+      this.rings.push({ x: c.x, y: c.y, t: 0, life: 0.6, radius: r * 1.5, color: "rgba(255,220,150," });
+      for (let i = 0; i < 26; i++) this.spark(c.x + rand(-r, r) * 0.5, c.y + rand(-r, r) * 0.5, i % 3 === 0 ? "#ffd27a" : i % 2 ? "#8a6a4a" : "#ff8a3a", 3.4);
+      // v1.40: the spirit hammer lands here (one is made at the cast; make one now if it is missing)
+      const sh = [...this.hammers].reverse().find((q) => q.hitT < 0);
+      if (sh) Object.assign(sh, { x: c.x, y: c.y, r, hitT: sh.t });
+      else this.hammers.push({ x: c.x, y: c.y, t: 0.3, fall: 0.3, hitT: 0.3, r, seed: Math.random() * 1000 });
+      this.events.shake(10);
       this.events.sound("land");
       for (const m of around(c, r)) {
         if (!this.playerHit(m, h, { dmgPct: BZ.hammerDmg(lvl), arPct: 50, knock: 3, mult })) continue;
@@ -4232,7 +4272,7 @@ export class Game {
         z.y = p.y;
       }
       while (z.tick <= 0 && z.t <= z.life + 1e-6) {
-        z.tick += z.k === "quake" ? BZ.QUAKE_TICK : BZ.CHAINS_TICK;
+        z.tick += atkTime(z.k === "quake" ? BZ.QUAKE_TICK : BZ.CHAINS_TICK, d.ias);
         if (z.k === "quake") this.bzQuakePulse(z, h);
         else this.bzChainsLash(z, h);
         z.pulses++;
@@ -4781,7 +4821,7 @@ export class Game {
           p.fy = dir.y;
         }
         p.mana -= cost;
-        p.action = { type: "leap", skill: id, t: 0, dur: 0.55, fx: p.x, fy: p.y, tx, ty, target };
+        p.action = { type: "leap", skill: id, t: 0, dur: id === "leap_attack" ? atkTime(0.55, d.ias) : 0.55, fx: p.x, fy: p.y, tx, ty, target };
         p.moveTarget = null;
         this.events.sound("leap");
         return true;
@@ -5014,16 +5054,16 @@ export class Game {
       }
       const spd = d.speed * 1.1 * dt;
       this.moveEntity(p, a.dx * spd, a.dy * spd, p.r);
-      a.spin += dt * 14;
+      a.spin += dt * 14 * (1 + Math.max(0, d.ias));
       p.fx = Math.cos(a.spin);
       p.fy = Math.sin(a.spin);
       p.moving = true;
       a.tick -= dt;
       if (a.tick <= 0 && a.skill) {
-        a.tick += BZ.BZ_WW_TICK;
+        a.tick += atkTime(BZ.BZ_WW_TICK, d.ias);
         this.bzWhirlTick(a, d);
       } else if (a.tick <= 0) {
-        a.tick += WW_TICK;
+        a.tick += atkTime(WW_TICK, d.ias);
         const lvl = this.skillLevel("whirlwind");
         const h = d.hands[a.hand % d.hands.length] ?? d.hands[0];
         a.hand++;
@@ -6402,6 +6442,7 @@ export class Game {
     this.floaters = [];
     this.particles = [];
     this.rings = [];
+    this.hammers = [];
     this.flowFrom = -1;
     const p = this.player;
     p.x = s.px;
@@ -7004,6 +7045,9 @@ export class Game {
     this.particles = this.particles.filter((q) => q.t < q.life);
     for (const r of this.rings) r.t += dt;
     this.rings = this.rings.filter((r) => r.t < r.life);
+    for (const h of this.hammers) h.t += dt;
+    // a hammer whose swing was cut short fades out; a landed one plays its impact
+    this.hammers = this.hammers.filter((h) => (h.hitT < 0 ? h.t < h.fall + 0.25 : h.t - h.hitT < HAMMER_IMPACT_LIFE));
     for (const g of this.ground) g.t += dt;
   }
 }

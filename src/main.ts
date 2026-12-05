@@ -44,27 +44,17 @@ const fxCanvas = document.getElementById("fx") as HTMLCanvasElement;
 const settings = loadSettings();
 const sfx = new Sfx();
 sfx.enabled = settings.sound;
-// sfx v2 PROTOTYPE: ?sfx=v2 turns the new sound set on for this device (remembered), ?sfx=v1 turns it off again
-{
-  const q = new URLSearchParams(location.search).get("sfx");
+// v1.40: recorded sound set (sfx v2) is the default. ?sfx=classic plays the old synth for this session (compare/debug).
+if (new URLSearchParams(location.search).get("sfx") !== "classic") {
   try {
-    if (q === "v2") localStorage.setItem("ec_sfx", "v2");
-    else if (q === "v1") localStorage.removeItem("ec_sfx");
+    localStorage.removeItem("ec_sfx"); // the prototype's opt-in flag is retired
   } catch {
     /* private mode */
   }
-  let on = q === "v2";
-  try {
-    on = on || localStorage.getItem("ec_sfx") === "v2";
-  } catch {
-    /* private mode */
-  }
-  if (on) {
-    sfx.v2 = new SfxV2(import.meta.env.BASE_URL);
-    void sfx.v2.load().catch(() => {
-      sfx.v2 = null; // no sprite: keep the v1 sounds
-    });
-  }
+  sfx.v2 = new SfxV2();
+  void sfx.v2.load().catch(() => {
+    sfx.v2 = null; // no sprite (offline first run, old browser): keep the v1 synth
+  });
 }
 const renderer = new Renderer(canvas, fxCanvas);
 renderer.shakeOn = settings.shake;

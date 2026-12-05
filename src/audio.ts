@@ -1,7 +1,7 @@
 import type { SfxV2 } from "./audioV2";
 /** Tiny WebAudio synth for game sounds. No audio files needed. */
 export class Sfx {
-  /** sfx v2 prototype (?sfx=v2): recorded sounds; null = the v1 synth below (the default) */
+  /** v1.40: recorded sound set (default); null = the v1 synth below (fallback, or ?sfx=classic) */
   v2: SfxV2 | null = null;
   private ctx: AudioContext | null = null;
   private noise: AudioBuffer | null = null;

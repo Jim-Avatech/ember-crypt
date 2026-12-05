@@ -1,6 +1,7 @@
 // v1.39: a deterministic play-through of each existing class (fixed random numbers, fixed gear and skills), used to
 // prove the Berserker release leaves the Barbarian, Amazon, Sorceress and Wizard exactly as they were.
-// The fixture tests/fixtures/v139-class-snapshot.json was made from v1.38 (main 39bb9a1) with this same file.
+// The fixture tests/fixtures/v139-class-snapshot.json was made from v1.38 (main 39bb9a1) with this same file;
+// v140-class-snapshot.json from v1.40 (attack speed now also speeds up Whirlwind and Leap Attack).
 import { makeItem, CLASS_DROP_WEIGHTS } from "../src/data/items";
 import { DUMMY_PACK_POS, DUMMY_POS, Game, type GameEvents, type Monster } from "../src/game";
 

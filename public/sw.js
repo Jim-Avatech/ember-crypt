@@ -3,7 +3,7 @@
    - Hashed build files (assets/) live in their own cache that survives SW updates, and the files a
      page needs are cached at install, before the new worker takes over. A cached page can never
      point at a bundle that was thrown away (the cause of a black screen after an update offline). */
-const SHELL = "ember-crypt-shell-v76";
+const SHELL = "ember-crypt-shell-v77";
 const ASSETS = "ember-crypt-assets";
 const KEEP = [SHELL, ASSETS];
 const scopeUrl = (p) => new URL(p, self.registration.scope).href;
@@ -88,7 +88,12 @@ async function asset(req) {
   const hit = await cache.match(req);
   if (hit) return hit; // hashed names never change content
   const res = await fetch(req);
-  if (res && res.ok) cache.put(req, res.clone());
+  if (res && res.ok) {
+    await cache.put(req, res.clone());
+    // v1.40: the sound sprite (assets/sfx-<hash>.mp3) is ~1.4 MB: keep only the newest one
+    if (/\.mp3$/.test(new URL(req.url).pathname))
+      for (const r of await cache.keys()) if (r.url !== req.url && /\.mp3$/.test(new URL(r.url).pathname)) await cache.delete(r);
+  }
   return res;
 }
 

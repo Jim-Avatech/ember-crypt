@@ -10,6 +10,17 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.40",
+    title: "New sounds, a spirit hammer, and attack speed for every attack",
+    notes: [
+      "All-new sound effects: real swings, hits, spells, monster deaths, loot drops and more, in place of the old beeps. Every skill has its own sound.",
+      "Hammer of the Ancients now summons a big glowing spirit hammer that crashes down on the target with a shockwave, cracks in the ground and a heavy impact sound. Damage is the same.",
+      "Every attack now uses your current attack speed, including Frenzy stacks, gear and Unbridled Wrath. Frenzy, then Hammer is a faster Hammer.",
+      "Newly sped up by attack speed: Whirlwind (both classes, more hits per spin), Leap Attack (both classes), Ground Stomp, Earthquake and Chain Blades. Spells still use cast speed.",
+      "Your saves are untouched.",
+    ],
+  },
+  {
     version: "1.39",
     title: "New class: the Berserker",
     notes: [

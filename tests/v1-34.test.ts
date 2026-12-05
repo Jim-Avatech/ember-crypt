@@ -36,7 +36,7 @@ const withMana = (base: string, v: number): Item => {
 describe("v1.34 release", () => {
   it("version, patch note on top, cache v71, save version unchanged, curves untouched", () => {
     const note = PATCH_NOTES.find((n) => n.version === "1.34")!; // v1.35 now sits on top
-    expect(GAME_VERSION).toMatch(/^1\.3[4-9]$/);
+    expect(Number(GAME_VERSION.split(".")[1])).toBeGreaterThanOrEqual(34);
     const txt = note.notes.join(" ");
     expect(txt).toMatch(/DPS/);
     expect(txt).toMatch(/buff bar/i);
