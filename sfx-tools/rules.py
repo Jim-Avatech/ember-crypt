@@ -85,3 +85,5 @@ r("spellhit@spell:telekinesis", "telekinesis")
 r("*@spell:meteor", "meteor")
 SYSTEM.append("spellhit")
 r("spellhit@spell:hydra", "fire_hit")
+sk("lightning_strike", "zap", "bolt")
+r("bolt", "zap")  # enemy bolts carry the "enemy" context, so a bare "bolt" is always a player's lightning

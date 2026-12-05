@@ -29,8 +29,7 @@
  },
  "barbarian:frenzy": {
   "swing@frenzy|sword": 3,
-  "hit@frenzy|sword": 1,
-  "miss@frenzy|sword": 1
+  "hit@frenzy|sword": 2
  },
  "barbarian:whirlwind": {
   "swing@whirlwind": 3,
@@ -73,17 +72,16 @@
  },
  "amazon:magic_arrow": {
   "shoot@magic_arrow|player": 3,
-  "hit@magic_arrow|bow": 3
+  "hit@magic_arrow|bow": 2,
+  "miss@magic_arrow|bow": 1
  },
  "amazon:fire_arrow": {
   "shoot@fire_arrow|player": 3,
-  "hit@fire_arrow|bow|fire": 2,
-  "miss@fire_arrow|bow": 1
+  "hit@fire_arrow|bow|fire": 3
  },
  "amazon:cold_arrow": {
   "shoot@cold_arrow|player": 3,
-  "hit@cold_arrow|bow|cold": 2,
-  "miss@cold_arrow|bow": 1
+  "hit@cold_arrow|bow|cold": 3
  },
  "amazon:multiple_shot": {
   "shoot@multiple_shot|player": 3,
@@ -97,8 +95,7 @@
  },
  "amazon:ice_arrow": {
   "shoot@ice_arrow|player": 3,
-  "hit@ice_arrow|bow|cold": 2,
-  "miss@ice_arrow|bow": 1
+  "hit@ice_arrow|bow|cold": 3
  },
  "amazon:guided_arrow": {
   "shoot@guided_arrow|player": 3,
@@ -106,14 +103,12 @@
  },
  "amazon:strafe": {
   "shoot@strafe|player": 27,
-  "hit@strafe|bow": 24,
-  "miss@strafe|bow": 3
+  "hit@strafe|bow": 27
  },
  "amazon:immolation_arrow": {
   "shoot@immolation_arrow|player": 3,
-  "miss@immolation_arrow|bow": 1,
-  "nova@immolation_arrow": 3,
-  "hit@immolation_arrow|bow": 2
+  "hit@immolation_arrow|bow": 3,
+  "nova@immolation_arrow": 3
  },
  "amazon:freezing_arrow": {
   "shoot@freezing_arrow|player": 3,
@@ -142,11 +137,12 @@
  },
  "amazon:poison_javelin": {
   "swing@poison_javelin|throw": 3,
-  "hit@poison_javelin|spear": 3
+  "miss@poison_javelin|spear": 1,
+  "hit@poison_javelin|spear": 2
  },
  "amazon:impale": {
   "swing@impale|spear": 3,
-  "hit@impale|spear": 1
+  "miss@impale|spear": 1
  },
  "amazon:lightning_bolt": {
   "swing@lightning_bolt|throw": 3,
@@ -233,11 +229,11 @@
  },
  "sorceress:frozen_orb": {
   "chill@frozen_orb": 3,
-  "spellhit@spell:orb_shard": 17
+  "spellhit@spell:orb_shard": 18
  },
  "sorceress:charged_bolt": {
   "bolt@charged_bolt": 3,
-  "spellhit@spell:charged_bolt": 22
+  "spellhit@spell:charged_bolt": 20
  },
  "sorceress:static_field": {
   "bolt@static_field": 3
@@ -308,11 +304,12 @@
  },
  "berserker:bzk_bash": {
   "swing@bzk_bash|sword": 3,
-  "hit@bzk_bash|sword": 1
+  "miss@bzk_bash|sword": 1
  },
  "berserker:bzk_frenzy": {
   "swing@bzk_frenzy|sword": 3,
-  "hit@bzk_frenzy|sword": 2
+  "miss@bzk_frenzy|sword": 1,
+  "hit@bzk_frenzy|sword": 1
  },
  "berserker:bzk_cleave": {
   "swing@bzk_cleave|sword": 3,
@@ -325,8 +322,7 @@
  },
  "berserker:bzk_whirlwind": {
   "swing@bzk_whirlwind": 8,
-  "hit@bzk_whirlwind|sword": 9,
-  "miss@bzk_whirlwind|sword": 1
+  "hit@bzk_whirlwind|sword": 10
  },
  "berserker:bzk_leap": {
   "leap@bzk_leap": 3,

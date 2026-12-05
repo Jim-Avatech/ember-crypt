@@ -138,7 +138,7 @@ export const SFX_RULES: Record<string, string> = {
   "stairs": "stairs",
   "click": "click",
   "shoot": "bow",
-  "bolt": "enemy_magic",
+  "bolt": "zap",
   "explode": "explode",
   "nova_warn": "boss_warn",
   "nova": "boss_nova",
@@ -385,6 +385,7 @@ export const SFX_RULES: Record<string, string> = {
   "spellhit@spell:wiz_spark": "zap",
   "spellhit@spell:telekinesis": "telekinesis",
   "spellhit@spell:hydra": "fire_hit",
+  "bolt@lightning_strike": "zap",
 };
 /** old sound names that never take a skill's sound (hits, loot, UI...) */
 export const SFX_SYSTEM = new Set<string>(["hit", "crit", "miss", "whiff", "hurt", "death", "heartbeat", "nomana", "drop", "pickup", "gold", "equip", "potion", "levelup", "learn", "click", "stairs", "artifact", "boss", "boss_aggro", "die_zombie", "die_fallen", "spellhit"]);
