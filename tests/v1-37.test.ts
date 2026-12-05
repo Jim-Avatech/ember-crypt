@@ -18,7 +18,7 @@ describe("v1.37 release", () => {
   it("version, patch note on top, cache v74+, save version 7", () => {
     expect(PATCH_NOTES.find((n) => n.version === "1.37")).toBeTruthy();
     expect(PATCH_NOTES.find((n) => n.version === "1.37")!.notes.join(" ")).toMatch(/Faster Cast Rate/);
-    expect(swSrc).toMatch(/ember-crypt-shell-v7[4-9]/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:7[4-9]|[89]\d)/);
     expect(SAVE_VERSION).toBe(7);
   });
 });

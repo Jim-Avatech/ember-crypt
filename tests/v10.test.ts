@@ -248,8 +248,9 @@ describe("v1.0 javelins: stab or throw, and basic attacks on skill buttons", () 
     g.setMainAtk("basic_attack");
     const q0 = p.equip.main!.qty!;
     g.update(1 / 30, { ...idle, attack: true });
-    expect(p.action?.type).toBe("swing");
+    expect(["approach", "swing"]).toContain(p.action?.type);
     run(g, 40, 20);
+    expect(p.action?.type === "swing" || p.action === null).toBe(true);
     expect(p.equip.main!.qty).toBe(q0);
     expect(g.projectiles.length).toBe(0);
   });
@@ -267,7 +268,7 @@ describe("v1.0 javelins: stab or throw, and basic attacks on skill buttons", () 
       expect(p.slots.slice(0, 2)).toEqual(["basic_attack", "basic_throw"]);
       const q0 = p.equip.main!.qty!;
       g.update(1 / 30, { ...idle, skills: [true, false, false] });
-      expect(p.action?.type).toBe("swing");
+      expect(["approach", "swing"]).toContain(p.action?.type);
       run(g, 40);
       expect(p.equip.main!.qty).toBe(q0);
       g.update(1 / 30, { ...idle, skills: [false, true, false] });

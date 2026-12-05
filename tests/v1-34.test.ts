@@ -43,7 +43,7 @@ describe("v1.34 release", () => {
     expect(txt).toMatch(/3 times as long/);
     expect(txt).toMatch(/Arcane/);
     expect(txt).not.toMatch(/on hit|Arcane-on-hit/i);
-    expect(swSrc).toMatch(/ember-crypt-shell-v7\d/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:7\d|[89]\d)/);
     expect(SAVE_VERSION).toBe(7);
     expect(CURVE_HP0).toBe(0.44);
     expect(CURVE_HP_POW).toBe(1.3);

@@ -10,6 +10,16 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.43",
+    title: "Walk in to land a melee hit",
+    notes: [
+      "If you're just outside melee reach and you use a Basic attack or a melee skill on a target, you now walk in and swing as soon as you're in range — like Diablo 2. Shared by every class.",
+      "You'll close up to 4 tiles past your weapon's hit reach. A tap commits; you don't have to hold the button. The walk cancels if you steer the joystick away, the target dies or leaves that window, another command comes in, or you get stuck.",
+      "Resource and cooldown are only spent when the swing actually starts. Bows, throws, spells, Leap, Whirlwind, Ground Stomp and other ground or area skills still fire in place.",
+      "Your saves are untouched.",
+    ],
+  },
+  {
     version: "1.42",
     title: "A yellow Fury bar, Stomp Pull, and a true overhead hammer",
     notes: [

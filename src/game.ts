@@ -204,7 +204,9 @@ export type Action =
   /** v1.6: a Sorceress spell (it goes off partway through the cast) */
   | { type: "spell"; skill: string; t: number; dur: number; done: boolean }
   /** v1.0: a bow shot (Strafe: one release per target) */
-  | { type: "shoot"; skill: string | null; t: number; dur: number; releaseAt: number[]; done: number; target: Monster | null; targets: Monster[] };
+  | { type: "shoot"; skill: string | null; t: number; dur: number; releaseAt: number[]; done: number; target: Monster | null; targets: Monster[] }
+  /** v1.43: walk in to land a melee swing; mana / resource / cooldown are spent when the swing starts, not here */
+  | { type: "approach"; skill: string | null; t: number; dur: number; target: Monster; melee: boolean; mana: number; resource: number };
 
 /** A thrown weapon in flight. */
 export interface Projectile {
@@ -967,6 +969,16 @@ const MASTERY_OF: Partial<Record<Kind | "fist", string>> = {
 };
 
 const MELEE_SKILLS = new Set(["bash", "double_swing", "stun", "frenzy", "concentrate", "berserk", "jab", "power_strike", "impale", "charged_strike", "fend", "lightning_strike"]);
+/**
+ * v1.43: how far past melee hit range (tiles) the hero will walk to land a Basic or melee skill. Shared, every class.
+ * About one close-the-gap (a typical "just outside" on a phone is 1–3 tiles short); not a full-screen chase, so a tap
+ * with a distant pack doesn't send you walking across the room. Leap's range is 6 tiles; this is 4 past hit reach.
+ */
+export const MELEE_CHASE = 4;
+/** v1.43: a walk-in that has taken this long is cancelled (stuck or kiting); a 4-tile close is well under 2 s */
+const MELEE_CHASE_T = 2.5;
+/** stick magnitude that counts as "I want to move" (same bar as cancelling Return to Town) */
+const APPROACH_STICK = 0.35;
 /** v1.0 Amazon skill groups */
 const SPEAR_MELEE = new Set(["jab", "power_strike", "impale", "charged_strike", "fend", "lightning_strike"]);
 const JAV_THROWS = new Set(["poison_javelin", "lightning_bolt", "plague_javelin", "lightning_fury"]);
@@ -2622,14 +2634,22 @@ export class Game {
     }
 
     // start actions
+    const freshSkills = input.skills.map((s, i) => !!(s && !this.prevSkills[i]));
     for (let i = 0; i < input.skills.length; i++) {
-      if (input.skills[i] && !this.prevSkills[i]) {
+      if (freshSkills[i]) {
         this.pressSeq[i]++;
         this.skillCd = 0; // a fresh press always gets a try (the 0.5 s retry delay is for holding)
       }
       this.prevSkills[i] = input.skills[i];
     }
     this.skillCd = Math.max(0, this.skillCd - dt);
+    // v1.2: a fresh press of ⚔ (for once-per-press skills on it)
+    const freshAtk = input.attack && !this.prevAttack;
+    if (freshAtk) this.atkPressPending = true;
+    if (!input.attack) this.atkPressPending = false;
+    this.prevAttack = input.attack;
+    // v1.43: a walk-in yields to the stick (unless it's aimed at the target) or a different command
+    if (p.action?.type === "approach" && this.approachCancel(p.action, input, freshAtk, freshSkills)) p.action = null;
     if (!p.action && this.skillCd <= 0) {
       for (let i = 0; i < input.skills.length; i++) {
         const id = p.slots[i];
@@ -2640,11 +2660,6 @@ export class Game {
         }
       }
     }
-    // v1.2: a fresh press of ⚔ (for once-per-press skills on it)
-    const freshAtk = input.attack && !this.prevAttack;
-    if (freshAtk) this.atkPressPending = true;
-    if (!input.attack) this.atkPressPending = false;
-    this.prevAttack = input.attack;
     if (!p.action && input.attack) {
       const fresh = this.atkPressPending;
       this.atkPressPending = false;
@@ -3386,7 +3401,7 @@ export class Game {
       this.autoAttack(d);
       return;
     }
-    if (!this.castBasic(id, d) && id !== "basic_attack") this.startSwing(null, d, true);
+    if (!this.castBasic(id, d) && id !== "basic_attack") this.requestMelee(null, d, { melee: true });
   }
   /** Auto: shoot with a bow, throw a throwing weapon with a stack, else melee. */
   private autoAttack(d: Derived) {
@@ -3394,8 +3409,8 @@ export class Game {
     if (isBow(p.equip.main) && this.usable("main")) this.castBasic("basic_shoot", d);
     else if (isBow(p.equip.main)) {
       this.unusableHint("main");
-      this.startSwing(null, d, true);
-    } else this.startSwing(null, d); // throws a throwing weapon with a stack, else melee
+      this.requestMelee(null, d, { melee: true });
+    } else this.requestMelee(null, d); // throws a throwing weapon with a stack, else melee (walks in if just short)
   }
   /** v1.0: basic attacks (no mana, no points). Returns false when it can't be used right now. */
   castBasic(id: BasicId, d: Derived): boolean {
@@ -3426,7 +3441,7 @@ export class Game {
       this.startThrow(null, th, d);
       return true;
     }
-    this.startSwing(null, d, true);
+    this.requestMelee(null, d, { melee: true });
     return true;
   }
   /** v1.1: "You can't use your Long Bow: needs 40 Dexterity". */
@@ -3443,6 +3458,113 @@ export class Game {
     return isQuiver(q) && (q!.qty ?? 0) > 0;
   }
 
+  /** v1.43: center-to-center distance at which this swing would connect */
+  meleeHitRange(m: Monster, d?: Derived): number {
+    const reach = d ? this.longestReach(d) : this.weaponReach();
+    return meleeHitDist(reach, m.def.radius, this.player.r);
+  }
+  /** v1.43: already close enough to land a melee swing */
+  inMeleeHit(m: Monster, d?: Derived): boolean {
+    return Math.hypot(m.x - this.player.x, m.y - this.player.y) <= this.meleeHitRange(m, d);
+  }
+  /** v1.43: max center-to-center distance we'll walk to land a melee swing (hit range + MELEE_CHASE) */
+  meleeAcquireRange(m: Monster, d?: Derived): number {
+    return this.meleeHitRange(m, d) + MELEE_CHASE;
+  }
+  /** nearest living monster in the walk-in window, with line of sight */
+  private meleeAcquireTarget(d?: Derived): Monster | null {
+    const p = this.player;
+    // nearestMonster measures edge distance (hypot − radius); compare against reach + self r + chase
+    const reach = d ? this.longestReach(d) : this.weaponReach();
+    return this.nearestMonster(reach + p.r + MELEE_CHASE);
+  }
+  /** v1.43: start a melee swing now, or walk in if the target is just outside reach. Costs are held until the swing. */
+  private requestMelee(skill: string | null, d: Derived, opts: { melee?: boolean; mana?: number; resource?: number } = {}) {
+    const p = this.player;
+    const melee = opts.melee ?? false;
+    const mana = opts.mana ?? 0;
+    const resource = opts.resource ?? 0;
+    const th = melee || (skill && SPEAR_MELEE.has(skill)) ? null : this.throwHands(skill, d);
+    if (th) {
+      this.startThrow(skill, th, d);
+      return "throw";
+    }
+    const target = this.meleeAcquireTarget(d);
+    if (target && !this.inMeleeHit(target, d)) {
+      p.action = { type: "approach", skill, t: 0, dur: MELEE_CHASE_T, target, melee, mana, resource };
+      p.moveTarget = null;
+      const dx = target.x - p.x, dy = target.y - p.y;
+      const l = Math.hypot(dx, dy) || 1;
+      p.fx = dx / l;
+      p.fy = dy / l;
+      return "approach";
+    }
+    this.commitMelee(skill, d, melee, mana, resource);
+    return "swing";
+  }
+  /** Pay and start the swing (already in range, or just arrived). Does not re-enter approach. */
+  private commitMelee(skill: string | null, d: Derived, melee: boolean, mana: number, resource: number) {
+    const p = this.player;
+    if (mana > 0 && p.mana < mana) { this.hint("Not enough mana"); return; }
+    if (resource > 0 && (p.resource ?? 0) < resource) { this.hint(`Not enough ${this.resourceName()}`); return; }
+    if (mana > 0) p.mana -= mana;
+    if (resource > 0) p.resource = (p.resource ?? 0) - resource;
+    this.startSwing(skill, d, melee);
+    this.afterMeleeSwing(skill, d);
+  }
+  /** Buffs and Berserker hooks that used to run right after startSwing — only once the swing actually starts. */
+  private afterMeleeSwing(skill: string | null, _d: Derived) {
+    const p = this.player;
+    const sw = p.action;
+    if (skill === "concentrate" && sw && sw.type === "swing") {
+      this.noteCast(skill, this.skillLevel(skill));
+      p.buffs.conc = sw.dur + 0.3;
+    }
+    if (skill === "berserk") {
+      this.noteCast(skill, this.skillLevel(skill));
+      p.buffs.bers = BERSERK_DEF_T;
+    }
+    if ((skill === "bzk_bash" || skill === "bzk_cleave" || skill === "bzk_frenzy") && sw && sw.type === "swing") {
+      sw.bz = [];
+    }
+    if (skill === "bzk_frenzy" && this.modOn(skill, "bzk_frenzy_throw")) {
+      const t = this.nearestMonster(BZ.THROW_RANGE);
+      if (sw && sw.type === "swing" && t) {
+        sw.target = t;
+        const l = Math.hypot(t.x - p.x, t.y - p.y) || 1;
+        p.fx = (t.x - p.x) / l;
+        p.fy = (t.y - p.y) / l;
+      }
+    }
+  }
+  /**
+   * v1.43: drop a walk-in when the player takes over (stick not aimed at the target), the target is gone, or a
+   * different command comes in. Releasing the attack button does not cancel — a tap commits, like a D2 click.
+   */
+  private approachCancel(a: Extract<Action, { type: "approach" }>, input: FrameInput, freshAtk: boolean, freshSkills: boolean[]): boolean {
+    const p = this.player;
+    const m = a.target;
+    if (m.state === "dead" || !this.monsters.includes(m)) return true;
+    const dist = Math.hypot(m.x - p.x, m.y - p.y);
+    if (dist > this.meleeAcquireRange(m) || !lineOfSight(this.level, p.x, p.y, m.x, m.y)) return true;
+    if (a.t > MELEE_CHASE_T) return true;
+    if (this.moveDir.active && input.mag >= APPROACH_STICK) {
+      const l = dist || 1;
+      const tx = (m.x - p.x) / l, ty = (m.y - p.y) / l;
+      // still closing if the stick is aimed at the target; cancel only when they steer away or sideways
+      if (this.moveDir.x * tx + this.moveDir.y * ty < 0.25) return true;
+    }
+    for (let i = 0; i < freshSkills.length; i++) {
+      if (freshSkills[i] && p.slots[i] && p.slots[i] !== a.skill) return true;
+    }
+    if (freshAtk) {
+      const onAtk = this.mainSkill() ?? this.mainBasic();
+      const approachingBasic = !a.skill || isBasic(a.skill);
+      const atkIsBasic = isBasic(onAtk);
+      if (!(approachingBasic && atkIsBasic) && onAtk !== a.skill) return true;
+    }
+    return false;
+  }
   private startSwing(skill: string | null, d: Derived, melee = false) {
     const p = this.player;
     const th = melee || (skill && SPEAR_MELEE.has(skill)) ? null : this.throwHands(skill, d);
@@ -3905,34 +4027,16 @@ export class Game {
     const cool = () => {
       if (s.cool) this.sorcCd[id] = this.time + s.cool;
     };
-    const lastSwing = () => {
-      const a = p.action;
-      if (a && a.type === "swing") a.bz = [];
-    };
     switch (id) {
       case "bzk_bash":
       case "bzk_cleave":
-        this.startSwing(id, d, true);
-        lastSwing();
+        this.requestMelee(id, d, { melee: true });
         return true;
-      case "bzk_frenzy": {
-        this.startSwing(id, d, true);
-        lastSwing();
-        if (this.modOn(id, "bzk_frenzy_throw")) {
-          const a = p.action;
-          const t = this.nearestMonster(BZ.THROW_RANGE);
-          if (a && a.type === "swing" && t) {
-            a.target = t;
-            const l = Math.hypot(t.x - p.x, t.y - p.y) || 1;
-            p.fx = (t.x - p.x) / l;
-            p.fy = (t.y - p.y) / l;
-          }
-        }
+      case "bzk_frenzy":
+        this.requestMelee(id, d, { melee: true });
         return true;
-      }
       case "bzk_hammer":
-        pay();
-        this.startSwing(id, d, true);
+        this.requestMelee(id, d, { melee: true, resource: cost });
         return true;
       case "bzk_whirlwind": {
         pay();
@@ -4695,7 +4799,11 @@ export class Game {
         }
       }
       // fall back to a normal attack for melee skills so holding the button still swings
-      if (MELEE_SKILLS.has(id) || id === "double_throw" || JAV_THROWS.has(id)) {
+      if (MELEE_SKILLS.has(id)) {
+        this.requestMelee(null, d);
+        return true;
+      }
+      if (id === "double_throw" || JAV_THROWS.has(id)) {
         this.startSwing(null, d);
         return true;
       }
@@ -4743,11 +4851,7 @@ export class Game {
       return true;
     }
     if (MELEE_SKILLS.has(id)) {
-      p.mana -= cost;
-      this.startSwing(id, d);
-      const sw = p.action;
-      if (id === "concentrate" && sw) { this.noteCast(id, lvl); p.buffs.conc = sw.dur + 0.3; }
-      if (id === "berserk") { this.noteCast(id, lvl); p.buffs.bers = BERSERK_DEF_T; }
+      this.requestMelee(id, d, { mana: cost });
       return true;
     }
     switch (id) {
@@ -5106,6 +5210,32 @@ export class Game {
         this.releaseArrow(a, i);
       }
       if (a.t >= a.dur) p.action = null;
+    } else if (a.type === "approach") {
+      const m = a.target;
+      if (m.state === "dead" || !this.monsters.includes(m) || a.t > MELEE_CHASE_T) {
+        p.action = null;
+        return;
+      }
+      const dist = Math.hypot(m.x - p.x, m.y - p.y);
+      if (dist > this.meleeAcquireRange(m, d) || !lineOfSight(this.level, p.x, p.y, m.x, m.y)) {
+        p.action = null;
+        return;
+      }
+      if (this.inMeleeHit(m, d)) {
+        const { skill, melee, mana, resource } = a;
+        p.action = null;
+        this.commitMelee(skill, d, melee, mana, resource);
+        return;
+      }
+      const ox = p.x, oy = p.y;
+      const l = dist || 1;
+      const dx = (m.x - p.x) / l, dy = (m.y - p.y) / l;
+      this.moveEntity(p, dx * d.speed * dt, dy * d.speed * dt, p.r);
+      p.fx = dx;
+      p.fy = dy;
+      p.moving = true;
+      p.walkPhase += dt * d.speed * 3.2;
+      if (Math.hypot(p.x - ox, p.y - oy) < 0.002) p.action = null; // stuck on a wall
     }
   }
 

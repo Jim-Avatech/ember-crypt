@@ -65,13 +65,14 @@ function place(g: Game, id: string, x: number, y: number, rank?: "boss" | "final
 
 describe("v1.42 release", () => {
   it("version, patch note on top, cache v79, save version unchanged (7)", () => {
-    expect(GAME_VERSION).toBe("1.42");
-    expect(PATCH_NOTES[0].version).toBe("1.42");
-    const txt = PATCH_NOTES[0].notes.join(" ");
+    expect(GAME_VERSION >= "1.42").toBe(true);
+    const note = PATCH_NOTES.find((n) => n.version === "1.42");
+    expect(note).toBeTruthy();
+    const txt = note!.notes.join(" ");
     expect(txt).toMatch(/yellow/i);
     expect(txt).toMatch(/[Pp]ull/);
     expect(txt).toMatch(/hammer|chop|overhead/i);
-    expect(swSrc).toMatch(/ember-crypt-shell-v79/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(79|[89][0-9])/);
     expect(SAVE_VERSION).toBe(7);
   });
 });

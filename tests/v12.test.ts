@@ -182,7 +182,13 @@ describe("v1.2 any skill on ⚔", () => {
     p.mana = 0;
     p.action = null;
     g.update(1 / 30, input(true));
-    const a = p.action as { type: string; skill?: string | null } | null;
+    let a = p.action as { type: string; skill?: string | null } | null;
+    // Bash may have knocked the target just out of reach; walking in is the normal melee fallback
+    if (a?.type === "approach") {
+      expect(a.skill ?? null).toBe(null);
+      for (let i = 0; i < 60 && (p.action as { type?: string } | null)?.type === "approach"; i++) g.update(1 / 30, input(false));
+      a = p.action as { type: string; skill?: string | null } | null;
+    }
     expect(a?.type).toBe("swing");
     expect(a?.skill ?? null).toBe(null);
   });

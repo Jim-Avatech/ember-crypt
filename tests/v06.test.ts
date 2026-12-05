@@ -130,6 +130,8 @@ describe("throwing weapons and quarterstaff", () => {
     const { g, p } = setup();
     p.equip.main!.qty = 0;
     g.update(1 / 30, { ...idle, attack: true });
+    expect(["approach", "swing"]).toContain(p.action?.type);
+    for (let i = 0; i < 60 && p.action?.type === "approach"; i++) g.update(1 / 30, idle);
     expect(p.action?.type).toBe("swing");
     g.goTown();
     expect(p.equip.main!.qty).toBe(320);
