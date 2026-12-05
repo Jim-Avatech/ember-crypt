@@ -47,7 +47,7 @@ for (const [engine, ename] of [[chromium, "chromium"], [webkit, "webkit"]].filte
   const opts = { viewport: { width: 852, height: 393 }, deviceScaleFactor: 2, hasTouch: true, isMobile: ename === "chromium", serviceWorkers: "block" };
   const C = (n, ok, i) => check(`[${ename}] ${n}`, ok, i);
   const errs = [];
-  const boot = async () => {
+  const boot = async (shotAnn = false) => {
     const ctx = await br.newContext(opts);
     const page = await ctx.newPage();
     page.on("pageerror", (e) => errs.push(e.message));
@@ -62,25 +62,24 @@ for (const [engine, ename] of [[chromium, "chromium"], [webkit, "webkit"]].filte
     }, saveJson);
     await page.goto(`${live}?cb=${Date.now()}`);
     await page.waitForTimeout(1800);
+    const ann = page.locator(".announce");
+    let annText = null;
+    if (await ann.count()) {
+      annText = await ann.innerText();
+      if (shotAnn) await page.screenshot({ path: `${out}/01-whats-new${sfx}.png` });
+      await page.locator("#ann-play").click();
+      await page.waitForTimeout(500);
+    }
     const card = page.locator('#heroes [data-hact="pick"][data-slot="2"]');
     if (await card.count()) { await card.first().click(); await page.waitForTimeout(1800); }
     try { await page.locator("#np-later").click({ timeout: 6000 }); await page.waitForTimeout(400); } catch {}
-    return { ctx, page };
+    return { ctx, page, annText };
   };
 
   {
-    const { ctx, page } = await boot();
+    const { ctx, page, annText } = await boot(true);
     C("live build has no debug hooks (production)", await page.evaluate(() => typeof window.__ec === "undefined"));
-    const ann = page.locator(".announce");
-    if (await ann.count()) {
-      const atxt = await ann.innerText();
-      C("What's new card shows v1.45", /1\.45/.test(atxt) && /rift|splash|cleaver|mane|hair/i.test(atxt), (atxt.match(/[^\n]*1\.45[^\n]*/) ?? [atxt.slice(0, 180)])[0]);
-      await page.screenshot({ path: `${out}/01-whats-new${sfx}.png` });
-      await page.locator("#ann-play").click();
-      await page.waitForTimeout(400);
-    } else {
-      C("What's new card shows v1.45", false, "card missing");
-    }
+    C("What's new card shows v1.45", !!(annText && /1\.45/.test(annText) && /rift|splash|cleaver|mane|hair/i.test(annText)), annText ? ((annText.match(/[^\n]*1\.45[^\n]*/) ?? [annText.slice(0, 180)])[0]) : "card missing");
     await page.locator('.mbtn[data-tab="settings"]').click();
     await page.waitForTimeout(500);
     const body = await page.locator("#panel").innerText();
