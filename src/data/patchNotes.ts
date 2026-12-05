@@ -10,6 +10,17 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.45",
+    title: "Lava rifts, a dirt-splash Stomp, iron Chain Blades, and a fiery mane",
+    notes: [
+      "Earthquake now tears open glowing lava rifts in the floor. They rumble, spit rocks and embers, then cool and close.",
+      "Ground Stomp is a dirt splash: a crater, a crown of dirt around the ring, and clods and rocks thrown outward. If you have Pull, streaks drag inward toward you.",
+      "Chain Blades are heavy iron cleavers on visible chain links. They swing out to the target, and two more orbit you while the skill is up. The old red rays are gone.",
+      "The Berserker's glowing red eyes are gone. He now has a streaming mane of fiery hair that curls when he stands still and streams back when he runs.",
+      "Your saves are untouched.",
+    ],
+  },
+  {
     version: "1.44",
     title: "Smarter +skill gear, one Ultimate cooldown, longer Wizard buffs",
     notes: [

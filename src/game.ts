@@ -28,6 +28,8 @@ import {
 import { type BagEntry, STASH_H, STASH_W, addItem, addPotions, findSpot, fits, moveItem, potQty, POT_STACK, sizeOf, stackPotions, takeOnePotion } from "./inventory";
 import { type Level, type Room, bfs, entranceStairs, exitStairs, generateLevel, generateTown, idx, isFloor, lineOfSight, TOWN_DUMMY, TOWN_DUMMY_PACK } from "./map";
 import { Rng, chance, rand, randInt } from "./rng";
+import { type GroundFx, quakeBurst, spawnQuake, spawnStomp, updateGroundFx } from "./vfx";
+import { type ChainLash, spawnLash, updateLashes } from "./vfxChain";
 import type { MetricCtx } from "./telemetry";
 import { FCR_CAP, SORC_IDS, type SpellBaseParts, castTimeFor, spellBaseParts, warmthRegen } from "./data/sorc";
 import { WIZ_IDS, WIZ_MOD_REMAP } from "./data/wizard";
@@ -1343,6 +1345,9 @@ export class Game {
   rings: Ring[] = [];
   /** v1.40: Hammer of the Ancients' spirit hammers (visual only) */
   hammers: SpiritHammer[] = [];
+  /** v1.45: Earthquake rifts, Ground Stomp splash and Chain Blades lashes (visual only) */
+  gfx: GroundFx[] = [];
+  lashes: ChainLash[] = [];
   stairs: { x: number; y: number } | null = null;
   boss: Monster | null = null;
   time = 0;
@@ -1718,6 +1723,8 @@ export class Game {
     this.particles = [];
     this.rings = [];
     this.hammers = [];
+    this.gfx = [];
+    this.lashes = [];
     this.stairs = null;
     this.boss = null;
     this.flowFrom = -1;
@@ -1830,6 +1837,8 @@ export class Game {
     this.particles = [];
     this.rings = [];
     this.hammers = [];
+    this.gfx = [];
+    this.lashes = [];
     this.projectiles = [];
     this.spells = [];
     this.shots = [];
@@ -4111,7 +4120,7 @@ export class Game {
         cool();
         const r = BZ.QUAKE_R + (this.modOn(id, "bzk_quake_fissure") ? BZ.fissuresR(this.modLevel(id)) : 0);
         this.bzZones.push({ k: "quake", x: p.x, y: p.y, t: 0, life: BZ.QUAKE_DUR, tick: 0, lvl, pulses: 0 });
-        this.rings.push({ x: p.x, y: p.y, t: 0, life: 0.6, radius: r, color: "rgba(200,120,60,", full: true });
+        spawnQuake(this.gfx, p.x, p.y, r);
         p.action = { type: "cry", t: 0, dur: 0.4 };
         this.events.sound("land");
         this.events.shake(6);
@@ -4340,8 +4349,7 @@ export class Game {
     const id = "bzk_stomp";
     const ml = this.modLevel(id);
     const stun = BZ.stompStun(lvl) + (this.modOn(id, "bzk_stomp_quake") ? BZ.quakeStunExtra(ml) : 0);
-    this.rings.push({ x: p.x, y: p.y, t: 0, life: 0.5, radius: BZ.STOMP_R, color: "rgba(220,170,100,", full: true });
-    for (let i = 0; i < 20; i++) this.spark(p.x + rand(-1.5, 1.5), p.y + rand(-1.5, 1.5), "#9a8060", 3);
+    spawnStomp(this.gfx, p.x, p.y, BZ.STOMP_R, this.modOn(id, "bzk_stomp_pull") ? BZ.stompPullReach(ml) : 0, this.modOn(id, "bzk_stomp_shock"));
     this.events.shake(6);
     this.events.sound("land");
     // v1.42: Pull first (so a knock shove, if both were on, still happens after the inward drag)
@@ -4403,12 +4411,8 @@ export class Game {
     const r = BZ.QUAKE_R + (this.modOn(id, "bzk_quake_fissure") ? BZ.fissuresR(ml) : 0);
     const mult = this.modOn(id, "bzk_quake_tremors") ? BZ.tremorsMul(ml) : 1;
     const stagger = this.modOn(id, "bzk_quake_stagger");
-    this.rings.push({ x: z.x, y: z.y, t: 0, life: 0.4, radius: r, color: "rgba(190,110,50," });
-    for (let i = 0; i < 10; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const rr = Math.sqrt(Math.random()) * r;
-      this.spark(z.x + Math.cos(a) * rr, z.y + Math.sin(a) * rr, i % 3 ? "#8a6a4a" : "#ff8a3a", 2.6);
-    }
+    const fxq = this.gfx.find((q) => q.k === "quake" && Math.hypot(q.x - z.x, q.y - z.y) < 0.01);
+    if (fxq && z.pulses > 0) quakeBurst(this.gfx, fxq);
     this.events.shake(3);
     for (const m of [...this.monsters]) {
       if (m.state === "dead" || Math.hypot(m.x - z.x, m.y - z.y) > r + m.def.radius) continue;
@@ -4432,7 +4436,7 @@ export class Game {
       [near[i], near[j]] = [near[j], near[i]];
     }
     for (const m of near.slice(0, n)) {
-      this.zaps.push({ pts: [{ x: p.x, y: p.y }, { x: (p.x + m.x) / 2 + rand(-0.3, 0.3), y: (p.y + m.y) / 2 + rand(-0.3, 0.3) }, { x: m.x, y: m.y }], t: 0, life: 0.22, tint: "blood" });
+      spawnLash(this.lashes, m.x, m.y);
       if (!this.playerHit(m, h, { dmgPct, sure: true, knock: 0.6 })) continue;
       if (this.modOn(id, "bzk_chains_barbed")) this.applyBleed(m, (this.lastHitDmg * BZ.barbedPct(ml)) / 100 / BZ.BLEED_T);
     }
@@ -6586,6 +6590,8 @@ export class Game {
     this.particles = [];
     this.rings = [];
     this.hammers = [];
+    this.gfx = [];
+    this.lashes = [];
     this.flowFrom = -1;
     const p = this.player;
     p.x = s.px;
@@ -7188,6 +7194,9 @@ export class Game {
     this.particles = this.particles.filter((q) => q.t < q.life);
     for (const r of this.rings) r.t += dt;
     this.rings = this.rings.filter((r) => r.t < r.life);
+    const gs = updateGroundFx(this.gfx, dt);
+    if (gs > 0) this.events.shake(gs);
+    updateLashes(this.lashes, dt);
     for (const h of this.hammers) h.t += dt;
     // a hammer whose swing was cut short fades out; a landed one plays its impact
     this.hammers = this.hammers.filter((h) => (h.hitT < 0 ? h.t < h.fall + 0.25 : h.t - h.hitT < HAMMER_IMPACT_LIFE));

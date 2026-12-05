@@ -252,7 +252,7 @@ describe("v1.43 walk in to land a melee hit", () => {
     g2.update(1 / 60, { ...idle, skills: [false, true, false] });
     expect(g2.player.action?.type).not.toBe("approach");
     // Stomp fires in place rather than walking in
-    expect(g2.player.action?.type === "swing" || g2.rings.length > 0 || g2.player.action === null).toBe(true);
+    expect(g2.player.action?.type === "cry" || g2.gfx.some((f) => f.k === "stomp") || g2.player.action === null).toBe(true);
   });
 
   it("shared: Barbarian Bash, Amazon Jab, and a Wizard staff Basic all walk in", () => {

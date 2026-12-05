@@ -1,6 +1,6 @@
 /**
  * v1.39 Berserker rage look, ported from the art/berserker-look mock. It paints over the existing Barbarian puppet (the
- * normal animation is untouched): a glow and ground ring that grow with Fury, burning eyes, embers, red swing trails,
+ * normal animation is untouched): a glow and ground ring that grow with Fury, a streaming mane of fiery hair, embers, red swing trails,
  * and while Unbridled Wrath is up a fiery avatar with a crown of flame. Only drawn for a Berserker hero.
  */
 import type { Game } from "./game";
@@ -35,6 +35,7 @@ const tmp: HTMLCanvasElement | null = typeof document === "undefined" ? null : d
 /** Ground aura + body glow, drawn behind the sprite. */
 export function drawBerserkerBehind(a: BerserkerDrawArgs): void {
   const { ctx, game, sx, sy, sy0 } = a;
+  flameHair(a, "behind");
   const fill = furyFill(game);
   const wrath = wrathOn(game);
   const t = game.time;
@@ -74,7 +75,7 @@ export function drawBerserkerBehind(a: BerserkerDrawArgs): void {
   ctx.restore();
 }
 
-/** Eyes, swing trails, embers, and the Unbridled Wrath fire overlay, drawn on top of the sprite. */
+/** Fiery hair, swing trails, embers, and the Unbridled Wrath fire overlay, drawn on top of the sprite. */
 export function drawBerserkerFront(a: BerserkerDrawArgs): void {
   const { ctx, game, sx, sy, sy0, sprite, ax, ay, anim, frame } = a;
   const fill = furyFill(game);
@@ -85,31 +86,8 @@ export function drawBerserkerFront(a: BerserkerDrawArgs): void {
 
   if (wrath) drawWrathAvatar(ctx, sprite, sx, sy, ax, ay, t);
 
-  // burning eyes (always on once there's a little Fury; blaze in Wrath)
-  if (k > 0.04 || wrath) {
-    const head = spriteTop("barb");
-    const dirx = p.fx + p.fy;
-    const diry = p.fy - p.fx;
-    const len = Math.hypot(dirx, diry) || 1;
-    const ox = (dirx / len) * 2.2;
-    const ey = sy - head + 3.2;
-    const ex = sx + ox * 0.4;
-    const glow = wrath ? 1 : 0.35 + 0.65 * k;
-    const r = wrath ? 4.4 : 2.2 + 1.6 * k;
-    for (const side of [-1, 1]) {
-      const x = ex + side * (Math.abs(dirx / len) < 0.85 ? 1.6 : 0.3);
-      const y = ey + (diry / len) * 0.4;
-      const eg = ctx.createRadialGradient(x, y, 0, x, y, r);
-      eg.addColorStop(0, `rgba(255,255,200,${(0.95 * glow).toFixed(2)})`);
-      eg.addColorStop(0.35, `rgba(255,180,40,${(0.9 * glow).toFixed(2)})`);
-      eg.addColorStop(0.7, `rgba(255,40,0,${(0.55 * glow).toFixed(2)})`);
-      eg.addColorStop(1, "rgba(255,0,0,0)");
-      ctx.fillStyle = eg;
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
+  // v1.45: a streaming mane of fiery hair (the old glowing eyes are gone)
+  flameHair(a, "front");
 
   if (k > 0.08) drawEmbers(ctx, sx, sy0, t, k, wrath);
   const whirl = p.action?.type === "whirl";
@@ -209,6 +187,86 @@ function drawSwingTrails(
     ctx.beginPath();
     ctx.ellipse(sx, sy0 - 14, 26 + i, 12 + i * 0.4, 0.15 * sign, a0 - i * 0.18, a0 + 1.5 - i * 0.1);
     ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// ------------------------------------------------------------------ v1.45: fiery hair (streaming mane)
+let lean = 0;
+let leanT = 0;
+const FLAME: [string, string][] = [["#9c1408", "#c21c0a"], ["#ff5a14", "#ff7a1a"], ["#ffb02a", "#ffc83a"], ["#fff0a0", "#fff4b8"]];
+
+
+function flameHair(a: BerserkerDrawArgs, pass: "behind" | "front"): void {
+  const { ctx, game, sx, sy } = a;
+  const p = game.player;
+  const t = game.time;
+  const k = wrathOn(game) ? 1.25 : 0.62 + 0.38 * furyFill(game);
+  // screen-space facing (iso): +x world is down-right, +y is down-left
+  let fsx = p.fx - p.fy;
+  let fsy = (p.fx + p.fy) * 0.5;
+  const fl = Math.hypot(fsx, fsy) || 1;
+  fsx /= fl;
+  fsy /= fl;
+  const dt = Math.min(0.1, Math.max(0, t - leanT));
+  if (dt > 0 || t < leanT) {
+    lean += ((p.moving ? 1 : 0) - lean) * Math.min(1, dt * 9);
+    leanT = t;
+  }
+  const head = spriteTop("barb");
+  const crownX = sx;
+  const crownY = sy - head + 0.9;
+  const facingCamera = fsy >= -0.05;
+  // a streaming mane of fire flowing back from the crown and down behind the shoulders
+  const front = !facingCamera; // seen from behind, the mane hangs in front of the body
+  if ((pass === "front") !== front) return;
+  ctx.save();
+  const strands = 6;
+  const backX = -fsx;
+  const backY = -fsy * 0.55;
+  for (const layer of [0, 1, 2, 3]) {
+    for (let i = 0; i < strands; i++) {
+      const lane = i / (strands - 1) - 0.5;
+      const bx = crownX + lane * 7 + backX * 2.2;
+      const by = crownY + 0.5 - Math.abs(lane) * 1.2 + backY * 2;
+      const ph = t * (5.5 + i * 0.7) + i * 1.3;
+      const len = (13 + (i % 3) * 3.5) * k * (1 - layer * 0.17);
+      const segs = 7;
+      // idle: the mane rises and curls like a candle; running: it streams straight back
+      const upx = Math.sin(ph) * 0.3 + lane * 0.3;
+      const dirx = backX * (0.3 + 0.95 * lean) + upx * (1 - 0.6 * lean);
+      const diry = backY * (0.25 + 0.6 * lean) + (1 - lean) * -0.95 + 0.12 * lean;
+      ctx.globalAlpha = 0.96 - layer * 0.03;
+      ctx.fillStyle = FLAME[layer][1];
+      ctx.beginPath();
+      const left: [number, number][] = [];
+      const right: [number, number][] = [];
+      let x = bx;
+      let y = by;
+      for (let s = 0; s <= segs; s++) {
+        const f = s / segs;
+        const wob = Math.sin(ph + f * 6 - t * 2) * 2.2 * f * (0.6 + lean);
+        const wdt = (3.3 - layer * 0.6) * (1 - f) * (0.7 + 0.3 * k) + 0.3;
+        left.push([x - wdt * 0.8 + wob * 0.3, y - wdt * 0.5]);
+        right.push([x + wdt * 0.8 + wob * 0.3, y + wdt * 0.5]);
+        x += (dirx * len) / segs + wob * 0.12;
+        y += (diry * len) / segs + f * 2.1 * (1 - lean) + f * 0.5 * lean;
+      }
+      ctx.moveTo(left[0][0], left[0][1]);
+      for (const q of left) ctx.lineTo(q[0], q[1]);
+      for (let s = right.length - 1; s >= 0; s--) ctx.lineTo(right[s][0], right[s][1]);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+  // shed sparks
+  for (let i = 0; i < 6; i++) {
+    const s = (t * (0.8 + (i % 3) * 0.25) + i * 0.29) % 1;
+    const ex = crownX + backX * (6 + s * 22 * (0.4 + lean)) + Math.sin(i * 3.1 + t * 4) * 3;
+    const ey = crownY - 2 - s * 10 * (1 - 0.7 * lean) + backY * s * 5;
+    ctx.globalAlpha = (1 - s) * 0.9;
+    ctx.fillStyle = i % 2 ? "#ffd060" : "#ff5a14";
+    ctx.fillRect(Math.round(ex), Math.round(ey), 1, 1 + (i % 2));
   }
   ctx.restore();
 }
