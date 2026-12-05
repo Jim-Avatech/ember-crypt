@@ -576,10 +576,13 @@ export interface Particle {
   size: number;
 }
 
-/** v1.40: Hammer of the Ancients' spirit hammer: appears above the target area, falls, and crashes down on the hit */
+/** v1.40 / v1.41: Hammer of the Ancients' spirit hammer. Swings in an arc from the handle (near the caster) and lands on the hit. */
 export interface SpiritHammer {
   x: number;
   y: number;
+  /** the caster's position at the moment of the cast (the handle pivots near here) */
+  px: number;
+  py: number;
   /** seconds since the cast */
   t: number;
   /** when it should land (the swing's hit moment, so it speeds up with attack speed) */
@@ -3484,7 +3487,7 @@ export class Game {
     if (skill === "bzk_hammer") {
       // v1.40: the spirit hammer appears over the spot the slam will hit and lands exactly on the swing's hit
       const r = BZ.HAMMER_R + (this.modOn(skill, "bzk_hammer_earth") ? BZ.earthbreakerR(this.modLevel(skill)) : 0);
-      this.hammers.push({ x: p.x + p.fx * BZ.HAMMER_AHEAD, y: p.y + p.fy * BZ.HAMMER_AHEAD, t: 0, fall: hitAt![0] * dur, hitT: -1, r, seed: Math.random() * 1000 });
+      this.hammers.push({ x: p.x + p.fx * BZ.HAMMER_AHEAD, y: p.y + p.fy * BZ.HAMMER_AHEAD, px: p.x, py: p.y, t: 0, fall: hitAt![0] * dur, hitT: -1, r, seed: Math.random() * 1000 });
     }
     this.snd("swing", this.hitSfxCtx());
   }
@@ -4100,7 +4103,7 @@ export class Game {
       // v1.40: the spirit hammer lands here (one is made at the cast; make one now if it is missing)
       const sh = [...this.hammers].reverse().find((q) => q.hitT < 0);
       if (sh) Object.assign(sh, { x: c.x, y: c.y, r, hitT: sh.t });
-      else this.hammers.push({ x: c.x, y: c.y, t: 0.3, fall: 0.3, hitT: 0.3, r, seed: Math.random() * 1000 });
+      else this.hammers.push({ x: c.x, y: c.y, px: this.player.x, py: this.player.y, t: 0.3, fall: 0.3, hitT: 0.3, r, seed: Math.random() * 1000 });
       this.events.shake(10);
       this.events.sound("land");
       for (const m of around(c, r)) {

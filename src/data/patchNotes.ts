@@ -10,6 +10,15 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.41",
+    title: "A smaller spirit hammer that swings true",
+    notes: [
+      "Hammer of the Ancients' spirit hammer is about half the size it was, same glow and colour.",
+      "It now swings down in an arc like a real hammer: the handle is the pivot, and the head strikes the ground face-down. Damage and timing are the same.",
+      "Your saves are untouched.",
+    ],
+  },
+  {
     version: "1.40",
     title: "New sounds, a spirit hammer, and attack speed for every attack",
     notes: [

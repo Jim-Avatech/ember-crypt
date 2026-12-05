@@ -521,7 +521,7 @@ export class Renderer {
     f.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     f.clearRect(0, 0, this.W, this.H);
     // v1.40: Hammer of the Ancients' spirit hammers (hi-res, above the lighting so they glow on a phone)
-    for (const h of game.hammers) drawSpiritHammer(f, h, this.cx(h.x, h.y), this.cy(h.x, h.y), h.r * HW * 1.41 * this.ascale, this.ascale);
+    for (const h of game.hammers) drawSpiritHammer(f, h, this.cx(h.x, h.y), this.cy(h.x, h.y), this.cx(h.px, h.py), this.cy(h.px, h.py, 0.85), h.r * HW * 1.41 * this.ascale, this.ascale);
     this.labels = [];
     this.drawLabels(game, showLabels);
     this.drawEliteNames(game);

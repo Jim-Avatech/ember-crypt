@@ -73,14 +73,14 @@ function measure(cls: HeroClass, id: string, ias: number) {
 }
 
 describe("v1.40 release", () => {
-  it("version, patch note on top, cache v77, save version unchanged (7)", () => {
-    expect(GAME_VERSION).toBe("1.40");
-    expect(PATCH_NOTES[0].version).toBe("1.40");
-    const txt = PATCH_NOTES[0].notes.join(" ");
+  it("version, patch note, cache v77+, save version unchanged (7)", () => {
+    expect(GAME_VERSION >= "1.40").toBe(true);
+    const note = PATCH_NOTES.find((n) => n.version === "1.40")!;
+    const txt = note.notes.join(" ");
     expect(txt).toMatch(/sound/i);
     expect(txt).toMatch(/Hammer of the Ancients/);
     expect(txt).toMatch(/attack speed/i);
-    expect(swSrc).toMatch(/ember-crypt-shell-v77/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(7[7-9]|[89][0-9])/);
     expect(SAVE_VERSION).toBe(7);
   });
 });
