@@ -1,0 +1,13 @@
+{"what":"quake","v":"off","label":"quake-off","medianMs":1.6,"p95Ms":8.8,"maxGfxParts":0}
+{"what":"quake","v":"a","label":"quake-a","medianMs":1.5,"p95Ms":14.1,"maxGfxParts":37}
+{"what":"quake","v":"b","label":"quake-b","medianMs":1.4,"p95Ms":11.6,"maxGfxParts":34}
+{"what":"stomp","v":"off","label":"stomp-off","medianMs":1.4,"p95Ms":7.7,"maxGfxParts":0}
+{"what":"stomp","v":"a","label":"stomp-a","medianMs":1.4,"p95Ms":8.5,"maxGfxParts":30}
+{"what":"stomp","v":"b","label":"stomp-b","medianMs":1.4,"p95Ms":8.1,"maxGfxParts":20}
+{"what":"chains","v":"off","label":"chains-off","medianMs":1.4,"p95Ms":9.3,"maxGfxParts":0}
+{"what":"chains","v":"a","label":"chains-a","medianMs":2.1,"p95Ms":10.1,"maxGfxParts":0}
+{"what":"chains","v":"b","label":"chains-b","medianMs":1.6,"p95Ms":8.1,"maxGfxParts":0}
+{"what":"idle","label":"idle","medianMs":1.2,"p95Ms":7.9,"maxGfxParts":0}
+{"what":"hair","v":"off","label":"hair-off","medianMs":1.2,"p95Ms":7.4,"maxGfxParts":0}
+{"what":"hair","v":"a","label":"hair-a","medianMs":1.2,"p95Ms":8,"maxGfxParts":0}
+{"what":"hair","v":"b","label":"hair-b","medianMs":1.2,"p95Ms":7.9,"maxGfxParts":0}

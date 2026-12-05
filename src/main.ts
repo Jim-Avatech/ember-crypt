@@ -23,6 +23,7 @@ import { nickPromptOpen, openNickPrompt } from "./nickPrompt";
 import { ActionLog, FeedbackQueue, FeedbackService, PromptGate, buildContext, makeReport, type FbCategory } from "./feedback";
 import { feedbackOpen, openReportForm, showFeedbackCard, showFeedbackToast, type CardKind } from "./feedbackUi";
 import { GAME_VERSION, PATCH_NOTES } from "./data/patchNotes";
+import { FX } from "./vfx";
 import { announcementOpen, isFirstEverLaunch, openAnnouncement, planAnnouncement } from "./announce";
 import { Ui } from "./ui";
 
@@ -880,6 +881,7 @@ route();
 // ---- debug hooks for automated tests (dev builds or ?debug only)
 if (DEBUG) (window as unknown as { __ec: unknown }).__ec = {
   sfx,
+  fx: FX,
   get game() {
     return game;
   },

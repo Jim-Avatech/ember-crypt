@@ -7,6 +7,9 @@ import { BASE_BY_ID, QUALITY_COLOR, itemName, lookOf, makeItem, qualityOf } from
 import { ARTIFACTS, ARTIFACT_BY_ID, ARTIFACT_COLOR, SANCTUM_FLOOR as SANCTUM_FLOOR_R, type Theme, actDef } from "./data/acts";
 import { ELEM_COLOR, ELITE_MODS } from "./data/monsters";
 import type { Ally, Game, GroundItem, Monster, MonsterShot, Nova, Projectile } from "./game";
+import { FX } from "./vfx";
+import { drawGroundAir, drawGroundFlat } from "./vfxDraw";
+import { drawChains } from "./vfxChain";
 import { ALTAR_RISE, DUMMY_ZONES, PIERCE_COLOR, TOWER_PORTAL_AT, dummyZoneOf, fmtDps } from "./game";
 /** v1.8.1: portal colors (rgb): the blue camp portal and the Endless Tower's violet-and-gold one */
 const PORTAL_COLORS = { glow: "80,150,255", edge: "170,215,255", swirl: "90,160,255", core: "30,70,170" };
@@ -309,6 +312,8 @@ export class Renderer {
         ctx.fillRect(Math.round(cx + Math.cos(a) * rx), Math.round(cy + Math.sin(a) * rx * 0.5), sz, sz);
       }
     }
+    // MOCK vfx: Earthquake rifts / cracks and Stomp crater (on the floor, under the actors)
+    for (const gf of game.gfx) drawGroundFlat(ctx, gf, this);
     // boss novas: a warning ring on the ground, then the burst
     for (const n of game.novas) this.drawNova(n, game.time);
     // v1.0: burning / poisoned ground
@@ -522,6 +527,11 @@ export class Renderer {
     f.clearRect(0, 0, this.W, this.H);
     // v1.40: Hammer of the Ancients' spirit hammers (hi-res, above the lighting so they glow on a phone)
     for (const h of game.hammers) drawSpiritHammer(f, h, this.cx(h.x, h.y), this.cy(h.x, h.y), this.cx(h.px, h.py), this.cy(h.px, h.py, 0.85), h.r * HW * 1.41 * this.ascale, this.ascale);
+    // MOCK vfx: debris, dust and flashes, then the chain blades (hi-res, above the lighting)
+    const air = { cx: (x: number, y: number) => this.cx(x, y), cy: (x: number, y: number, z = 0) => this.cy(x, y, z), S: this.ascale };
+    for (const gf of game.gfx) drawGroundAir(f, gf, air);
+    const cz = game.bzZones.find((z) => z.k === "chains");
+    if (game.lashes.length || (cz && FX.chains === "a")) drawChains(f, game.lashes, cz ? { t: cz.t, life: cz.life } : null, FX.chains === "b" ? "b" : "a", game.player, air);
     this.labels = [];
     this.drawLabels(game, showLabels);
     this.drawEliteNames(game);
