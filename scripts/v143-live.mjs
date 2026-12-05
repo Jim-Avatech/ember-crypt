@@ -30,7 +30,6 @@ const saveJson = await p0.evaluate(() => {
 });
 await b0.close();
 const marks = {};
-for (const [engine, ename] of [[chromium, "webkit"], [webkit, "webkit"]].filter(() => false)) {}
 for (const [engine, ename] of [[chromium, "chromium"], [webkit, "webkit"]].filter(([, n]) => !process.env.ONLY || n === process.env.ONLY)) {
   const sfx = ename === "webkit" ? "-webkit" : "";
   const br = await engine.launch();
@@ -47,6 +46,14 @@ for (const [engine, ename] of [[chromium, "chromium"], [webkit, "webkit"]].filte
     await page.goto(`${live}?cb=${Date.now()}`);
     await page.waitForTimeout(2000);
     C("live build has no debug hooks (production)", await page.evaluate(() => typeof window.__ec === "undefined"));
+    const ann = page.locator(".announce");
+    if (await ann.count()) {
+      const atxt = await ann.innerText();
+      C("What's new card shows v1.43 walk-in notes", /1\.43/.test(atxt) && /walk|reach|melee/i.test(atxt), (atxt.match(/[^\n]*1\.43[^\n]*/) ?? [""])[0]);
+      await page.screenshot({ path: `${out}/01-whats-new${sfx}.png` });
+      await page.locator("#ann-play").click();
+      await page.waitForTimeout(400);
+    }
     const nw = page.locator('#heroes [data-hact="new"]');
     if (await nw.count()) { await nw.first().click(); await page.waitForTimeout(400); }
     await page.locator('#heroes .hcls[data-cls="berserker"]').click();
@@ -82,6 +89,12 @@ for (const [engine, ename] of [[chromium, "chromium"], [webkit, "webkit"]].filte
     if (await card.count()) { await card.first().click(); await page.waitForTimeout(1800); }
     try { await page.locator("#np-later").click({ timeout: 6000 }); await page.waitForTimeout(400); } catch {}
     await page.waitForTimeout(400);
+    // spawn is (19.5, 17.5); the single dummy is (9.5, 17.5) — due west, up-left on screen.
+    // Walk ~1.45 s (~6.5 tiles) and stop ~3.5 tiles short, inside the 4-tile chase window.
+    await page.mouse.move(220, 260); await page.mouse.down(); await page.mouse.move(150, 190, { steps: 4 });
+    await page.waitForTimeout(1450);
+    await page.mouse.up();
+    await page.waitForTimeout(250);
     await page.screenshot({ path: `${out}/02-just-outside${sfx}.png` });
     const centre = async (sel) => { const b = await page.locator(sel).first().boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
     const tap = async (sel) => { const c = await centre(sel); await page.touchscreen.tap(c.x, c.y); };
