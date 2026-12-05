@@ -58,7 +58,7 @@ export const BLEED_T = 3;
 
 // ---- Combat (40 Fury) ----
 export const hammerDmg = lin(130, 22);
-export const HAMMER_AHEAD = 1.3;
+export const HAMMER_AHEAD = 1.8;
 export const HAMMER_R = 1.6;
 export const earthbreakerMul = (m: number) => 1.25 + 0.04 * (L(m) - 1);
 export const earthbreakerR = (m: number) => 0.4 + 0.02 * (L(m) - 1);
@@ -108,7 +108,13 @@ export const STOMP_R = 3.2;
 export const stompDmg = lin(-50, 4);
 export const stompStun = (l: number) => Math.min(2.5, 1.4 + 0.05 * (L(l) - 1));
 export const quakeStunExtra = (m: number) => 0.5 + 0.05 * (L(m) - 1);
-export const tremorTaken = (m: number) => Math.min(35, 15 + 1 * (L(m) - 1));
+/** Ground Stomp's Pull uses the same reach curve as Leap Attack's Pull */
+export const stompPullReach = pullReach;
+
+/** v1.42: Crushing Tremor became Pull. Saved picks and points keep their slot. No SAVE_VERSION bump. */
+export const BZK_MOD_REMAP: Record<string, string> = {
+  bzk_stomp_tremor: "bzk_stomp_pull",
+};
 export const STOMP_KNOCK = 8;
 
 // ---- Ultimates (5 s cooldown) ----
@@ -230,7 +236,7 @@ export const BZK_SKILLS: SkillDef[] = [
     effect: (l) => `Stuns ${S(stompStun(l))} within ${STOMP_R} tiles, ${pm(stompDmg(l))} weapon damage · ${STOMP_CD}s cooldown · free`,
     mods: [
       M({ id: "bzk_stomp_quake", name: "Quake Stomp", blurb: "A longer stun.", effect: (m) => `+${S(quakeStunExtra(m))} stun` }),
-      M({ id: "bzk_stomp_tremor", name: "Crushing Tremor", blurb: "Stunned enemies take more damage.", effect: (m) => `Enemies it stuns take ${P(tremorTaken(m))} more damage while stunned` }),
+      M({ id: "bzk_stomp_pull", name: "Pull", blurb: "Drags nearby enemies in toward you. Bosses and elites resist.", effect: (m) => `Pulls enemies within ${stompPullReach(m).toFixed(1)} tiles in toward you` }),
       M({ id: "bzk_stomp_shock", name: "Shockwave", blurb: "Knocks enemies outward.", effect: () => `Knocks enemies away from you` }),
     ],
   }),

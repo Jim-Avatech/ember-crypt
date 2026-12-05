@@ -576,11 +576,11 @@ export interface Particle {
   size: number;
 }
 
-/** v1.40 / v1.41: Hammer of the Ancients' spirit hammer. Swings in an arc from the handle (near the caster) and lands on the hit. */
+/** v1.40–v1.42: Hammer of the Ancients' spirit hammer. An overhead chop pivoting at the caster's hands; the head slams just in front and lands on the hit. */
 export interface SpiritHammer {
   x: number;
   y: number;
-  /** the caster's position at the moment of the cast (the handle pivots near here) */
+  /** the caster's position at the moment of the cast (the handle pivots at the hands here) */
   px: number;
   py: number;
   /** seconds since the cast */
@@ -1122,28 +1122,32 @@ function remapWizardBurst(p: SaveData["player"]) {
   if (p.mainAtk === "wiz_burst") p.mainAtk = "wiz_meteor";
 }
 
-/** v1.30: renamed modifier ids keep their saved picks and points. No SAVE_VERSION bump. */
-function remapWizardMods(p: SaveData["player"]) {
+/** v1.30 / v1.42: renamed modifier ids keep their saved picks and points. No SAVE_VERSION bump. */
+function remapNamedMods(p: SaveData["player"], map: Record<string, string>) {
   if (p.skillMods && typeof p.skillMods === "object") {
     for (const [skill, mid] of Object.entries(p.skillMods)) {
-      const next = WIZ_MOD_REMAP[mid];
+      const next = map[mid];
       if (next) p.skillMods[skill] = next;
     }
   }
   if (p.modPts && typeof p.modPts === "object") {
     for (const [mid, n] of Object.entries({ ...p.modPts })) {
-      const next = WIZ_MOD_REMAP[mid];
+      const next = map[mid];
       if (!next || !n) continue;
       p.modPts[next] = (Number(p.modPts[next]) || 0) + (Number(n) || 0);
       delete p.modPts[mid];
     }
   }
 }
+function remapWizardMods(p: SaveData["player"]) {
+  remapNamedMods(p, WIZ_MOD_REMAP);
+}
 
 function sanitizeV7(d: SaveData): SaveData {
   const p = d.player;
   remapWizardBurst(p);
   remapWizardMods(p);
+  remapNamedMods(p, BZ.BZK_MOD_REMAP);
   if (!isHeroClass(p.cls)) p.cls = "barbarian";
   if (typeof p.name !== "string" || !p.name.trim()) p.name = CLASS_NAME[p.cls];
   p.name = p.name.slice(0, 16);
@@ -4225,7 +4229,7 @@ export class Game {
       this.floatAt(p.x, p.y - 0.3, "Leap again!", "#ffb070", 12);
     }
   }
-  /** Ground Stomp: low damage and a long stun all around (bosses and elites resist) */
+  /** Ground Stomp: low damage and a long stun all around (bosses and elites resist). v1.42: Pull drags nearby enemies in (shared applyPull). If Shockwave were also on, pull first, then the knock shove. */
   private bzStomp(lvl: number, d: Derived) {
     const p = this.player;
     const id = "bzk_stomp";
@@ -4235,12 +4239,17 @@ export class Game {
     for (let i = 0; i < 20; i++) this.spark(p.x + rand(-1.5, 1.5), p.y + rand(-1.5, 1.5), "#9a8060", 3);
     this.events.shake(6);
     this.events.sound("land");
+    // v1.42: Pull first (so a knock shove, if both were on, still happens after the inward drag)
+    if (this.modOn(id, "bzk_stomp_pull")) {
+      const R = BZ.stompPullReach(ml);
+      this.rings.push({ x: p.x, y: p.y, t: 0, life: 0.5, radius: R, color: "rgba(255,90,50," });
+      for (const m of this.monsters) if (m.state !== "dead" && Math.hypot(m.x - p.x, m.y - p.y) < R) this.applyPull(m, p.x, p.y);
+    }
     for (const m of [...this.monsters]) {
       if (m.state === "dead" || Math.hypot(m.x - p.x, m.y - p.y) > BZ.STOMP_R + m.def.radius) continue;
       this.playerHit(m, d.hands[0], { dmgPct: BZ.stompDmg(lvl), sure: true });
       if ((m.state as string) === "dead") continue;
-      const got = this.applyStun(m, stun);
-      if (got > 0 && this.modOn(id, "bzk_stomp_tremor")) this.applyTaken(m, got, { all: BZ.tremorTaken(ml) / 100 });
+      this.applyStun(m, stun);
       if (this.modOn(id, "bzk_stomp_shock")) this.applyKnock(m, p.x, p.y, BZ.STOMP_KNOCK);
     }
   }

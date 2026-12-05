@@ -10,6 +10,16 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.42",
+    title: "A yellow Fury bar, Stomp Pull, and a true overhead hammer",
+    notes: [
+      "The Berserker's Fury bar is now yellow, so you can tell it from the red life bar on a phone. The Wizard's Arcane bar is unchanged.",
+      "Ground Stomp's Crushing Tremor is now Pull: it drags nearby enemies in toward you. Bosses and elites resist, the same way they do for Leap. Points you already had in the old modifier carry over.",
+      "Hammer of the Ancients now chops overhead from your hands — the head starts up, swings forward and slams the ground just in front of you, face-down. Same size and glow. Damage and timing are the same.",
+      "Your saves are untouched.",
+    ],
+  },
+  {
     version: "1.41",
     title: "A smaller spirit hammer that swings true",
     notes: [

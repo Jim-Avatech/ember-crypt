@@ -1,9 +1,10 @@
 /**
  * Hammer of the Ancients' spirit hammer, drawn on the hi-res overlay so it reads clearly on a phone.
- * v1.40: first version. v1.41: about half the size, and it swings like a real hammer — the handle end is the
- * pivot (near/above the Berserker), the head travels in an arc and strikes the ground striking-face down.
- * It lands exactly on the swing's hit (so it is faster with attack speed). Visual only (the damage is the
- * swing's hit in game.ts).
+ * v1.40: first version. v1.41: about half the size. v1.42: an overhead chop — it starts head up, handle
+ * down, with the base of the handle at the Berserker's hands. It swings forward and down, pivoting at the
+ * hands, and the head slams the ground just in front, striking-face down. Same size, colour and glow as
+ * v1.41. It lands exactly on the swing's hit (so it is faster with attack speed). Visual only (the damage
+ * is the swing's hit in game.ts, at that same spot just in front).
  */
 import { HAMMER_IMPACT_LIFE, type SpiritHammer } from "./game";
 
@@ -19,8 +20,8 @@ export const HAMMER_SCALE = 0.5;
 export const HAMMER_HANDLE = 136;
 /** head height (striking face to the handle attachment), in hammer units */
 export const HAMMER_HEAD_H = 50;
-/** radians of backswing (the head rises, then comes down onto the target) */
-export const HAMMER_SWING = 2.15;
+/** radians of wind-up past vertical (a small raise back, then the chop comes down in front) */
+export const HAMMER_SWING = 0.45;
 
 /** hammer unit in CSS px at this art-to-CSS scale (half of the v1.40 unit) */
 export function hammerUnit(S: number): number {
@@ -42,28 +43,27 @@ export interface HammerPose {
 }
 
 /**
- * The hammer's pose at a point in the swing. (gx, gy) is the ground impact in CSS px,
- * (cx, cy) is the caster (already lifted above the Berserker). fall is 0 at the start, 1 at the strike.
- * The pommel is the pivot, a handle-length from the impact and near/above the caster; the head rides an arc.
+ * The hammer's pose at a point in the swing. (gx, gy) is the ground impact in CSS px (just in front of
+ * the Berserker), (cx, cy) is the hands (already lifted). fall is 0 at the start, 1 at the strike.
+ * The pommel stays at the hands: it starts head-up / handle-down, then chops forward and down so the
+ * striking face hits the ground face-down.
  */
 export function swingPose(fall: number, gx: number, gy: number, cx: number, cy: number, u: number): HammerPose {
   const L = HAMMER_HANDLE * u;
-  let dx = cx - gx;
-  let dy = cy - gy;
-  // keep the pivot above the impact so the handle reads as coming down, not up from below
-  if (dy > -L * 0.25) dy = Math.min(dy, 0) - L * 0.55;
-  if (dx * dx + dy * dy < 16) {
-    dx = 0;
-    dy = -1;
-  }
-  const len = Math.hypot(dx, dy) || 1;
-  const pivotX = gx + (dx / len) * L;
-  const pivotY = gy + (dy / len) * L;
+  const pivotX = cx;
+  const pivotY = cy;
   // canvas rotate is clockwise-positive: after translate(pivot), rotate(θ), translate(0, L)
-  // the striking face sits at pivot + (−L sin θ, L cos θ). θ = 0 is hanging straight down.
-  const end = Math.atan2(pivotX - gx, gy - pivotY);
-  // raise the head on the caster's side, then swing it down onto the target
-  const start = end + (cx < gx ? HAMMER_SWING : -HAMMER_SWING);
+  // the striking face sits at pivot + (−L sin θ, L cos θ). θ = 0 is hanging straight down, θ = π is head straight up.
+  let end = Math.atan2(pivotX - gx, gy - pivotY);
+  // start: head up, a little wind-up away from the impact, then chop the short way over and down
+  const up = Math.PI;
+  let start: number;
+  if (end <= 0) {
+    start = up - HAMMER_SWING;
+    end += Math.PI * 2;
+  } else {
+    start = up + HAMMER_SWING;
+  }
   const e = Math.pow(Math.min(1, Math.max(0, fall)), 2.2);
   const angle = start + (end - start) * e;
   const faceX = pivotX - L * Math.sin(angle);
@@ -167,6 +167,8 @@ export function drawSpiritHammer(
   const { fall, impact } = hammerPhase(h);
   const u = hammerUnit(S);
   const pose = swingPose(impact < 0 ? fall : 1, gx, gy, cx, cy, u);
+  const land = impact < 0 ? swingPose(1, gx, gy, cx, cy, u) : pose;
+  const ix = land.faceX, iy = land.faceY;
   // visual FX follow the (half-size) head, not the gameplay radius, so they stay bold but not over the top
   const fxR = Math.max(28, 48 * u * 1.55);
   const fxRy = fxR * 0.5;
@@ -174,20 +176,20 @@ export function drawSpiritHammer(
   if (impact < 0) {
     const a = 0.2 + 0.45 * fall;
     f.globalCompositeOperation = "lighter";
-    const g = f.createRadialGradient(gx, gy, 0, gx, gy, fxR);
+    const g = f.createRadialGradient(ix, iy, 0, ix, iy, fxR);
     g.addColorStop(0, `rgba(255,170,60,${(a * 0.5).toFixed(3)})`);
     g.addColorStop(1, "rgba(255,120,30,0)");
     f.fillStyle = g;
     f.beginPath();
-    f.ellipse(gx, gy, fxR, fxRy, 0, 0, Math.PI * 2);
+    f.ellipse(ix, iy, fxR, fxRy, 0, 0, Math.PI * 2);
     f.fill();
     f.globalCompositeOperation = "source-over";
     f.strokeStyle = `rgba(255,210,140,${a.toFixed(3)})`;
     f.lineWidth = 2;
     f.beginPath();
-    f.ellipse(gx, gy, fxR * (0.7 + 0.3 * fall), fxRy * (0.7 + 0.3 * fall), 0, 0, Math.PI * 2);
+    f.ellipse(ix, iy, fxR * (0.7 + 0.3 * fall), fxRy * (0.7 + 0.3 * fall), 0, 0, Math.PI * 2);
     f.stroke();
-    const alpha = Math.min(1, fall / 0.18);
+    const alpha = Math.min(1, 0.7 + 0.3 * fall / 0.18);
     // short motion streaks behind the head once it is really moving
     if (fall > 0.4) {
       const k = (fall - 0.4) / 0.6;
@@ -212,12 +214,12 @@ export function drawSpiritHammer(
   for (let i = 0; i < 9; i++) {
     const a0 = (i / 9) * Math.PI * 2 + R() * 0.5;
     const len = (0.55 + R() * 0.6) * grow;
-    const pts: [number, number][] = [[gx, gy]];
+    const pts: [number, number][] = [[ix, iy]];
     let a = a0;
     for (let step = 1; step <= 4; step++) {
       a += (R() - 0.5) * 0.7;
       const d = (step / 4) * len;
-      pts.push([gx + Math.cos(a) * fxR * d, gy + Math.sin(a) * fxRy * d]);
+      pts.push([ix + Math.cos(a) * fxR * d, iy + Math.sin(a) * fxRy * d]);
     }
     for (const [w, c] of [
       [4, `rgba(25,12,4,${(0.85 * fade).toFixed(3)})`],
@@ -233,13 +235,13 @@ export function drawSpiritHammer(
   if (since < 0.22) {
     const k = 1 - since / 0.22;
     f.globalCompositeOperation = "lighter";
-    const g = f.createRadialGradient(gx, gy, 0, gx, gy, fxR * 1.35);
+    const g = f.createRadialGradient(ix, iy, 0, ix, iy, fxR * 1.35);
     g.addColorStop(0, `rgba(255,255,235,${(0.95 * k).toFixed(3)})`);
     g.addColorStop(0.4, `rgba(255,190,90,${(0.6 * k).toFixed(3)})`);
     g.addColorStop(1, "rgba(255,120,30,0)");
     f.fillStyle = g;
     f.beginPath();
-    f.ellipse(gx, gy, fxR * 1.35, fxRy * 1.35, 0, 0, Math.PI * 2);
+    f.ellipse(ix, iy, fxR * 1.35, fxRy * 1.35, 0, 0, Math.PI * 2);
     f.fill();
     f.globalCompositeOperation = "source-over";
   }
@@ -253,14 +255,14 @@ export function drawSpiritHammer(
     f.strokeStyle = `rgba(${col},${(1 - k).toFixed(3)})`;
     f.lineWidth = Math.max(1, 4 * (1 - k));
     f.beginPath();
-    f.ellipse(gx, gy, fxR * (0.3 + 1.45 * e), fxRy * (0.3 + 1.45 * e), 0, 0, Math.PI * 2);
+    f.ellipse(ix, iy, fxR * (0.3 + 1.45 * e), fxRy * (0.3 + 1.45 * e), 0, 0, Math.PI * 2);
     f.stroke();
   }
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * Math.PI * 2 + R();
     const d = (0.4 + 0.9 * (1 - Math.pow(1 - impact, 2))) * (0.7 + R() * 0.4);
-    const x = gx + Math.cos(a) * fxR * d;
-    const y = gy + Math.sin(a) * fxRy * d - 8 * u * impact;
+    const x = ix + Math.cos(a) * fxR * d;
+    const y = iy + Math.sin(a) * fxRy * d - 8 * u * impact;
     f.fillStyle = `rgba(150,124,94,${(0.45 * (1 - impact)).toFixed(3)})`;
     f.beginPath();
     f.arc(x, y, (5 + 8 * impact + R() * 4) * u, 0, Math.PI * 2);
@@ -269,8 +271,8 @@ export function drawSpiritHammer(
   for (let i = 0; i < 9; i++) {
     const a = R() * Math.PI * 2;
     const v = 0.5 + R() * 0.7;
-    const x = gx + Math.cos(a) * fxR * v * impact;
-    const y = gy + Math.sin(a) * fxRy * v * impact - (50 * u * (1 + R())) * impact * (1 - impact) * 2;
+    const x = ix + Math.cos(a) * fxR * v * impact;
+    const y = iy + Math.sin(a) * fxRy * v * impact - (50 * u * (1 + R())) * impact * (1 - impact) * 2;
     f.fillStyle = `rgba(${i % 3 ? "110,88,64" : "255,170,80"},${(1 - impact).toFixed(3)})`;
     const s = (3 + R() * 3) * u;
     f.fillRect(x - s / 2, y - s / 2, s, s);

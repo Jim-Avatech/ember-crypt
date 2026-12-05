@@ -329,7 +329,7 @@ describe("v1.39 shared effects: Leap pull, Stomp stun and knockback, boss resist
     expect(e.stunT).toBe(0);
     expect(n.stunT).toBeGreaterThan(1);
   });
-  it("Stomp Shockwave knocks enemies outward; Crushing Tremor makes stunned enemies take more", () => {
+  it("Stomp Shockwave knocks enemies outward; Pull (v1.42) is covered in tests/v1-42.test.ts", () => {
     const g = arena(bzk());
     learnMod(g, "bzk_stomp", "bzk_stomp_shock");
     const p = g.player;
@@ -338,11 +338,6 @@ describe("v1.39 shared effects: Leap pull, Stomp stun and knockback, boss resist
     g.castSkill("bzk_stomp", g.derived());
     tick(g, 0.6);
     expect(Math.hypot(n.x - p.x, n.y - p.y)).toBeGreaterThan(d0 + 0.5);
-    const g2 = arena(bzk());
-    learnMod(g2, "bzk_stomp", "bzk_stomp_tremor");
-    const m = place(g2, "zombie", g2.player.x + 1, g2.player.y);
-    g2.castSkill("bzk_stomp", g2.derived());
-    expect(g2.takenMul(m, "phys")).toBeCloseTo(1 + BZ.tremorTaken(1) / 100);
   });
   it("Concussion and Staggering Slam use the same resist: a boss is stunned less than a normal monster", () => {
     for (const [skill, mod] of [["bzk_bash", "bzk_bash_concuss"], ["bzk_hammer", "bzk_hammer_stagger"]] as const) {

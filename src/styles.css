@@ -174,7 +174,7 @@ button {
   background: radial-gradient(circle at 40% 35%, #ff5a40, #b0160c 45%, #4a0402);
 }
 .globe.mana.resource .fill {
-  background: #d450ff;
+  background: var(--res-color, #d450ff);
 }
 .globe.mana .fill {
   background: radial-gradient(circle at 40% 35%, #6aa0ff, #1840c0 45%, #050f40);

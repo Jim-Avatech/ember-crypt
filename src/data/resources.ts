@@ -24,7 +24,7 @@ export interface ClassResourceDef {
 }
 
 export const ARCANE: ClassResourceDef = { name: "Arcane", max: 100, color: "#d450ff", firstHit: 20, extraHit: 5, castCap: 30, combatCost: 50, ultCooldown: 5, utilDurMul: 3 };
-export const FURY: ClassResourceDef = { name: "Fury", max: 150, color: "#e23a12", firstHit: 20, extraHit: 5, castCap: 30, combatCost: 40, ultCooldown: 5, utilDurMul: 3 };
+export const FURY: ClassResourceDef = { name: "Fury", max: 150, color: "#ffe34a", firstHit: 20, extraHit: 5, castCap: 30, combatCost: 40, ultCooldown: 5, utilDurMul: 3 };
 
 /**
  * What the n-th (1-based) distinct enemy hit by one Basic cast adds, with the per-cast cap applied. `mul` scales the

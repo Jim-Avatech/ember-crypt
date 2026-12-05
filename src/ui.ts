@@ -379,6 +379,7 @@ export class Ui {
     $(r, ".globe.life span").textContent = `${Math.ceil(p.hp)}`;
     $(r, ".globe.mana span").textContent = `${Math.ceil(useRes ? p.resource : p.mana)}`;
     $(r, ".globe.mana").classList.toggle("resource", useRes);
+    $(r, ".globe.mana").style.setProperty("--res-color", useRes ? g.resourceColor() : "");
     $(r, ".globe.mana").setAttribute("aria-label", useRes ? g.resourceName() : "Mana");
     $(r, "#xpbar .fill").style.width = `${Math.min(100, xpPct * 100)}%`;
     // throwing: the attack button shows a throw icon and how many are left
@@ -1359,7 +1360,7 @@ export class Ui {
         ${fz}
         <div class="kv"><span>Defense</span><b>${d.def}</b></div>
         <div class="kv"><span>Life</span><b>${Math.ceil(p.hp)} / ${d.maxHp}</b></div>
-        <div class="kv"><span>${g.hasResourceBar() ? g.resourceName() : "Mana"}</span><b>${g.hasResourceBar() ? `${Math.round(p.resource ?? 0)} / ${g.resourceMax()}` : `${Math.ceil(p.mana)} / ${d.maxMana}`}</b></div>
+        <div class="kv"><span>${g.hasResourceBar() ? g.resourceName() : "Mana"}</span><b${p.cls === "berserker" ? ` style="color:${g.resourceColor()}"` : ""}>${g.hasResourceBar() ? `${Math.round(p.resource ?? 0)} / ${g.resourceMax()}` : `${Math.ceil(p.mana)} / ${d.maxMana}`}</b></div>
         ${g.hasResourceBar() && d.resRegen > 0 ? `<div class="kv"><span>${g.resourceName()} regen</span><b>${d.resRegen.toFixed(2)} / s</b></div>` : ""}
         <div class="kv"><span>Critical strike</span><b>${d.crit}%</b></div>
         <div class="kv resrow"><span>Resistances</span><b>${RES_ORDER.map((k) => `<i class="r-${k}" title="${RES_LABEL[k]}" aria-label="${RES_LABEL[k]} ${d.res[k]}%">${d.res[k]}%</i>`).join(" ")}</b></div>
