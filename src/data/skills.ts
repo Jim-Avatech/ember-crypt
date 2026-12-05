@@ -100,6 +100,8 @@ export interface SkillDef {
   resCost?: (lvl: number) => number;
   /** v1.29: shared skill cooldown in seconds (no cooldown reduction) */
   cool?: number;
+  /** v1.44: skills with the same group id share one cooldown: casting any of them starts it on all of them */
+  cdGroup?: string;
   /** one-line summary */
   blurb: string;
   /** effect text at a given skill level */
@@ -731,3 +733,9 @@ export const SKILL_BY_ID: Record<string, SkillDef> = Object.fromEntries(SKILLS.m
 
 /** D2 rule: hard points in a skill are capped at 1 + (character level − the skill's required level), max 20. +skills from gear go on top. */
 export const skillCap = (charLevel: number, reqLvl: number) => Math.max(0, Math.min(MAX_SKILL_LVL, 1 + charLevel - reqLvl));
+
+/** v1.44: the skill ids that go on cooldown together with this one (itself, plus every skill in its cdGroup) */
+export function cooldownGroup(id: string): string[] {
+  const g = SKILL_BY_ID[id]?.cdGroup;
+  return g ? SKILLS.filter((s) => s.cdGroup === g).map((s) => s.id) : [id];
+}

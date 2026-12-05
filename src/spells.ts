@@ -24,7 +24,7 @@ import {
   WIZ_ORB_SPEED, WIZ_ORB_TICK, arcPct, arcReach, arcTargets, ashSlow, backfirePct, blizzardFreeze, chargedPct, cinderChill, cinderTaken, cometChill, deepBurst, deepChillMul, deepDamp, emberstormChain, famFrostChill, famSparkRate, firestormBurnT, firestormMul, flarePct, frostbiteBurst, frostbiteChill, frostbiteRadius, glacialChill, infernoPct, moltenPct, orbStormEvery, overchargeAbsorb, overchargeNova, permafrostDef, shockChains, shockPct, shockReach, staticChill, staticTaken, stormFireBurn, stormFrozenChill, surgeMul, tempestMul, thawPct, thawRadius, thunderN, thunderPct, thunderReach, wallSting, wildfirePct, emberBoltK, famDur, famK, frostBoltChill, frostBoltK, hailK, rainK, sparkK, stormK,
   ARCANE_BASICS, basicHitGain, wallDefPct, wallDur, wardAbsorb, wardDur, wizChainHits, wizChainK, wizMeteorBurnK, wizMeteorK, wizOrbChill, wizOrbDamp, wizOrbK,
 } from "./data/wizard";
-import { SKILL_BY_ID } from "./data/skills";
+import { SKILL_BY_ID, cooldownGroup } from "./data/skills";
 
 export type SpellElem = "fire" | "cold" | "light";
 export interface Missile {
@@ -124,6 +124,8 @@ export interface SorcHost {
   patches: Patch[];
   spells: Spell[];
   sorcCd: Record<string, number>;
+  /** v1.44: how long each cooldown was set for (the HUD draws the countdown from it) */
+  sorcCdLen: Record<string, number>;
   events: GameEvents;
   /** v1.38: add Arcane (a class bar; ignored without one, never past the max) */
   gainResource(n: number): void;
@@ -233,6 +235,14 @@ function blast(g: SorcHost, x: number, y: number, r: number, dmg: number, elem: 
   return hit;
 }
 
+/** v1.44: start a skill's cooldown, and the same cooldown on every skill that shares its group (the Wizard's three Ultimates) */
+export function startCooldown(g: Pick<SorcHost, "sorcCd" | "sorcCdLen" | "time">, id: string, secs: number) {
+  for (const k of cooldownGroup(id)) {
+    g.sorcCd[k] = g.time + secs;
+    g.sorcCdLen[k] = secs;
+  }
+}
+
 /** may this spell be cast right now? (cooldown, a place to land); a reason when not */
 export function sorcBlock(g: SorcHost, id: string): string | null | "" {
   if ((g.sorcCd[id] ?? 0) > g.time) return ""; // on cooldown: quietly wait (holding the button recasts when ready)
@@ -252,7 +262,7 @@ export function castSorc(g: SorcHost, id: string, lvl: number) {
   if (LASTING_SORC.has(id)) lvl = g.noteCast(id, lvl);
   const hit = (k: number) => spellHit(g, WIZ_ELEM[id] ?? SPELL_ELEM[id] ?? "fire", k);
   const cd = SORC_COOLDOWN[id] ?? SKILL_BY_ID[id]?.cool;
-  if (cd) g.sorcCd[id] = g.time + cd;
+  if (cd) startCooldown(g, id, cd);
   switch (id) {
     case "wiz_ember_bolt": {
       const a = aimOf(g, 10);

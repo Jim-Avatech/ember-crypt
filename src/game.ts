@@ -33,7 +33,7 @@ import { FCR_CAP, SORC_IDS, type SpellBaseParts, castTimeFor, spellBaseParts, wa
 import { WIZ_IDS, WIZ_MOD_REMAP } from "./data/wizard";
 import { ARCANE, FURY, type ClassResourceDef, resourceHitGain } from "./data/resources";
 import * as BZ from "./data/berserker";
-import { DAMAGE_SPELLS, TIMED_SB_BUFFS, type SorcBuffs, type SorcHost, type Spell, castSorc, spellDps, enchantBonus, sorcBlock, sorcDefPct, sorcOnHurt, updateSorc } from "./spells";
+import { DAMAGE_SPELLS, TIMED_SB_BUFFS, type SorcBuffs, type SorcHost, type Spell, castSorc, startCooldown, spellDps, enchantBonus, sorcBlock, sorcDefPct, sorcOnHurt, updateSorc } from "./spells";
 
 /** v0.9.1 drop rates: a normal monster drops an item 8.5% of the time (was 17%); a champion has a 50% chance of one item (was always 1). */
 /** v0.9.2: every monster (elites and bosses build on these) has +30% life and +25% damage. */
@@ -1375,6 +1375,7 @@ export class Game {
   /** v1.6 Sorceress spell entities and cooldowns (game time each is ready again) */
   spells: Spell[] = [];
   sorcCd: Record<string, number> = {};
+  sorcCdLen: Record<string, number> = {};
   /** sfx v2 prototype: what a sound belongs to (the skill being cast, the monster species, the item quality...).
    *  Read by main.ts for the ?sfx=v2 sound set only; it never changes gameplay. */
   sfxCtx = "";
@@ -4025,7 +4026,7 @@ export class Game {
       if (cost > 0) p.resource = Math.max(0, Math.min(this.resourceMax(), (p.resource ?? 0) - cost));
     };
     const cool = () => {
-      if (s.cool) this.sorcCd[id] = this.time + s.cool;
+      if (s.cool) startCooldown(this, id, s.cool);
     };
     switch (id) {
       case "bzk_bash":
@@ -6869,10 +6870,10 @@ export class Game {
     const it = this.buyback.find((q) => q.uid === uid);
     if (!it) return "Not for sale";
     const price = sellPrice(it);
-    if (p.gold < price) return "Not enough gold";
+    if (this.respecFunds() < price) return "Not enough gold";
     if (!addItem(p.bag, it)) return "Not enough room in your bag";
     this.buyback = this.buyback.filter((q) => q !== it);
-    p.gold -= price;
+    this.payGold(price); // v1.44: carried gold first, then the camp stash's (like Brann)
     this.spent("buyback", price);
     this.snd("gold", "buy");
     this.events.changed();
@@ -6885,7 +6886,7 @@ export class Game {
     const e = this.vendorStock.find((q) => q.item.uid === uid);
     if (!e) return "Not for sale";
     const b = BASE_BY_ID[e.item.baseId];
-    if (p.gold < itemPrice(e.item)) return "Not enough gold";
+    if (this.respecFunds() < itemPrice(e.item)) return "Not enough gold"; // v1.44: carried plus stash gold, like Brann
     if (b.potion) {
       if (b.potion === "mp" && !this.usesMana()) return "You don't use mana";
       if (b.potion === "hp" && p.hpPots < this.beltCap()) p.hpPots++;
@@ -6895,7 +6896,7 @@ export class Game {
       if (!addItem(p.bag, e.item)) return "Not enough room in your bag";
       this.vendorStock = this.vendorStock.filter((q) => q !== e);
     }
-    p.gold -= itemPrice(e.item);
+    this.payGold(itemPrice(e.item));
     this.spent(b.potion ? "potion" : "shop", itemPrice(e.item));
     this.snd("gold", "buy");
     this.events.changed();

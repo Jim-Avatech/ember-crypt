@@ -15,7 +15,8 @@ import swSrc from "../public/sw.js?raw";
 import { snapshot } from "./classSnap";
 // v1.40: the baseline moved once, on purpose: Whirlwind and Leap Attack now use attack speed (the Barbarian's Frenzy
 // stacks speed up the following Whirlwind / Leap Attack in this play-through). The v1.39 fixture is kept for history.
-import base from "./fixtures/v140-class-snapshot.json";
+import base from "./fixtures/v144-class-snapshot.json"; // v1.44 moved the Wizard fixture on purpose (Utility durations, Ultimate damage); v140 kept for history
+import base140 from "./fixtures/v140-class-snapshot.json";
 import base139 from "./fixtures/v139-class-snapshot.json";
 
 const events: GameEvents = { sound() {}, toast() {}, changed() {}, died() {}, levelUp() {}, shake() {} };
@@ -135,7 +136,7 @@ describe("v1.39 the Berserker is a new class", () => {
     expect(SKILL_BY_ID.bzk_war_shout.cool).toBeUndefined();
     // the Wizard's Arcane now reads the same shared config, with its own unchanged numbers
     expect([ARCANE.max, ARCANE.firstHit, ARCANE.extraHit, ARCANE.castCap, ARCANE.combatCost]).toEqual([100, 20, 5, 30, 50]);
-    expect([RES_MAX, BASIC_GAIN, BASIC_EXTRA, BASIC_CAP, COMBAT_COST, WIZ_ULT_CD, WIZ_UTIL_DUR_MUL]).toEqual([100, 20, 5, 30, 50, 5, 3]);
+    expect([RES_MAX, BASIC_GAIN, BASIC_EXTRA, BASIC_CAP, COMBAT_COST, WIZ_ULT_CD, WIZ_UTIL_DUR_MUL]).toEqual([100, 20, 5, 30, 50, 6.5, 3]); // v1.44: the Wizard Ultimates share one 6.5 s cooldown (was 5 s each)
     expect([1, 2, 3, 4].map(basicHitGain)).toEqual([20, 5, 5, 0]);
     expect([1, 2, 3, 4].map((n) => resourceHitGain(FURY, n))).toEqual([20, 5, 5, 0]);
   });
@@ -444,7 +445,9 @@ describe("v1.39 the other classes are unchanged", () => {
     // vs v1.39 only the first Barbarian's Whirlwind / Leap Attack damage (and the totals after them) differ
     const b0 = base139 as unknown as { log: { total: number }[] }[];
     const n0 = now as unknown as { log: { total: number }[] }[];
-    for (let i = 1; i < b0.length; i++) expect(n0[i]).toEqual(b0[i]);
+    // v1.44 vs v1.40: only the Wizard's Energy Ward duration and Rain of Fire damage moved; Barbarian, Amazon and Sorceress are identical
+    for (let i = 0; i < 4; i++) expect(n0[i]).toEqual((base140 as unknown as unknown[])[i]);
+    for (let i = 1; i < 4; i++) expect(n0[i]).toEqual(b0[i]);
     for (let j = 0; j < 5; j++) expect(n0[0].log[j]).toEqual(b0[0].log[j]);
   });
   it("old saves load with no data loss and the class kept", () => {

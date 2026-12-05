@@ -119,12 +119,13 @@ function farAway(g: Game) {
 
 describe("v1.43 release", () => {
   it("version, patch note on top, cache v80, save version unchanged (7)", () => {
-    expect(GAME_VERSION).toBe("1.43");
-    expect(PATCH_NOTES[0].version).toBe("1.43");
-    const txt = PATCH_NOTES[0].notes.join(" ");
+    expect(GAME_VERSION >= "1.43").toBe(true);
+    const note = PATCH_NOTES.find((n) => n.version === "1.43");
+    expect(note).toBeTruthy();
+    const txt = note!.notes.join(" ");
     expect(txt).toMatch(/walk|close|reach|melee/i);
     expect(txt).toMatch(/4/);
-    expect(swSrc).toMatch(/ember-crypt-shell-v80/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(80|8[1-9]|9\d)/);
     expect(SAVE_VERSION).toBe(7);
     expect(MELEE_CHASE).toBe(4);
   });

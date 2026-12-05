@@ -360,7 +360,10 @@ export class Ui {
     const xpPct = (p.xp - prev) / Math.max(1, next - prev);
     // v1.6: a Sorceress spell on cooldown dims its button like a lack of mana does
     const cool = (id: string | null | undefined) => !!id && (g.sorcCd[id] ?? 0) > g.time;
-    const slots = p.slots.map((s) => (s ? `${s}:${canPay(s) && !cool(s) ? 1 : 0}` : "-")).join(",");
+    // v1.44: a skill on cooldown shows the seconds left and a draining cover on its button (all three Wizard Ultimates share one clock)
+    const cdLeft = (id: string | null | undefined) => (id && cool(id) ? Math.max(0, g.sorcCd[id] - g.time) : 0);
+    const cdTick = (id: string | null | undefined) => Math.ceil(cdLeft(id) * 4);
+    const slots = p.slots.map((s) => (s ? `${s}:${canPay(s) && !cool(s) ? 1 : 0}:${cdTick(s)}` : "-")).join(",");
     const ctx = g.contextAction();
     const tbuffs = g.timedBuffs();
     const key = [
@@ -368,7 +371,7 @@ export class Ui {
       p.hpPots, p.mpPots, slots, p.statPoints, p.skillPoints, g.floor, g.inTown, p.level, ctx,
       tbuffs.map((b) => `${b.id}${Math.ceil(b.left)}/${b.full ? Math.round((b.left / b.full) * 24) : 0}x${b.stacks ?? 0}`).join(), g.maxFloor,
       g.recall ? Math.round((g.recall.t / g.recall.dur) * 40) : -1, g.portal?.floor ?? 0, Math.ceil(g.portalLeft() ?? -1), p.towerBest ?? 0, !!g.altar?.used, p.chillT > 0, p.poison.t > 0, p.artifacts.length, g.victory,
-      p.equip.main?.qty ?? -1, p.equip.off?.qty ?? -1, p.equip.main?.baseId, p.equip.off?.baseId, p.mainAtk, p.cls, cool(g.mainSkill()),
+      p.equip.main?.qty ?? -1, p.equip.off?.qty ?? -1, p.equip.main?.baseId, p.equip.off?.baseId, p.mainAtk, p.cls, cool(g.mainSkill()), cdTick(g.mainSkill()),
       g.mainSkill() ? canPay(g.mainSkill()) : -1, g.potionWait("hp") > 0, g.potionWait("mp") > 0, p.weaponSet ?? 0, g.swapWait() > 0, g.hasAltSet(),
     ].join("|");
     if (key === this.lastHud) return;
@@ -394,6 +397,7 @@ export class Ui {
     const mskDef = msk ? SKILL_BY_ID[msk] : null;
     ab.classList.toggle("skill", !!mskDef);
     ab.classList.toggle("nomana", !!mskDef && (!canPay(msk) || cool(msk)));
+    ab.dataset.cd = cdLeft(msk) > 0 ? cdLeft(msk).toFixed(1) : "";
     $(ab, "span").textContent = mskDef ? mskDef.glyph : mb === "basic_shoot" ? "↟" : throwing ? "➶" : "⚔";
     $(ab, ".ammo").textContent = mb === "basic_shoot" && bowArrows >= 0 ? `${bowArrows}` : thr && mb !== "basic_attack" ? `${(thr.qty ?? 0) + (BASE_BY_ID[p.equip.off?.baseId ?? ""]?.thrown ? p.equip.off!.qty ?? 0 : 0)}` : thr && !p.mainAtk ? `${(thr.qty ?? 0) + (BASE_BY_ID[p.equip.off?.baseId ?? ""]?.thrown ? p.equip.off!.qty ?? 0 : 0)}` : "";
     $(r, "#btn-hp b").textContent = `${p.hpPots}`;
@@ -421,7 +425,10 @@ export class Ui {
         el.classList.remove("nomana");
       } else {
         const s = SKILL_BY_ID[id];
-        el.innerHTML = `<span class="g">${s.glyph}</span><span class="n">${esc(s.name)}</span>`;
+        const left = cdLeft(id);
+        const total = g.sorcCdLen[id] || s.cool || left || 1;
+        el.innerHTML = `<span class="g">${s.glyph}</span><span class="n">${esc(s.name)}</span>${left > 0 ? `<i class="cdcover" style="height:${Math.min(100, (left / total) * 100).toFixed(0)}%"></i><b class="cdnum">${left < 10 ? left.toFixed(1) : Math.ceil(left)}</b>` : ""}`;
+        el.dataset.cd = left > 0 ? left.toFixed(1) : "";
         el.classList.remove("empty");
         el.classList.toggle("nomana", !canPay(id) || cool(id));
       }
@@ -1516,12 +1523,12 @@ export class Ui {
     };
     if (s.src === "buyback") {
       const cost = sellPrice(it);
-      price = `<div class="price ${g.player.gold < cost ? "bad" : ""}">Buy back: ${cost} gold</div>`;
-      btns.push(`<button class="gbtn" data-act="buyback" ${g.player.gold < cost ? "disabled" : ""}>Buy back</button>`);
+      price = `<div class="price ${g.respecFunds() < cost ? "bad" : ""}">Buy back: ${cost} gold</div>`;
+      btns.push(`<button class="gbtn" data-act="buyback" ${g.respecFunds() < cost ? "disabled" : ""}>Buy back</button>`);
     } else if (s.src === "vendor") {
       const cost = itemPrice(it);
-      price = `<div class="price ${g.player.gold < cost ? "bad" : ""}">Price: ${cost} gold</div>`;
-      btns.push(`<button class="gbtn" data-act="buy" ${g.player.gold < cost ? "disabled" : ""}>Buy</button>`);
+      price = `<div class="price ${g.respecFunds() < cost ? "bad" : ""}">Price: ${cost} gold</div>`;
+      btns.push(`<button class="gbtn" data-act="buy" ${g.respecFunds() < cost ? "disabled" : ""}>Buy</button>`);
     } else if (s.src === "stash") {
       btns.push(`<button class="gbtn" data-act="stash-take">To backpack</button>`);
       if (b.potion) btns.push(beltBtn());
@@ -1628,9 +1635,16 @@ export class Ui {
       <div class="idetail">${this.detailHtml(false)}</div>`;
   }
 
-  private shopHtml() {
+  /** v1.44: the shop's gold line: everything you can spend here (carried plus the camp stash, like Brann's page) */
+  private goldTotalHtml(): string {
     const g = this.game();
     const p = g.player;
+    const total = g.respecFunds();
+    return `${total.toLocaleString()} gold${g.inTown && p.stashGold ? ` <small>(${p.gold.toLocaleString()} carried + ${p.stashGold.toLocaleString()} stash)</small>` : ""}`;
+  }
+
+  private shopHtml() {
+    const g = this.game();
     const VC = this.VC;
     const stock = g.vendorStock
       .map((e) => {
@@ -1643,7 +1657,7 @@ export class Ui {
         <div class="dnd"><div class="grid vgrid" data-grid="vendor" style="--c:${VC}px;width:${VENDOR_W * VC}px;height:${VENDOR_H * VC}px">${stock}</div></div>
       </div>
       <div class="bagwrap">
-        <div class="bagtop"><span>Your backpack</span><span class="gold">${p.gold.toLocaleString()} gold</span></div>
+        <div class="bagtop"><span>Your backpack</span><span class="gold shopgold" data-total="${g.respecFunds()}">${this.goldTotalHtml()}</span></div>
         <div class="dnd">${this.bagGrid()}</div>
         ${this.beltLine()}
       </div>

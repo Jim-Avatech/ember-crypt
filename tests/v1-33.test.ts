@@ -112,10 +112,10 @@ describe("v1.33 damage copy uses real formulas", () => {
 
   it("Rain of Fire at level 1 shows per-wave damage and burn; next level scales both", () => {
     const now = skillNow("wiz_rain", 1);
-    expect(now).toMatch(/Each wave hits for 106% base damage \(6 waves/);
-    expect(now).toMatch(/Adds 26% burning damage over 3 seconds each wave/);
-    expect(skillNext("wiz_rain", 1)).toMatch(/Per wave 106% → 128%/);
-    expect(skillNext("wiz_rain", 1)).toMatch(/Burn 26% → 32%/);
+    expect(now).toMatch(/Each wave hits for 148% base damage \(6 waves/);
+    expect(now).toMatch(/Adds 37% burning damage over 3 seconds each wave/);
+    expect(skillNext("wiz_rain", 1)).toMatch(/Per wave 148% → 179%/);
+    expect(skillNext("wiz_rain", 1)).toMatch(/Burn 37% → 45%/);
   });
 
   it("Frost Orb Storm interval shrinks with rank in the panel (0.45s at rank 1) and combat reads it", () => {

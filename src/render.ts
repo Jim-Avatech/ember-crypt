@@ -1079,16 +1079,17 @@ export class Renderer {
     const sb = p.sb;
     if (!p.dead && sb) {
       if (sb.fam && sb.fam > 0) {
-        const fx = sx + Math.cos(game.time * 2.2) * 7;
-        const fy = sy - 28 + Math.sin(game.time * 2.2) * 3;
+        // v1.44: half the size, floating at the caster's shoulder (a gentle bob) instead of circling above the head
+        const fx = sx + 9 + Math.cos(game.time * 2.2) * 1.2;
+        const fy = sy - 19 + Math.sin(game.time * 2.2) * 2;
         const col = game.modOn("wiz_familiar", "wiz_fam_frost") ? ["rgba(220,245,255,0.95)", "rgba(110,190,255,0)"] : game.modOn("wiz_familiar", "wiz_fam_spark") ? ["rgba(255,255,220,0.95)", "rgba(230,230,80,0)"] : ["rgba(255,230,150,0.95)", "rgba(255,120,30,0)"];
-        const grd = ctx.createRadialGradient(fx, fy, 0, fx, fy, 12);
+        const grd = ctx.createRadialGradient(fx, fy, 0, fx, fy, 6);
         grd.addColorStop(0, col[0]);
         grd.addColorStop(0.45, col[0]);
         grd.addColorStop(1, col[1]);
         ctx.fillStyle = grd;
         ctx.beginPath();
-        ctx.arc(fx, fy, 11, 0, Math.PI * 2);
+        ctx.arc(fx, fy, 5.5, 0, Math.PI * 2);
         ctx.fill();
       }
       if (sb.ward && sb.ward > 0) {

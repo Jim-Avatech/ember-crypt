@@ -17,14 +17,16 @@ export interface ClassResourceDef {
   castCap: number;
   /** what every Combat skill costs */
   combatCost: number;
-  /** every Ultimate's cooldown, seconds */
+  /** every Ultimate's cooldown, seconds (v1.44: Arcane 6.5 shared by all three; Fury 5 each) */
   ultCooldown: number;
+  /** v1.44: true = all of the class's Ultimates share ONE cooldown (casting any starts it on all of them); false = each Ultimate has its own */
+  ultShared: boolean;
   /** Utility buff durations are multiplied by this */
   utilDurMul: number;
 }
 
-export const ARCANE: ClassResourceDef = { name: "Arcane", max: 100, color: "#d450ff", firstHit: 20, extraHit: 5, castCap: 30, combatCost: 50, ultCooldown: 5, utilDurMul: 3 };
-export const FURY: ClassResourceDef = { name: "Fury", max: 150, color: "#ffe34a", firstHit: 20, extraHit: 5, castCap: 30, combatCost: 40, ultCooldown: 5, utilDurMul: 3 };
+export const ARCANE: ClassResourceDef = { name: "Arcane", max: 100, color: "#d450ff", firstHit: 20, extraHit: 5, castCap: 30, combatCost: 50, ultCooldown: 6.5, ultShared: true, utilDurMul: 3 };
+export const FURY: ClassResourceDef = { name: "Fury", max: 150, color: "#ffe34a", firstHit: 20, extraHit: 5, castCap: 30, combatCost: 40, ultCooldown: 5, ultShared: false, utilDurMul: 3 };
 
 /**
  * What the n-th (1-based) distinct enemy hit by one Basic cast adds, with the per-cast cap applied. `mul` scales the

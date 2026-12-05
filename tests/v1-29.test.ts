@@ -69,14 +69,14 @@ describe("v1.29 release", () => {
 });
 
 describe("v1.29 Utility and Ultimates", () => {
-  it("are implemented, have three modifiers, Utility has no Arcane cost, Ultimates have a 5s cooldown", () => {
+  it("are implemented, have three modifiers, Utility has no Arcane cost, Ultimates share a 6.5s cooldown (v1.44)", () => {
     for (const id of [...UTILITY, ...ULTIMATE]) {
       expect(SKILL_BY_ID[id].implemented, id).toBe(true);
       expect(SKILL_BY_ID[id].mods?.length, id).toBe(3);
       expect(SKILL_BY_ID[id].resCost).toBeUndefined();
     }
     for (const id of ULTIMATE) expect(SKILL_BY_ID[id].cool).toBe(WIZ_ULT_CD);
-    expect(WIZ_ULT_CD).toBe(5);
+    expect(WIZ_ULT_CD).toBe(6.5); // v1.44: one shared cooldown (was 5 s each)
     for (const id of UTILITY) expect(SKILL_BY_ID[id].cool).toBeUndefined();
   });
 
@@ -151,7 +151,7 @@ describe("v1.29 Utility and Ultimates", () => {
 
   it("shared systems have no Wizard-only hard-coding of absorb, burn, or freeze", () => {
     expect(gameSrc).not.toMatch(/cls === ["']wizard["'][^\n]{0,80}applyBurn/);
-    expect(SKILL_BY_ID.wiz_rain.cool).toBe(5);
+    expect(SKILL_BY_ID.wiz_rain.cool).toBe(6.5);
     expect(FAM_RATE).toBeGreaterThan(0.5);
   });
 });

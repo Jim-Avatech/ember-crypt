@@ -113,26 +113,36 @@ export const WIZ_MOD_REMAP: Record<string, string> = {
   wiz_hail_ice: "wiz_hail_blizzard",
 };
 
-/** v1.29 ultimates: a few seconds, no cooldown reduction */
+/** v1.29 ultimates: a few seconds, no cooldown reduction. v1.44: ONE cooldown shared by all three (ARCANE.ultShared), 6.5 s, instead of 5 s each. */
 export const WIZ_ULT_CD = ARCANE.ultCooldown;
+/** v1.44: the shared cooldown group the three Wizard Ultimates sit in (none when the class config says each keeps its own) */
+export const WIZ_ULT_GROUP = ARCANE.ultShared ? "wiz_ult" : undefined;
+/** v1.44: damage multiplier on every Ultimate hit (and the Thunderstorm boost), paying for the longer shared cooldown. See docs/v1.44-ultimates.md. */
+export const WIZ_ULT_DMG_MUL = 1.4;
 export const famK = (l: number) => emberBoltK(l) * 0.55;
-/** v1.34: Utility durations ×3 (were 8 + 0.25/lvl, 6 + 0.15/lvl, 6 + 0.15/lvl) */
+/** v1.34: Utility durations ×3 (kept for the shared Fury config; the Wizard's own durations moved to base + per rank in v1.44) */
 export const WIZ_UTIL_DUR_MUL = ARCANE.utilDurMul;
-export const famDur = (l: number) => WIZ_UTIL_DUR_MUL * (8 + 0.25 * Math.max(1, l));
+/** v1.44: every Wizard Utility lasts 30 s at rank 1 and 1.5 s longer per rank after (rank 20 = 58.5 s) */
+export const WIZ_UTIL_BASE = 30;
+export const WIZ_UTIL_PER_RANK = 1.5;
+export const utilDur = (l: number) => WIZ_UTIL_BASE + WIZ_UTIL_PER_RANK * (Math.max(1, l) - 1);
+export const famDur = utilDur;
 export const FAM_RATE = 0.9;
 export const wardAbsorb = (l: number) => Math.min(45, 22 + Math.max(1, l));
-export const wardDur = (l: number) => WIZ_UTIL_DUR_MUL * (6 + 0.15 * Math.max(1, l));
+export const wardDur = utilDur;
 export const wallDefPct = (l: number) => Math.min(35, 12 + Math.max(1, l));
-export const wallDur = (l: number) => WIZ_UTIL_DUR_MUL * (6 + 0.15 * Math.max(1, l));
-export const rainK = (l: number) => wizMeteorK(l) * 0.55;
+export const wallDur = utilDur;
+export const rainK = (l: number) => wizMeteorK(l) * 0.55 * WIZ_ULT_DMG_MUL;
 export const RAIN_DUR = 2.4;
 export const RAIN_R = 3.2;
 export const RAIN_TICK = 0.4;
-export const stormK = (l: number) => sparkK(l) * 0.7;
+/** v1.44: Thunderstorm was 0.7x Spark per strike, 6 strikes over 3 s (4.2 Spark per cast); now 1.0x Spark (still a hair under an Ember Bolt hit) and a strike every 0.3 s, 10 strikes over 3 s (10 Spark per cast, 2.4x) */
+export const STORM_K_MUL = 1.0;
+export const stormK = (l: number) => sparkK(l) * STORM_K_MUL;
 export const STORM_DUR = 3.0;
-export const STORM_RATE = 0.5;
+export const STORM_RATE = 0.3;
 export const STORM_R = 4.5;
-export const hailK = (l: number) => frostBoltK(l) * 0.5;
+export const hailK = (l: number) => frostBoltK(l) * 0.5 * WIZ_ULT_DMG_MUL;
 export const HAIL_DUR = 2.4;
 export const HAIL_R = 3.2;
 export const HAIL_TICK = 0.4;
@@ -321,7 +331,7 @@ export const WIZ_SKILLS: SkillDef[] = [
   }),
   // ---- Utility (v1.29): no Arcane cost ----
   D({ id: "wiz_familiar", elem: "fire", name: "Familiar", tab: "wutility", reqLvl: 12, row: 0, col: 0, glyph: "◇",
-    blurb: "An auto-firing familiar that stays close above your head. No Arcane cost.",
+    blurb: "An auto-firing familiar that floats at your shoulder. No Arcane cost.",
     effect: (l) => `${famDur(l).toFixed(1)}s, a bolt every ${FAM_RATE}s`,
     mods: [
       M({ id: "wiz_fam_inferno", elem: "fire", name: "Inferno", blurb: "The familiar's shots leave enemies burning.",
@@ -357,9 +367,9 @@ export const WIZ_SKILLS: SkillDef[] = [
     ],
   }),
   // ---- Ultimate (v1.29): short cooldown, every few seconds, no Arcane cost ----
-  D({ id: "wiz_rain", elem: "fire", name: "Rain of Fire", tab: "wultimate", reqLvl: 18, row: 0, col: 0, glyph: "♨", cool: WIZ_ULT_CD,
-    blurb: "A short-cooldown rain of fire that leaves enemies burning.",
-    effect: () => `${RAIN_DUR}s rain, radius ${RAIN_R} · ${WIZ_ULT_CD}s cooldown`,
+  D({ id: "wiz_rain", elem: "fire", name: "Rain of Fire", tab: "wultimate", reqLvl: 18, row: 0, col: 0, glyph: "♨", cool: WIZ_ULT_CD, cdGroup: WIZ_ULT_GROUP,
+    blurb: "A rain of fire that leaves enemies burning.",
+    effect: () => `${RAIN_DUR}s rain, radius ${RAIN_R} · ${WIZ_ULT_CD}s shared Ultimate cooldown`,
     mods: [
       M({ id: "wiz_rain_firestorm", elem: "fire", name: "Firestorm", blurb: "Heavier rain and longer burning ground.",
         effect: (m) => `+${P(firestormMul(m) - 1)} tick damage, ${firestormBurnT(m).toFixed(1)}s burn` }),
@@ -369,9 +379,9 @@ export const WIZ_SKILLS: SkillDef[] = [
         effect: (m) => `${(ashSlow(m) * 100).toFixed(1).replace(/\.0$/, "")}% slow` }),
     ],
   }),
-  D({ id: "wiz_storm", elem: "light", name: "Thunderstorm", tab: "wultimate", reqLvl: 18, row: 0, col: 1, glyph: "⛈", cool: WIZ_ULT_CD,
+  D({ id: "wiz_storm", elem: "light", name: "Thunderstorm", tab: "wultimate", reqLvl: 18, row: 0, col: 1, glyph: "⛈", cool: WIZ_ULT_CD, cdGroup: WIZ_ULT_GROUP,
     blurb: "A short-cooldown storm that strikes nearby enemies with lightning.",
-    effect: () => `${STORM_DUR}s storm, a strike every ${STORM_RATE}s · ${WIZ_ULT_CD}s cooldown`,
+    effect: () => `${STORM_DUR}s storm, a strike every ${STORM_RATE}s · ${WIZ_ULT_CD}s shared Ultimate cooldown`,
     mods: [
       M({ id: "wiz_storm_firestrike", elem: "fire", name: "Fire Strike", blurb: "The storm's strikes are fire and leave a short burn.",
         effect: (m) => `Fire strikes, burn ${P(stormFireBurn(m))} of the hit` }),
@@ -381,9 +391,9 @@ export const WIZ_SKILLS: SkillDef[] = [
         effect: (m) => `Chill ${S(stormFrozenChill(m))}` }),
     ],
   }),
-  D({ id: "wiz_hail", elem: "cold", name: "Hail", tab: "wultimate", reqLvl: 18, row: 0, col: 2, glyph: "❅", cool: WIZ_ULT_CD,
-    blurb: "A short-cooldown hailstorm that chills a wide area.",
-    effect: () => `${HAIL_DUR}s hail, radius ${HAIL_R} · ${WIZ_ULT_CD}s cooldown`,
+  D({ id: "wiz_hail", elem: "cold", name: "Hail", tab: "wultimate", reqLvl: 18, row: 0, col: 2, glyph: "❅", cool: WIZ_ULT_CD, cdGroup: WIZ_ULT_GROUP,
+    blurb: "A hailstorm that chills a wide area.",
+    effect: () => `${HAIL_DUR}s hail, radius ${HAIL_R} · ${WIZ_ULT_CD}s shared Ultimate cooldown`,
     mods: [
       M({ id: "wiz_hail_molten", elem: "fire", name: "Molten Hail", blurb: "The hail also leaves a short burn.",
         effect: (m) => `Burn ${P(moltenPct(m))} of the tick` }),

@@ -92,15 +92,13 @@ function readRender() {
 }
 
 describe("v1.34 Wizard Utility durations ×3", () => {
-  it("Familiar, Energy Ward and Ice Wall last 3× as long (old → new)", () => {
+  it("Familiar, Energy Ward and Ice Wall: v1.44 moved them to 30 s + 1.5 s per rank (v1.34 had 3× 8 + 0.25/rank etc.)", () => {
     for (const l of [1, 5, 10, 20]) {
-      expect(famDur(l)).toBeCloseTo(3 * (8 + 0.25 * l), 9);
-      expect(wardDur(l)).toBeCloseTo(3 * (6 + 0.15 * l), 9);
-      expect(wallDur(l)).toBeCloseTo(3 * (6 + 0.15 * l), 9);
+      expect(famDur(l)).toBeCloseTo(30 + 1.5 * (l - 1), 9);
+      expect(wardDur(l)).toBeCloseTo(30 + 1.5 * (l - 1), 9);
+      expect(wallDur(l)).toBeCloseTo(30 + 1.5 * (l - 1), 9);
     }
-    expect(famDur(1)).toBeCloseTo(24.75, 9);
-    expect(wardDur(1)).toBeCloseTo(18.45, 9);
-    expect(wallDur(1)).toBeCloseTo(18.45, 9);
+    expect(famDur(1)).toBeCloseTo(30, 9);
   });
   it("the cast sets the buff to the new duration", () => {
     const g = wizard();
@@ -116,7 +114,7 @@ describe("v1.34 Wizard Utility durations ×3", () => {
     expect(skillNow("wiz_familiar", 5)).toContain(`${famDur(5).toFixed(1)}s`);
     expect(skillNow("wiz_ward", 5)).toContain(`${wardDur(5).toFixed(1)}s`);
     expect(skillNow("wiz_ice_wall", 5)).toContain(`${wallDur(5).toFixed(1)}s`);
-    expect(skillNow("wiz_familiar", 5)).toContain("27.8s"); // was 9.3s (8 + 0.25 × 5 = 9.25)
+    expect(skillNow("wiz_familiar", 5)).toContain("36.0s"); // v1.44: 30 + 1.5 × 4 (v1.34 had 27.8s)
   });
   it("detail pane next-level row uses the new durations", () => {
     const next = skillNext("wiz_ward", 5);

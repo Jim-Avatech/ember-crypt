@@ -10,6 +10,19 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.44",
+    title: "Smarter +skill gear, one Ultimate cooldown, longer Wizard buffs",
+    notes: [
+      "+skill gear can no longer roll a skill you couldn't use yet. A level-9 staff can't roll +Ultimates any more: a skill (or skill tree) has to be unlocked by the item's required level. It works the same for every class, on drops, Hilde's stock and Brann's crafting. Gear you already own is unchanged.",
+      "Wizard Ultimates (Rain of Fire, Thunderstorm, Hail) now share one 6.5 s cooldown instead of 5 s each, and every Ultimate button counts it down. To make up for it they hit 40% harder (Rain and Hail).",
+      "Thunderstorm got a bigger boost: 10 strikes over 3 s (was 6), each hitting about 43% harder than before, so one cast does about 2.4 times the damage.",
+      "Wizard Utility buffs last 30 s at rank 1 and 1.5 s longer for every rank after (Familiar, Energy Ward and Ice Wall; up to 58.5 s at rank 20). Familiar was about 25 s and barely grew.",
+      "Hilde's shop now shows your total gold, carried plus stash, and you can spend both there like at Brann's.",
+      "The Familiar is half the size and floats at your shoulder instead of above your head.",
+      "Your saves are untouched.",
+    ],
+  },
+  {
     version: "1.43",
     title: "Walk in to land a melee hit",
     notes: [

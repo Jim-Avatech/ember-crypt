@@ -4,8 +4,8 @@
  * each other, e.g. +Attack Rating and Enhanced Damage + Attack Rating). Each tier needs a minimum item level; the tier
  * names only build magic item names ("Jagged Axe of the Fox") and never decide what rolls.
  */
-import { BASE_BY_ID, SORC_ITEM_BASES, type Item, type Mod, type Quality, type StatKey, makeItem, rollBase } from "./items";
-import { CLASS_NAME, CLASS_TABS, HERO_CLASSES, type HeroClass, SKILLS, SKILL_BY_ID, TAB_NAMES, type Tab, treeFitsBase, classUsesMana, FINDER_ONLY_CLASSES, rollClasses } from "./skills";
+import { BASE_BY_ID, SORC_ITEM_BASES, type Item, type Mod, type Quality, type StatKey, affixReqLevel, makeItem, rollBase } from "./items";
+import { skillUnlockLevel, CLASS_NAME, CLASS_TABS, HERO_CLASSES, type HeroClass, SKILLS, SKILL_BY_ID, TAB_NAMES, type Tab, treeFitsBase, classUsesMana, FINDER_ONLY_CLASSES, rollClasses } from "./skills";
 
 export type Cat = "weapon" | "armor" | "helm" | "shield" | "orb" | "gloves" | "boots" | "belt" | "ring" | "amulet";
 type Range = [StatKey, number, number];
@@ -134,7 +134,7 @@ type Rng = () => number;
 const ri = (r: Rng, a: number, b: number) => a + Math.floor(r() * (b - a + 1));
 
 /** +skill rolls: any class skill (v1.0: Amazon skills too, so the loot pool stays the same for every class) */
-const SKILLABLE = () => SKILLS.filter((s) => s.implemented && s.cls !== "any" && !FINDER_ONLY_CLASSES.has(s.cls)).map((s) => s.id);
+const SKILLABLE = (maxLvl = Infinity) => SKILLS.filter((s) => s.implemented && s.cls !== "any" && !FINDER_ONLY_CLASSES.has(s.cls) && skillUnlockLevel(s) <= maxLvl).map((s) => s.id);
 /** v1.1: share of amulet +skill rolls that pick a skill of the finder's class (the rest pick any class). */
 export const AMULET_OWN_CLASS = 0.7;
 /** v1.9: does a skill tree fit this item base (the TREE_FIT rule every "+skill" roll follows)? */
@@ -148,16 +148,26 @@ export const classesFor = (baseId: string, finder?: string): HeroClass[] => roll
  * weapons Barbarian trees, Sorceress staves, wands and orbs Sorceress spells, helms and amulets any class (mostly the
  * finder's class when known; helms since v1.21). Items no tree fits get the any-class pool (unused: they have no skill rolls).
  */
-export function skillPoolFor(baseId: string, r: Rng = Math.random, cls?: string): string[] {
-  const ok = (f: (s: (typeof SKILLS)[number]) => boolean) => SKILLS.filter((s) => s.implemented && s.cls !== "any" && fits(s.tab, baseId) && f(s)).map((s) => s.id);
+export function skillPoolFor(baseId: string, r: Rng = Math.random, cls?: string, maxLvl = Infinity): string[] {
+  // v1.44: a +skill roll never picks a skill the item's wearer could not have unlocked yet (skillUnlockLevel(skill) <= maxLvl), for every class
+  const ok = (f: (s: (typeof SKILLS)[number]) => boolean) => SKILLS.filter((s) => s.implemented && s.cls !== "any" && fits(s.tab, baseId) && skillUnlockLevel(s) <= maxLvl && f(s)).map((s) => s.id);
   const cs = classesFor(baseId, cls);
-  if (!cs.length) return SKILLABLE();
+  if (!cs.length) return SKILLABLE(maxLvl);
   if (cs.length === 1) return ok((s) => s.cls === cs[0]);
   if (cls && r() < AMULET_OWN_CLASS) {
     const mine = ok((s) => s.cls === cls);
     if (mine.length) return mine;
   }
   return ok((s) => (cs as string[]).includes(s.cls));
+}
+
+/** v1.44: can a single "+N to <skill>" roll on this base at this required level for this finder? (memoised: it is asked on every roll) */
+const anySkillCache = new Map<string, boolean>();
+function anySkillFor(baseId: string, finder: string | undefined, reqLvl: number): boolean {
+  const k = `${baseId}|${finder ?? ""}|${reqLvl}`;
+  let v = anySkillCache.get(k);
+  if (v === undefined) anySkillCache.set(k, (v = skillPoolFor(baseId, () => 1, finder, reqLvl).length > 0));
+  return v;
 }
 
 /**
@@ -182,6 +192,8 @@ export function modFitsBase(m: Mod, baseId: string): boolean {
   if (m.s === "clsk") return !m.sk || !(HERO_CLASSES as string[]).includes(m.sk) || CLASS_TABS[m.sk as HeroClass].some((t) => fits(t, baseId));
   return true;
 }
+/** v1.44: has at least one implemented skill of this tree unlocked by character level `lvl`? */
+export const treeOpenAt = (t: Tab, lvl: number) => SKILLS.some((s) => s.implemented && s.tab === t && skillUnlockLevel(s) <= lvl);
 /** v1.6.1: the skill trees of a class (not the shared Basic tab) */
 export const classTrees = (c: HeroClass): Tab[] => CLASS_TABS[c].filter((t) => t !== "basic");
 
@@ -193,6 +205,8 @@ export interface RollCtx {
   skipStats?: Set<StatKey>;
   /** v1.37: crafting: +class-skill affixes roll only for this class (and are left out when no tree of it fits the item) */
   lock?: HeroClass;
+  /** v1.44: the hero class that found the item (decides whether a finder-only class's skills can roll), for the +skill pool check */
+  finder?: string;
 }
 
 function skipStatsFor(cls?: string): Set<StatKey> | undefined {
@@ -200,13 +214,13 @@ function skipStatsFor(cls?: string): Set<StatKey> | undefined {
 }
 
 /** v1.37: with a class lock, +skill affixes need a skill, tree or class of that class that fits the item */
-function lockAllows(a: AffixDef, baseId: string, cls: HeroClass): boolean {
+function lockAllows(a: AffixDef, baseId: string, cls: HeroClass, maxLvl = Infinity): boolean {
   const sts = statsOf(a);
   if (!sts.has("skill") && !sts.has("clsk") && !sts.has("tabsk")) return true;
-  return lockedSkills(baseId, cls).length > 0;
+  return lockedSkills(baseId, cls, sts.has("skill") ? maxLvl : Infinity).length > 0;
 }
 /** v1.37: the implemented skills of one class that fit an item base */
-const lockedSkills = (baseId: string, cls: HeroClass): string[] => SKILLS.filter((s) => s.implemented && s.cls === cls && fits(s.tab, baseId)).map((s) => s.id);
+const lockedSkills = (baseId: string, cls: HeroClass, maxLvl = Infinity): string[] => SKILLS.filter((s) => s.implemented && s.cls === cls && fits(s.tab, baseId) && skillUnlockLevel(s) <= maxLvl).map((s) => s.id);
 
 interface Pick {
   def: AffixDef;
@@ -217,12 +231,15 @@ interface Pick {
  * v1.4: every (affix, tier) that can still roll on an item: right item type, tier level ≤ item level, and none of its
  * stats already on the item. One flat pool, uniform over affix tiers (as before v1.4, minus the side split).
  */
-function pool(cat: Cat, ilvl: number, taken: Set<StatKey>, baseId?: string, skipStats?: Set<StatKey>, lock?: HeroClass): Pick[] {
+function pool(cat: Cat, ilvl: number, taken: Set<StatKey>, baseId?: string, skipStats?: Set<StatKey>, lock?: HeroClass, finder?: string): Pick[] {
   const out: Pick[] = [];
+  const reqLvl = affixReqLevel(ilvl);
   for (const a of AFFIXES) {
     if (!a.cats.includes(cat)) continue;
     if (!traitAllows(a, baseId)) continue;
-    if (lock && baseId && !lockAllows(a, baseId, lock)) continue;
+    if (lock && baseId && !lockAllows(a, baseId, lock, reqLvl)) continue;
+    // v1.44: a single "+N to <skill>" needs at least one skill the item's requirement level has unlocked
+    if (!lock && baseId && statsOf(a).has("skill") && !anySkillFor(baseId, finder, reqLvl)) continue;
     if (a.weapons && cat === "weapon" && !(baseId && a.weapons.has(baseId))) continue;
     const sts = [...statsOf(a)];
     if (sts.some((st) => taken.has(st))) continue;
@@ -255,7 +272,7 @@ export function rollMore(cat: Cat, ilvl: number, n: number, existing: Mod[], r: 
   const res: Rolled = { mods: [], aff: [], names: [] };
   const taken = new Set<StatKey>(existing.map((m) => m.s));
   for (let i = 0; i < n; i++) {
-    const pl = pool(cat, ilvl, taken, ctx.baseId, ctx.skipStats, ctx.lock);
+    const pl = pool(cat, ilvl, taken, ctx.baseId, ctx.skipStats, ctx.lock, ctx.finder);
     if (!pl.length) break;
     const pk = pl[Math.floor(r() * pl.length)];
     for (const st of statsOf(pk.def)) taken.add(st);
@@ -264,8 +281,12 @@ export function rollMore(cat: Cat, ilvl: number, n: number, existing: Mod[], r: 
     for (const [s, a, b] of pk.tier.mods) {
       const m: Mod = { s, v: ri(r, a, b) };
       if (s === "skill") {
-        const ids = skillPool ? skillPool() : SKILLABLE();
-        m.sk = ids[Math.floor(r() * ids.length)];
+        // v1.44: whatever pool the caller gives, only skills unlocked at the item's requirement level may roll
+        const reqLvl = affixReqLevel(ilvl);
+        const all = skillPool ? skillPool() : SKILLABLE();
+        const ids = all.filter((id) => { const sd = SKILL_BY_ID[id]; return !sd || skillUnlockLevel(sd) <= reqLvl; });
+        const use = ids.length ? ids : SKILLABLE(reqLvl);
+        m.sk = use[Math.floor(r() * use.length)];
       } else if (s === "clsk" || s === "tabsk") {
         const rc = rollClasses();
         const c = ctx.cls ? ctx.cls() : rc[Math.floor(r() * rc.length)];
@@ -274,7 +295,9 @@ export function rollMore(cat: Cat, ilvl: number, n: number, existing: Mod[], r: 
           // v1.9: only a tree that fits the item (a javelin never rolls +Bow & Crossbow)
           const all = classTrees(c);
           const fit = ctx.baseId ? all.filter((t) => fits(t, ctx.baseId!)) : all;
-          const trees = fit.length ? fit : all;
+          // v1.44: and a tree the item's requirement level has opened (a req-9 staff never rolls +Ultimates)
+          const open = fit.filter((t) => treeOpenAt(t, affixReqLevel(ilvl)));
+          const trees = open.length ? open : fit.length ? fit : all;
           m.sk = trees[Math.floor(r() * trees.length)];
         }
       }
@@ -374,7 +397,7 @@ export function rareName(cat: Cat, r: Rng = Math.random) {
 export function enchant(it: Item, q: Quality, r: Rng = Math.random, cls?: string): Item {
   const cat = catOf(it.baseId);
   if (!cat || q === "normal") return it;
-  const rolled = rollAffixes(cat, it.ilvl ?? 1, q, r, () => skillPoolFor(it.baseId, r, cls), { baseId: it.baseId, cls: () => itemClassFor(it.baseId, r, cls), skipStats: skipStatsFor(cls) });
+  const rolled = rollAffixes(cat, it.ilvl ?? 1, q, r, () => skillPoolFor(it.baseId, r, cls, affixReqLevel(it.ilvl ?? 1)), { finder: cls, baseId: it.baseId, cls: () => itemClassFor(it.baseId, r, cls), skipStats: skipStatsFor(cls) });
   if (!rolled.mods.length) return it;
   it.q = q;
   it.mods = rolled.mods;
@@ -466,7 +489,7 @@ export function craftBlock(it: Item, crafter?: HeroClass): string | null {
   const q = it.q ?? "normal";
   if (q !== "normal" && q !== "magic" && q !== "rare") return "Only normal, magic and rare items can be enchanted";
   if (affixCount(it) >= MAX_AFFIXES) return `This item already has ${MAX_AFFIXES} affixes, the most an item can hold`;
-  if (!pool(cat, it.ilvl ?? 1, new Set((it.mods ?? []).map((m) => m.s)), it.baseId, undefined, crafter).length) return "No affix is left that can roll on this item at its level";
+  if (!pool(cat, it.ilvl ?? 1, new Set((it.mods ?? []).map((m) => m.s)), it.baseId, undefined, crafter, crafter).length) return "No affix is left that can roll on this item at its level";
   return null;
 }
 /**
@@ -482,7 +505,7 @@ export function craftAffix(it: Item, r: Rng = Math.random, cls?: string): { ok: 
   const before = affixCount(it);
   // v1.37: crafting is strict: every +skill belongs to the crafter's own class (drops keep the 70% own-class rule)
   const lock = cls && (HERO_CLASSES as string[]).includes(cls) ? (cls as HeroClass) : undefined;
-  const rolled = rollMore(cat, it.ilvl ?? 1, 1, it.mods ?? [], r, lock ? () => lockedSkills(it.baseId, lock) : () => skillPoolFor(it.baseId, r, cls), { baseId: it.baseId, cls: () => (lock ?? itemClassFor(it.baseId, r, cls)), skipStats: skipStatsFor(cls), lock });
+  const rolled = rollMore(cat, it.ilvl ?? 1, 1, it.mods ?? [], r, lock ? () => lockedSkills(it.baseId, lock, affixReqLevel(it.ilvl ?? 1)) : () => skillPoolFor(it.baseId, r, cls, affixReqLevel(it.ilvl ?? 1)), { finder: cls, baseId: it.baseId, cls: () => (lock ?? itemClassFor(it.baseId, r, cls)), skipStats: skipStatsFor(cls), lock });
   if (!rolled.mods.length) return { ok: false, why: "No affix is left that can roll on this item at its level", added: [] };
   it.mods = [...(it.mods ?? []), ...rolled.mods];
   it.aff = [...(it.aff ?? []), ...rolled.aff];

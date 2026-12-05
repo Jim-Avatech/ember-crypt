@@ -11,7 +11,7 @@ import {
   BASIC_CAP, BASIC_EXTRA, BASIC_GAIN, COMBAT_COST,
     FAM_RATE, FLARE_BURN_T, HAIL_DUR, HAIL_R, HAIL_TICK,   RAIN_DUR, RAIN_R, RAIN_TICK, STORM_DUR,
   STORM_R, STORM_RATE, WIZ_CHAIN_NEXT,
-  WIZ_METEOR_R, WIZ_ORB_DUR, WIZ_ORB_R, WIZ_ORB_TICK, WIZ_ULT_CD,
+  WIZ_METEOR_R, WIZ_ORB_DUR, WIZ_ORB_R, WIZ_ORB_TICK, WIZ_ULT_CD, WIZ_UTIL_PER_RANK,
   emberBoltK, famDur, famK, frostBoltChill, frostBoltK, hailK, rainK, sparkK, stormK, wallDefPct, wallDur,
   wardAbsorb, wardDur, wizChainHits, wizChainK, wizMeteorBurnK, wizMeteorK, wizOrbChill, wizOrbDamp, wizOrbK,
   ORB_STORM_BASE, WIZ_MOD_STATS, arcPct, arcReach, arcTargets, ashSlow, backfirePct, blizzardFreeze, chargedPct, cinderChill, cinderTaken, cometChill,
@@ -28,6 +28,7 @@ export const ELEM_WORD = { fire: "Fire", light: "Lightning", cold: "Cold" } as c
 
 
 export const RAIN_WAVES = Math.round(RAIN_DUR / RAIN_TICK);
+export const STORM_STRIKES = Math.round(STORM_DUR / STORM_RATE);
 export const HAIL_WAVES = Math.round(HAIL_DUR / HAIL_TICK);
 
 export const ELEM_ICON: Record<"fire" | "light" | "cold", string> = {
@@ -86,17 +87,17 @@ export function skillNow(id: string, l: number): string {
     case "wiz_frost_orb":
       return `Hits for ${pcts(wizOrbK(l))} base damage per second (${pcts(wizOrbK(l) * WIZ_ORB_TICK)} every ${WIZ_ORB_TICK}s) for ${WIZ_ORB_DUR}s, radius ${WIZ_ORB_R}. Chills for ${wizOrbChill(l).toFixed(1)}s. Enemies deal ${wizOrbDamp(l)}% less damage. Costs ${COMBAT_COST} Arcane.`;
     case "wiz_familiar":
-      return `Hits for ${pcts(famK(l))} base damage per shot, every ${FAM_RATE}s for ${famDur(l).toFixed(1)}s. No Arcane cost.`;
+      return `Hits for ${pcts(famK(l))} base damage per shot, every ${FAM_RATE}s for ${famDur(l).toFixed(1)}s (+${WIZ_UTIL_PER_RANK}s per rank). No Arcane cost.`;
     case "wiz_ward":
-      return `Absorbs ${wardAbsorb(l)}% of incoming hits for ${wardDur(l).toFixed(1)}s. No Arcane cost.`;
+      return `Absorbs ${wardAbsorb(l)}% of incoming hits for ${wardDur(l).toFixed(1)}s (+${WIZ_UTIL_PER_RANK}s per rank). No Arcane cost.`;
     case "wiz_ice_wall":
-      return `+${wallDefPct(l)}% defense for ${wallDur(l).toFixed(1)}s. Attackers are chilled. No Arcane cost.`;
+      return `+${wallDefPct(l)}% defense for ${wallDur(l).toFixed(1)}s (+${WIZ_UTIL_PER_RANK}s per rank). Attackers are chilled. No Arcane cost.`;
     case "wiz_rain":
-      return `Each wave hits for ${pcts(rainK(l))} base damage (${RAIN_WAVES} waves over ${RAIN_DUR}s, radius ${RAIN_R}). Adds ${pcts(rainK(l) * 0.25)} burning damage over 3 seconds each wave. ${WIZ_ULT_CD}s cooldown.`;
+      return `Each wave hits for ${pcts(rainK(l))} base damage (${RAIN_WAVES} waves over ${RAIN_DUR}s, radius ${RAIN_R}). Adds ${pcts(rainK(l) * 0.25)} burning damage over 3 seconds each wave. ${WIZ_ULT_CD}s cooldown shared by all Ultimates.`;
     case "wiz_storm":
-      return `Each strike hits for ${pcts(stormK(l))} base damage, once every ${STORM_RATE}s for ${STORM_DUR}s (radius ${STORM_R}). ${WIZ_ULT_CD}s cooldown.`;
+      return `Each strike hits for ${pcts(stormK(l))} base damage, once every ${STORM_RATE}s for ${STORM_DUR}s (${STORM_STRIKES} strikes, radius ${STORM_R}). ${WIZ_ULT_CD}s cooldown shared by all Ultimates.`;
     case "wiz_hail":
-      return `Each wave hits for ${pcts(hailK(l))} base damage (${HAIL_WAVES} waves over ${HAIL_DUR}s, radius ${HAIL_R}) and chills for 1.2s. ${WIZ_ULT_CD}s cooldown.`;
+      return `Each wave hits for ${pcts(hailK(l))} base damage (${HAIL_WAVES} waves over ${HAIL_DUR}s, radius ${HAIL_R}) and chills for 1.2s. ${WIZ_ULT_CD}s cooldown shared by all Ultimates.`;
     default:
       return "";
   }

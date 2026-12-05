@@ -248,13 +248,15 @@ export interface Reqs {
   dex: number;
   lvl: number;
 }
+/** v1.44: the character level an item of this item level asks for (magic and rare); also the level +skill rolls are checked against */
+export const affixReqLevel = (ilvl: number) => Math.max(1, Math.floor(ilvl * 0.75));
 export function itemReqs(it: Item): Reqs {
   const b = BASE_BY_ID[it.baseId];
   const L = ilvlOf(it);
   // v0.8: requirements climb 35% faster with item level, so stat points matter
   const r = (p?: [number, number]) => (p ? Math.round(p[0] + p[1] * L * 1.35) : 0);
   const q = qualityOf(it);
-  return { str: r(b.str), dex: r(b.dex), lvl: q === "normal" || b.potion ? 0 : Math.max(1, Math.floor(L * 0.75)) };
+  return { str: r(b.str), dex: r(b.dex), lvl: q === "normal" || b.potion ? 0 : affixReqLevel(L) };
 }
 
 export function itemPrice(it: Item): number {
