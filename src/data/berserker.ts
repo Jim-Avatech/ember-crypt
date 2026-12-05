@@ -173,7 +173,7 @@ export const BZK_SKILLS: SkillDef[] = [
     mods: [
       M({ id: "bzk_frenzy_savage", name: "Savage Frenzy", blurb: "More damage for each Frenzy stack.", effect: (m) => `+${savagePct(m).toFixed(2).replace(/\.?0+$/, "")}% damage per stack (5 max)` }),
       M({ id: "bzk_frenzy_wide", name: "Wide Frenzy", blurb: "Each swing also hits enemies around the target.", effect: (m) => `${P(widePct(m))} of the hit to enemies within ${WIDE_R} tiles` }),
-      M({ id: "bzk_frenzy_throw", name: "Throwing Frenzy", blurb: "Frenzy throws whatever weapon you hold. It comes back at once.", effect: (m) => `Throws your weapon (any weapon, range ${THROW_RANGE}) for ${P(throwFrenzyMul(m) * 100)} of a Frenzy hit; it returns instantly` }),
+      M({ id: "bzk_frenzy_throw", name: "Throwing Frenzy", blurb: "Frenzy throws whatever weapon you hold. It comes back at once.", effect: (m) => `Throws your weapon (any weapon, range ${THROW_RANGE}) for ${P(throwFrenzyMul(m) * 100)} of a Frenzy hit; it returns instantly`, delivery: "ranged", range: THROW_RANGE }),
     ],
   }),
   D({ id: "bzk_cleave", name: "Cleave", tab: "bbasic", reqLvl: 1, row: 0, col: 2, glyph: "⟋",

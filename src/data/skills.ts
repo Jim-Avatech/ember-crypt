@@ -125,6 +125,13 @@ export interface SkillModDef {
   effect?: (modLvl: number, skillLvl: number) => string;
   /** v1.32: this option's element (fire / lightning / cold) */
   elem?: SkillElem;
+  /**
+   * v1.47: when this is the picked, trained modifier, the skill is delivered at range instead of
+   * as a melee swing. Walk-in is skipped; the skill fires in place and uses `range` (tiles).
+   */
+  delivery?: "ranged";
+  /** tile range used when delivery is "ranged" */
+  range?: number;
 }
 
 /** The modifier definition on a skill, or undefined. */

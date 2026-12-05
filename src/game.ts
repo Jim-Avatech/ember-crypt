@@ -2945,6 +2945,18 @@ export class Game {
   modOn(skillId: string, modId: string): boolean {
     return this.chosenMod(skillId) === modId && this.modLevel(skillId, modId) > 0;
   }
+  /**
+   * v1.47: tile range if this skill is delivered at range on this cast. A picked modifier can turn a
+   * melee skill ranged (declared on the modifier as delivery: "ranged"); otherwise null, and a melee
+   * skill may walk in. Shared — not hard-coded to any one skill.
+   */
+  rangedDeliveryRange(skill: string | null): number | null {
+    if (!skill) return null;
+    const mid = this.chosenMod(skill);
+    if (!mid || !this.modOn(skill, mid)) return null;
+    const def = modOnSkill(skill, mid);
+    return def?.delivery === "ranged" && def.range != null ? def.range : null;
+  }
   pickMod(skillId: string, modId: string): boolean {
     const s = SKILL_BY_ID[skillId];
     if (!s || s.cls !== this.player.cls || !modOnSkill(skillId, modId)) return false;
@@ -3524,6 +3536,11 @@ export class Game {
       this.startThrow(skill, th, d);
       return "throw";
     }
+    // v1.47: walk-in is decided by the skill's actual delivery on this cast, not its base melee list
+    if (this.rangedDeliveryRange(skill) != null) {
+      this.commitMelee(skill, d, melee, mana, resource);
+      return "ranged";
+    }
     const target = this.meleeAcquireTarget(d);
     if (target && !this.inMeleeHit(target, d)) {
       p.action = { type: "approach", skill, t: 0, dur: MELEE_CHASE_T, target, melee, mana, resource };
@@ -3562,9 +3579,10 @@ export class Game {
     if ((skill === "bzk_bash" || skill === "bzk_cleave" || skill === "bzk_frenzy") && sw && sw.type === "swing") {
       sw.bz = [];
     }
-    if (skill === "bzk_frenzy" && this.modOn(skill, "bzk_frenzy_throw")) {
-      const t = this.nearestMonster(BZ.THROW_RANGE);
-      if (sw && sw.type === "swing" && t) {
+    const ranged = skill ? this.rangedDeliveryRange(skill) : null;
+    if (ranged != null && sw && sw.type === "swing") {
+      const t = this.nearestMonster(ranged);
+      if (t) {
         sw.target = t;
         const l = Math.hypot(t.x - p.x, t.y - p.y) || 1;
         p.fx = (t.x - p.x) / l;

@@ -10,6 +10,15 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.47",
+    title: "Throwing Frenzy throws from where you stand, and no longer walks you in",
+    notes: [
+      "Throwing Frenzy now throws from where you stand, at its throw range. It no longer treats the skill as a melee swing and walks you in on the target.",
+      "The same rule is used for any modifier that turns a melee skill into a ranged attack. Plain melee Frenzy still walks in when you're just outside reach.",
+      "Your saves are untouched.",
+    ],
+  },
+  {
     version: "1.46",
     title: "Chain Blades spin around you, and no longer home in",
     notes: [

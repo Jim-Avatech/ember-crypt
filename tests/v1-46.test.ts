@@ -58,7 +58,7 @@ function hookHits(g: Game) {
 
 describe("v1.46 release", () => {
   it("version, patch note, cache v83+, save version unchanged", () => {
-    expect(GAME_VERSION).toBe("1.46");
+    expect(GAME_VERSION >= "1.46").toBe(true);
     const note = PATCH_NOTES.find((n) => n.version === "1.46")!;
     expect(note).toBeTruthy();
     const txt = note.notes.join(" ");
