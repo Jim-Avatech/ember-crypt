@@ -1,0 +1,719 @@
+[
+ {
+  "cls": "barbarian",
+  "derived": {
+   "dps": 193.3036956521739,
+   "aps": 2.1739130434782608,
+   "maxHp": 347,
+   "maxMana": 64,
+   "resMax": 0,
+   "resRegen": 0,
+   "hands": [
+    {
+     "slot": "main",
+     "missile": false,
+     "min": 17,
+     "max": 44,
+     "dmgPct": 158,
+     "ar": 739,
+     "crit": 13,
+     "speed": 0.46,
+     "kind": "sword",
+     "twoHanded": false
+    },
+    {
+     "slot": "off",
+     "missile": false,
+     "min": 17,
+     "max": 44,
+     "dmgPct": 158,
+     "ar": 739,
+     "crit": 13,
+     "speed": 0.46,
+     "kind": "sword",
+     "twoHanded": false
+    }
+   ],
+   "dual": true,
+   "def": 272,
+   "speed": 5.427999999999999,
+   "ias": 0,
+   "dmgMin": 17,
+   "dmgMax": 44,
+   "dmgPct": 158,
+   "ar": 739,
+   "crit": 13,
+   "swing": 0.46,
+   "weaponKind": "sword",
+   "res": {
+    "fire": 29,
+    "cold": 29,
+    "light": 29,
+    "poison": 29
+   },
+   "ll": 0,
+   "ml": 0,
+   "frw": 0,
+   "gearIas": 0,
+   "fcr": 0,
+   "gf": 0,
+   "mf": 0,
+   "stats": {
+    "str": 90,
+    "dex": 60,
+    "vit": 60,
+    "ene": 10
+   },
+   "sbase": 27.269969230769227
+  },
+  "log": [
+   {
+    "id": "bash",
+    "ok": true,
+    "total": 166,
+    "mana": 44.2,
+    "res": 60,
+    "stacks": 0,
+    "buffs": []
+   },
+   {
+    "id": "frenzy",
+    "ok": true,
+    "total": 389,
+    "mana": 42.4,
+    "res": 60,
+    "stacks": 2,
+    "buffs": [
+     "frenzy:3.10"
+    ]
+   },
+   {
+    "id": "frenzy",
+    "ok": true,
+    "total": 578,
+    "mana": 40.6,
+    "res": 60,
+    "stacks": 4,
+    "buffs": [
+     "frenzy:3.07"
+    ]
+   },
+   {
+    "id": "frenzy",
+    "ok": true,
+    "total": 797,
+    "mana": 38.8,
+    "res": 60,
+    "stacks": 5,
+    "buffs": [
+     "frenzy:3.03"
+    ]
+   },
+   {
+    "id": "double_swing",
+    "ok": true,
+    "total": 1016,
+    "mana": 38,
+    "res": 60,
+    "stacks": 5,
+    "buffs": [
+     "frenzy:1.83"
+    ]
+   },
+   {
+    "id": "whirlwind",
+    "ok": true,
+    "total": 1520,
+    "mana": 31.2,
+    "res": 60,
+    "stacks": 5,
+    "buffs": [
+     "frenzy:0.63"
+    ]
+   },
+   {
+    "id": "leap_attack",
+    "ok": true,
+    "total": 1612,
+    "mana": 23.4,
+    "res": 60,
+    "stacks": 4,
+    "buffs": [
+     "frenzy:0.00"
+    ]
+   },
+   {
+    "id": "shout",
+    "ok": true,
+    "total": 1612,
+    "mana": 18.6,
+    "res": 60,
+    "stacks": 2,
+    "buffs": [
+     "shout:36.80",
+     "frenzy:0.00"
+    ]
+   },
+   {
+    "id": "battle_orders",
+    "ok": true,
+    "total": 1612,
+    "mana": 18.2,
+    "res": 60,
+    "stacks": 0,
+    "buffs": [
+     "battle_orders:68.80",
+     "shout:35.60"
+    ]
+   },
+   {
+    "id": "bash",
+    "ok": true,
+    "total": 1877,
+    "mana": 17.91,
+    "res": 60,
+    "stacks": 0,
+    "buffs": [
+     "battle_orders:67.60",
+     "shout:34.40"
+    ]
+   }
+  ],
+  "mpPots": 1,
+  "dual": true,
+  "uses": true,
+  "bar": false,
+  "resMax": 0
+ },
+ {
+  "cls": "barbarian",
+  "derived": {
+   "dps": 319,
+   "aps": 2.2,
+   "maxHp": 201,
+   "maxMana": 45,
+   "resMax": 0,
+   "resRegen": 0,
+   "hands": [
+    {
+     "slot": "main",
+     "missile": false,
+     "min": 29,
+     "max": 87,
+     "dmgPct": 150,
+     "ar": 640,
+     "crit": 0,
+     "speed": 0.6,
+     "kind": "sword",
+     "twoHanded": true
+    }
+   ],
+   "dual": false,
+   "def": 107,
+   "speed": 5.704,
+   "ias": 0.32,
+   "dmgMin": 29,
+   "dmgMax": 87,
+   "dmgPct": 150,
+   "ar": 640,
+   "crit": 0,
+   "swing": 0.45454545454545453,
+   "weaponKind": "sword",
+   "res": {
+    "fire": 0,
+    "cold": 0,
+    "light": 0,
+    "poison": 0
+   },
+   "ll": 0,
+   "ml": 0,
+   "frw": 0,
+   "gearIas": 0,
+   "fcr": 0,
+   "gf": 0,
+   "mf": 0,
+   "stats": {
+    "str": 150,
+    "dex": 100,
+    "vit": 50,
+    "ene": 10
+   },
+   "sbase": 27.269969230769227
+  },
+  "log": [
+   {
+    "id": "frenzy",
+    "ok": true,
+    "total": 520,
+    "mana": 43.2,
+    "res": 60,
+    "stacks": 2,
+    "buffs": [
+     "frenzy:3.20"
+    ]
+   },
+   {
+    "id": "frenzy",
+    "ok": true,
+    "total": 840,
+    "mana": 41.4,
+    "res": 60,
+    "stacks": 4,
+    "buffs": [
+     "frenzy:3.15"
+    ]
+   },
+   {
+    "id": "whirlwind",
+    "ok": true,
+    "total": 1203,
+    "mana": 34.6,
+    "res": 60,
+    "stacks": 4,
+    "buffs": [
+     "frenzy:1.95"
+    ]
+   },
+   {
+    "id": "bash",
+    "ok": true,
+    "total": 1444,
+    "mana": 33.8,
+    "res": 60,
+    "stacks": 4,
+    "buffs": [
+     "frenzy:0.75"
+    ]
+   }
+  ],
+  "mpPots": 1,
+  "dual": true,
+  "uses": true,
+  "bar": false,
+  "resMax": 0
+ },
+ {
+  "cls": "amazon",
+  "derived": {
+   "dps": 226.5636904761905,
+   "aps": 2.738095238095238,
+   "maxHp": 186,
+   "maxMana": 72,
+   "resMax": 0,
+   "resRegen": 0,
+   "hands": [
+    {
+     "slot": "main",
+     "missile": true,
+     "min": 18,
+     "max": 47,
+     "dmgPct": 90,
+     "ar": 856,
+     "crit": 34,
+     "speed": 0.42,
+     "kind": "bow",
+     "twoHanded": true
+    }
+   ],
+   "dual": false,
+   "def": 23,
+   "speed": 4.6,
+   "ias": 0,
+   "dmgMin": 18,
+   "dmgMax": 47,
+   "dmgPct": 90,
+   "ar": 856,
+   "crit": 34,
+   "swing": 0.42,
+   "weaponKind": "bow",
+   "res": {
+    "fire": 0,
+    "cold": 0,
+    "light": 0,
+    "poison": 0
+   },
+   "ll": 0,
+   "ml": 0,
+   "frw": 0,
+   "gearIas": 0,
+   "fcr": 0,
+   "gf": 0,
+   "mf": 0,
+   "stats": {
+    "str": 40,
+    "dex": 90,
+    "vit": 50,
+    "ene": 30
+   },
+   "sbase": 30.203485714285712
+  },
+  "log": [
+   {
+    "id": "magic_arrow",
+    "ok": true,
+    "total": 64,
+    "mana": 72,
+    "res": 60,
+    "stacks": 0,
+    "buffs": []
+   },
+   {
+    "id": "fire_arrow",
+    "ok": true,
+    "total": 178,
+    "mana": 71.92,
+    "res": 60,
+    "stacks": 0,
+    "buffs": []
+   },
+   {
+    "id": "cold_arrow",
+    "ok": true,
+    "total": 278,
+    "mana": 70.84,
+    "res": 60,
+    "stacks": 0,
+    "buffs": []
+   },
+   {
+    "id": "multiple_shot",
+    "ok": true,
+    "total": 411,
+    "mana": 66.76,
+    "res": 60,
+    "stacks": 0,
+    "buffs": []
+   },
+   {
+    "id": "magic_arrow",
+    "ok": true,
+    "total": 505,
+    "mana": 67.68,
+    "res": 60,
+    "stacks": 0,
+    "buffs": []
+   }
+  ],
+  "mpPots": 1,
+  "dual": false,
+  "uses": true,
+  "bar": false,
+  "resMax": 0
+ },
+ {
+  "cls": "sorceress",
+  "derived": {
+   "dps": 3.928571428571429,
+   "aps": 2.380952380952381,
+   "maxHp": 103,
+   "maxMana": 251,
+   "resMax": 0,
+   "resRegen": 0,
+   "hands": [
+    {
+     "slot": null,
+     "missile": false,
+     "min": 1,
+     "max": 2,
+     "dmgPct": 10,
+     "ar": 265,
+     "crit": 0,
+     "speed": 0.42,
+     "kind": "fist",
+     "twoHanded": false
+    }
+   ],
+   "dual": false,
+   "def": 6,
+   "speed": 4.6,
+   "ias": 0,
+   "dmgMin": 1,
+   "dmgMax": 2,
+   "dmgPct": 10,
+   "ar": 265,
+   "crit": 0,
+   "swing": 0.42,
+   "weaponKind": "fist",
+   "res": {
+    "fire": 0,
+    "cold": 0,
+    "light": 0,
+    "poison": 0
+   },
+   "ll": 0,
+   "ml": 0,
+   "frw": 0,
+   "gearIas": 0,
+   "fcr": 0,
+   "gf": 0,
+   "mf": 0,
+   "stats": {
+    "str": 10,
+    "dex": 25,
+    "vit": 30,
+    "ene": 120
+   },
+   "sbase": 39.47974054054054
+  },
+  "log": [
+   {
+    "id": "fire_bolt",
+    "ok": true,
+    "total": 68,
+    "mana": 251,
+    "res": 60,
+    "stacks": 0,
+    "buffs": []
+   },
+   {
+    "id": "ice_bolt",
+    "ok": true,
+    "total": 116,
+    "mana": 251,
+    "res": 60,
+    "stacks": 0,
+    "buffs": []
+   },
+   {
+    "id": "charged_bolt",
+    "ok": true,
+    "total": 229,
+    "mana": 251,
+    "res": 60,
+    "stacks": 0,
+    "buffs": []
+   },
+   {
+    "id": "frozen_orb",
+    "ok": true,
+    "total": 399,
+    "mana": 238.39,
+    "res": 60,
+    "stacks": 0,
+    "buffs": []
+   },
+   {
+    "id": "fire_bolt",
+    "ok": true,
+    "total": 494,
+    "mana": 249.77,
+    "res": 60,
+    "stacks": 0,
+    "buffs": []
+   }
+  ],
+  "mpPots": 3,
+  "dual": false,
+  "uses": true,
+  "bar": false,
+  "resMax": 0
+ },
+ {
+  "cls": "wizard",
+  "derived": {
+   "dps": 3.928571428571429,
+   "aps": 2.380952380952381,
+   "maxHp": 103,
+   "maxMana": 10,
+   "resMax": 100,
+   "resRegen": 0,
+   "hands": [
+    {
+     "slot": null,
+     "missile": false,
+     "min": 1,
+     "max": 2,
+     "dmgPct": 10,
+     "ar": 265,
+     "crit": 0,
+     "speed": 0.42,
+     "kind": "fist",
+     "twoHanded": false
+    }
+   ],
+   "dual": false,
+   "def": 6,
+   "speed": 4.6,
+   "ias": 0,
+   "dmgMin": 1,
+   "dmgMax": 2,
+   "dmgPct": 10,
+   "ar": 265,
+   "crit": 0,
+   "swing": 0.42,
+   "weaponKind": "fist",
+   "res": {
+    "fire": 0,
+    "cold": 0,
+    "light": 0,
+    "poison": 0
+   },
+   "ll": 0,
+   "ml": 0,
+   "frw": 0,
+   "gearIas": 0,
+   "fcr": 0,
+   "gf": 0,
+   "mf": 0,
+   "stats": {
+    "str": 10,
+    "dex": 25,
+    "vit": 30,
+    "ene": 150
+   },
+   "sbase": 41.6442
+  },
+  "log": [
+   {
+    "id": "wiz_ember_bolt",
+    "ok": true,
+    "total": 92,
+    "mana": 10,
+    "res": 80,
+    "stacks": 0,
+    "buffs": []
+   },
+   {
+    "id": "wiz_spark",
+    "ok": true,
+    "total": 164,
+    "mana": 10,
+    "res": 100,
+    "stacks": 0,
+    "buffs": []
+   },
+   {
+    "id": "wiz_frost_bolt",
+    "ok": true,
+    "total": 217,
+    "mana": 10,
+    "res": 100,
+    "stacks": 0,
+    "buffs": []
+   },
+   {
+    "id": "wiz_meteor",
+    "ok": true,
+    "total": 902,
+    "mana": 10,
+    "res": 50,
+    "stacks": 0,
+    "buffs": []
+   },
+   {
+    "id": "wiz_ember_bolt",
+    "ok": true,
+    "total": 1108,
+    "mana": 10,
+    "res": 70,
+    "stacks": 0,
+    "buffs": []
+   },
+   {
+    "id": "wiz_ember_bolt",
+    "ok": true,
+    "total": 1361,
+    "mana": 10,
+    "res": 90,
+    "stacks": 0,
+    "buffs": []
+   },
+   {
+    "id": "wiz_chain",
+    "ok": true,
+    "total": 1460,
+    "mana": 10,
+    "res": 40,
+    "stacks": 0,
+    "buffs": []
+   },
+   {
+    "id": "wiz_ward",
+    "ok": true,
+    "total": 1490,
+    "mana": 10,
+    "res": 40,
+    "stacks": 0,
+    "buffs": [
+     "wiz_ward:18.37"
+    ]
+   },
+   {
+    "id": "wiz_rain",
+    "ok": true,
+    "total": 1698,
+    "mana": 10,
+    "res": 40,
+    "stacks": 0,
+    "buffs": [
+     "wiz_ward:17.17"
+    ]
+   }
+  ],
+  "mpPots": 0,
+  "dual": false,
+  "uses": false,
+  "bar": true,
+  "resMax": 100
+ },
+ {
+  "weights": {
+   "barbarian": {
+    "javelin": 0.1828448275862069,
+    "spear": 0.2350862068965517,
+    "short_bow": 0.2350862068965517,
+    "long_bow": 0.20896551724137932,
+    "battle_staff": 0.21,
+    "wand": 0.24,
+    "sword": 0.9838425664217071,
+    "axe": 0.9838425664217071,
+    "mace": 0.9838425664217071,
+    "great_sword": 0.5787309214245336,
+    "orb": 0.09,
+    "shield": 0.8600000000000001
+   },
+   "amazon": {
+    "sword": 0.444051724137931,
+    "axe": 0.444051724137931,
+    "mace": 0.444051724137931,
+    "great_sword": 0.26120689655172413,
+    "battle_staff": 0.21,
+    "wand": 0.24,
+    "javelin": 0.593701671891327,
+    "spear": 0.7633307210031348,
+    "short_bow": 0.7633307210031348,
+    "long_bow": 0.678516196447231,
+    "orb": 0.09,
+    "shield": 0.8600000000000001
+   },
+   "sorceress": {
+    "sword": 0.444051724137931,
+    "axe": 0.444051724137931,
+    "mace": 0.444051724137931,
+    "great_sword": 0.26120689655172413,
+    "javelin": 0.1828448275862069,
+    "spear": 0.2350862068965517,
+    "short_bow": 0.2350862068965517,
+    "long_bow": 0.20896551724137932,
+    "battle_staff": 1.1138850574712644,
+    "wand": 1.2730114942528736,
+    "shield": 0.48,
+    "orb": 0.4700000000000001
+   },
+   "wizard": {
+    "sword": 0.444051724137931,
+    "axe": 0.444051724137931,
+    "mace": 0.444051724137931,
+    "great_sword": 0.26120689655172413,
+    "javelin": 0.1828448275862069,
+    "spear": 0.2350862068965517,
+    "short_bow": 0.2350862068965517,
+    "long_bow": 0.20896551724137932,
+    "battle_staff": 1.1138850574712644,
+    "wand": 1.2730114942528736,
+    "shield": 0.48,
+    "orb": 0.4700000000000001
+   }
+  }
+ }
+]

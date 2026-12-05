@@ -6,7 +6,9 @@ import { describe, expect, it } from "vitest";
 import { enchant, skillPoolFor } from "../src/data/affixes";
 import { hasWaypoint } from "../src/data/acts";
 import { BASE_BY_ID, CLASS_DROP_WEIGHTS, ITEM_BASES, type Item, dropWeight, itemReqs, makeItem, sellPrice } from "../src/data/items";
-import { HERO_CLASSES, SKILL_BY_ID } from "../src/data/skills";
+import { rollClasses, SKILL_BY_ID } from "../src/data/skills";
+// v1.39: the classes whose +skills roll on anyone's loot (the Berserker's only roll on loot a Berserker finds)
+const HERO_CLASSES = rollClasses();
 import { GAME_VERSION } from "../src/data/patchNotes";
 import {
   ACT_MONSTER_MULT, AMAZON_SPEED, BOSS_GIVE_UP, BOSS_LEASH, BOW_RELEASE, BUYBACK_MAX, CHASE_LOST_S, CLASS_WEAPONS, CURVE_END, FALLEN_SCATTER_S, Game, type GameEvents,

@@ -2,7 +2,9 @@
 import { describe, expect, it } from "vitest";
 import { ITEM_BASES, BASE_BY_ID, CLASS_USE, makeItem, type Item } from "../src/data/items";
 import { AMULET_OWN_CLASS, classesFor, enchant, itemClassFor, modFitsBase, rollDrop, skillPoolFor } from "../src/data/affixes";
-import { CLASS_TABS, HERO_CLASSES, SKILL_BY_ID, TREE_FIT, type HeroClass } from "../src/data/skills";
+import { CLASS_TABS, rollClasses, SKILL_BY_ID, TREE_FIT, type HeroClass } from "../src/data/skills";
+// v1.39: the classes whose +skills roll on anyone's loot (the Berserker's only roll on loot a Berserker finds)
+const HERO_CLASSES = rollClasses();
 import { GAME_VERSION, PATCH_NOTES } from "../src/data/patchNotes";
 import { SAVE_VERSION } from "../src/game";
 import swSrc from "../public/sw.js?raw";

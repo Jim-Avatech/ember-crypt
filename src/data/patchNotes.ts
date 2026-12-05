@@ -10,6 +10,19 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.39",
+    title: "New class: the Berserker",
+    notes: [
+      "A new hero class, the Berserker. Pick it under New hero. The classic Barbarian is still there, unchanged.",
+      "Fury instead of mana: Bash, Frenzy and Cleave give 20 Fury when they hit (+5 for each extra enemy, up to 30 a swing; nothing on a miss). The bar holds 150. Hammer of the Ancients, Whirlwind and Leap Attack cost 40.",
+      "Skills open like the Wizard's: Basic at level 1, Combat at 6, Utility at 12, Ultimates at 18. Each skill has three modifiers that open 6, 12 and 18 levels later.",
+      "Utility is free and lasts a long time: War Shout (try Fury Surge: +50% Fury per hit while the shout is up), Iron Skin and Ground Stomp, a big stun around you. Bosses and elites shake off stuns and pulls, like freezes.",
+      "Ultimates on a 5 second cooldown: Earthquake, Chain Blades, and Unbridled Wrath, which turns you into a burning avatar of rage.",
+      "Throwing Frenzy throws whatever weapon you hold and it comes straight back. Leap Attack's Pull drags enemies to where you land.",
+      "Your saves and other heroes are untouched.",
+    ],
+  },
+  {
     version: "1.38",
     title: "Wizard: Arcane now builds when your bolts hit",
     notes: [

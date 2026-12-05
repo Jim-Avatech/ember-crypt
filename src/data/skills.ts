@@ -1,24 +1,33 @@
 import { SORC_SKILLS } from "./sorc";
 import { WIZ_SKILLS } from "./wizard";
+import { BZK_SKILLS } from "./berserker";
 
 /** Barbarian and Amazon skill trees modeled on Diablo II: Lord of Destruction (names, tabs, level gates, prerequisites). */
-export type Tab = "combat" | "masteries" | "warcries" | "bow" | "passive" | "javelin" | "fire" | "cold" | "lightning" | "basic" | "wbasic" | "wcombat" | "wutility" | "wultimate";
-/** v1.0 hero classes (v1.6: the Sorceress; v1.25: the Wizard, a new class, not a Sorceress replacement) */
-export type HeroClass = "barbarian" | "amazon" | "sorceress" | "wizard";
+export type Tab = "combat" | "masteries" | "warcries" | "bow" | "passive" | "javelin" | "fire" | "cold" | "lightning" | "basic" | "wbasic" | "wcombat" | "wutility" | "wultimate" | "bbasic" | "bcombat" | "butility" | "bultimate";
+/** v1.0 hero classes (v1.6: the Sorceress; v1.25: the Wizard, a new class, not a Sorceress replacement; v1.39: the Berserker, a new class, not a Barbarian replacement) */
+export type HeroClass = "barbarian" | "amazon" | "sorceress" | "wizard" | "berserker";
 /** Fire / lightning / cold, used by skill modifiers (and a skill's own element). */
 export type SkillElem = "fire" | "light" | "cold";
 /** Cycle used when a class staggers modifier unlocks by element. */
 export const SKILL_ELEM_CYCLE: SkillElem[] = ["fire", "light", "cold"];
-export const CLASS_NAME: Record<HeroClass, string> = { barbarian: "Barbarian", amazon: "Amazon", sorceress: "Sorceress", wizard: "Wizard" };
-export const HERO_CLASSES: HeroClass[] = ["barbarian", "amazon", "sorceress", "wizard"];
+export const CLASS_NAME: Record<HeroClass, string> = { barbarian: "Barbarian", amazon: "Amazon", sorceress: "Sorceress", wizard: "Wizard", berserker: "Berserker" };
+export const HERO_CLASSES: HeroClass[] = ["barbarian", "amazon", "sorceress", "wizard", "berserker"];
 /** Data-driven: whether this class spends mana. A class with a replacement resource (Wizard / Arcane) is false. */
 export const CLASS_USES_MANA: Record<HeroClass, boolean> = {
   barbarian: true,
   amazon: true,
   sorceress: true,
   wizard: false,
+  berserker: false,
 };
 export const classUsesMana = (cls: HeroClass) => CLASS_USES_MANA[cls] !== false;
+/**
+ * v1.39: classes whose "+skill" rolls only appear on items their own heroes find (or craft). The Berserker shares the
+ * Barbarian's weapons, helms and amulets; this keeps every other class's loot exactly as it was before the Berserker.
+ */
+export const FINDER_ONLY_CLASSES: ReadonlySet<HeroClass> = new Set<HeroClass>(["berserker"]);
+/** v1.39: the classes a "+skill" roll may belong to on an item found by `finder` */
+export const rollClasses = (finder?: string): HeroClass[] => HERO_CLASSES.filter((c) => !FINDER_ONLY_CLASSES.has(c) || c === finder);
 
 /**
  * v1.32: optional progression gates on a class. Unset classes (Barbarian, Amazon, Sorceress) keep
@@ -36,6 +45,11 @@ export const CLASS_SKILL_GATES: Partial<Record<HeroClass, ClassSkillGates>> = {
   wizard: {
     trees: { wbasic: 1, wcombat: 6, wutility: 12, wultimate: 18 },
     modExtra: { after: 6, step: 6, cycle: SKILL_ELEM_CYCLE },
+  },
+  // v1.39: the Berserker opens like the Wizard (trees at 1/6/12/18, modifiers +6/+12/+18 in list order)
+  berserker: {
+    trees: { bbasic: 1, bcombat: 6, butility: 12, bultimate: 18 },
+    modExtra: { after: 6, step: 6 },
   },
 };
 
@@ -135,6 +149,10 @@ export const TAB_NAMES: Record<Tab, string> = {
   wcombat: "Combat",
   wutility: "Utility",
   wultimate: "Ultimate",
+  bbasic: "Basic",
+  bcombat: "Combat",
+  butility: "Utility",
+  bultimate: "Ultimate",
 };
 /**
  * v1.9: the ONE rule for "+to skills" rolls. Every skill tree declares which items it can roll on: weapon bases (by id)
@@ -166,6 +184,11 @@ export const TREE_FIT: Record<Tab, TreeFit> = {
   wcombat: { bases: SORC_BASES, slots: ["helm", "amulet"] },
   wutility: { bases: SORC_BASES, slots: ["helm", "amulet"] },
   wultimate: { bases: SORC_BASES, slots: ["helm", "amulet"] },
+  // v1.39: Berserker trees roll on the Barbarian's melee and throwing weapons, plus helms and amulets
+  bbasic: { bases: BARB_BASES, slots: ["helm", "amulet"] },
+  bcombat: { bases: BARB_BASES, slots: ["helm", "amulet"] },
+  butility: { bases: BARB_BASES, slots: ["helm", "amulet"] },
+  bultimate: { bases: BARB_BASES, slots: ["helm", "amulet"] },
   basic: { bases: [], slots: [] },
 };
 /** v1.9: can a skill tree roll on this item base? (`slot` is the base's slot: "helm", "amulet", ...) */
@@ -178,6 +201,7 @@ export const CLASS_TABS: Record<HeroClass, Tab[]> = {
   amazon: ["bow", "passive", "javelin", "basic"],
   sorceress: ["fire", "cold", "lightning", "basic"],
   wizard: ["wbasic", "wcombat", "wutility", "wultimate"],
+  berserker: ["bbasic", "bcombat", "butility", "bultimate"],
 };
 /** v1.0: basic attacks (no points needed) that can go on a skill button or the main attack button */
 export const BASIC_IDS = ["basic_attack", "basic_throw", "basic_shoot"] as const;
@@ -701,7 +725,7 @@ export const SKILLS: SkillDef[] = [
   }),
 ];
 
-SKILLS.splice(SKILLS.findIndex((s) => s.tab === "basic"), 0, ...SORC_SKILLS, ...WIZ_SKILLS);
+SKILLS.splice(SKILLS.findIndex((s) => s.tab === "basic"), 0, ...SORC_SKILLS, ...WIZ_SKILLS, ...BZK_SKILLS);
 
 export const SKILL_BY_ID: Record<string, SkillDef> = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
 

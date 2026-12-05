@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest";
 import { craftAffix, skillPoolFor } from "../src/data/affixes";
 import { BASE_BY_ID, CLASS_DROP_WEIGHTS, ITEM_BASES, type Item, dropWeight, makeItem } from "../src/data/items";
 import { GAME_VERSION, PATCH_NOTES } from "../src/data/patchNotes";
-import { CLASS_TABS, HERO_CLASSES, SKILLS, SKILL_BY_ID } from "../src/data/skills";
+import { CLASS_TABS, rollClasses, SKILLS, SKILL_BY_ID } from "../src/data/skills";
+// v1.39: the classes whose +skills roll on anyone's loot (the Berserker's only roll on loot a Berserker finds)
+const HERO_CLASSES = rollClasses();
 import { SORC_SKILLS, spellBase } from "../src/data/sorc";
 import { CLASS_DEF, CLASS_WEAPONS, Game, type GameEvents, type Monster, NO_DUAL_MSG, mainAtkOk } from "../src/game";
 import { DAMAGE_SPELLS, spellDps } from "../src/spells";

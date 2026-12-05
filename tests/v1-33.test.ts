@@ -62,7 +62,8 @@ describe("v1.33 release", () => {
 
 describe("v1.33 Wizard panel is display-only and Wizard-only", () => {
   it("the new panel markup is gated to the Wizard; other classes still use the tree grid", () => {
-    expect(uiSrc).toMatch(/if \(p\.cls === "wizard"\) return this\.wizardSkillsHtml\(\)/);
+    // v1.39: the tiered panel follows the class's gates (Wizard and Berserker); classic classes have none
+    expect(uiSrc).toMatch(/if \(CLASS_SKILL_GATES\[p\.cls\]\?\.modExtra\) return this\.wizardSkillsHtml\(\)/);
     expect(uiSrc).toMatch(/class="wpanel"/);
     expect(uiSrc).toMatch(/data-act="selmod"/);
     expect(uiSrc).toMatch(/class="wtree /);

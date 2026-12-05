@@ -1471,8 +1471,8 @@ body.portrait #rotate {
 }
 .hclasses {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
 }
 .hcls {
   flex-direction: column;
@@ -1493,7 +1493,19 @@ body.portrait #rotate {
 }
 .hcls small {
   font-size: 10px;
-  line-height: 1.25;
+  line-height: 1.2;
+}
+/* v1.39: five classes in one row on a landscape phone */
+.hclasses .hcls {
+  padding: 4px 4px 6px;
+  gap: 4px;
+}
+.hclasses .hcls b {
+  font-size: 15px;
+}
+.hclasses .hcls img {
+  width: 44px;
+  height: 64px;
 }
 .hname {
   display: flex;
@@ -2077,6 +2089,9 @@ body.portrait #rotate {
 .wmod.fire .ico { border-color: var(--w-fire); color: var(--w-fire); }
 .wmod.light .ico { border-color: var(--w-light); color: var(--w-light); }
 .wmod.cold .ico { border-color: var(--w-cold); color: var(--w-cold); }
+/* v1.39: Berserker modifiers (no element): ember red */
+.wmod.rage .ico { border-color: #e2501e; color: #ff7a3a; }
+.wmod.rage.live .ico { box-shadow: 0 0 8px rgba(255, 90, 30, 0.55), inset 0 -2px 4px #000; }
 .wmod.live .ico {
   background: radial-gradient(circle at 38% 32%, #3a2a16, #1a1008 70%);
   box-shadow: 0 0 8px rgba(255, 160, 60, 0.45), inset 0 -2px 4px #000;
@@ -2128,5 +2143,6 @@ body.portrait #rotate {
 .kind-tag.fire { color: var(--w-fire); }
 .kind-tag.light { color: var(--w-light); }
 .kind-tag.cold { color: var(--w-cold); }
+.kind-tag.rage { color: #ff7a3a; }
 .sreq.bad { color: #ff5a4a; }
 .mod.arcane-regen { color: #d98cff; }

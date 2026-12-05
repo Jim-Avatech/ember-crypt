@@ -284,11 +284,14 @@ export const QUALITY_LABEL: Record<Quality, string> = { normal: "Normal", magic:
  * v1.6: three classes (the Sorceress's battle staff and wand join), built by the same rule; v1.25 adds the Wizard
  * with the same caster weapons, and the orb leans to caster classes against the shield (the shield slot keeps its total weight).
  */
-export const CLASS_WEAPON_BASES: Record<"barbarian" | "amazon" | "sorceress" | "wizard", string[]> = {
+export const CLASS_WEAPON_BASES: Record<"barbarian" | "amazon" | "sorceress" | "wizard" | "berserker", string[]> = {
   barbarian: ["sword", "axe", "mace", "great_sword"],
   amazon: ["javelin", "spear", "short_bow", "long_bow"],
   sorceress: ["battle_staff", "wand"],
   wizard: ["battle_staff", "wand"],
+  // v1.39: the Berserker leans to the Barbarian's melee weapons (and the shield); listed once per base, so no other
+  // class's weights change
+  berserker: ["sword", "axe", "mace", "great_sword"],
 };
 export const CLASS_LEAN = 0.4;
 function leanWeights(cls: keyof typeof CLASS_WEAPON_BASES): Record<string, number> {
@@ -320,11 +323,12 @@ function leanWeights(cls: keyof typeof CLASS_WEAPON_BASES): Record<string, numbe
   }
   return out;
 }
-export const CLASS_DROP_WEIGHTS: Record<"barbarian" | "amazon" | "sorceress" | "wizard", Record<string, number>> = {
+export const CLASS_DROP_WEIGHTS: Record<"barbarian" | "amazon" | "sorceress" | "wizard" | "berserker", Record<string, number>> = {
   barbarian: leanWeights("barbarian"),
   amazon: leanWeights("amazon"),
   sorceress: leanWeights("sorceress"),
   wizard: leanWeights("wizard"),
+  berserker: leanWeights("berserker"),
 };
 export const dropWeight = (b: ItemBase, cls?: string): number => (cls ? CLASS_DROP_WEIGHTS[cls as "amazon"]?.[b.id] : undefined) ?? b.weight;
 

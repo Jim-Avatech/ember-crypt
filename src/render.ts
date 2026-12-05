@@ -17,6 +17,7 @@ import { groundSprite, goldSprite } from "./sprites/items";
 import { type Anim, FRAMES, type Look, dirOf, getFrame, heroModel, lookKey, spriteTop } from "./sprites/puppet";
 import type { Spell } from "./spells";
 import * as T from "./sprites/tiles";
+import { berserkerLookOn, drawBerserkerBehind, drawBerserkerFront } from "./berserkerLook";
 
 /** v1.4: how Brann the Runesmith looks (a smith's mace as his hammer, mail, gloves and boots) */
 const CRAFTER_LOOK: Look = (() => {
@@ -458,11 +459,17 @@ export class Renderer {
       ctx.lineJoin = "round";
       ctx.lineCap = "round";
       const bz = z.bold ? 1.7 : 1;
-      for (const [w, c] of [
-        [8 * bz, z.bold ? `rgba(90,200,255,${(0.45 * k).toFixed(2)})` : `rgba(80,130,255,${(0.35 * k).toFixed(2)})`],
-        [4 * bz, `rgba(170,225,255,${(0.9 * k).toFixed(2)})`],
-        [2 * bz, `rgba(255,255,255,${k.toFixed(2)})`],
-      ] as const) {
+      // v1.39: Berserker Chain Blades draw blood red, Dust Devils sandy
+      const layers: (readonly [number, string])[] = z.tint === "blood"
+        ? [[7, `rgba(120,0,0,${(0.5 * k).toFixed(2)})`], [3.5, `rgba(230,40,30,${(0.95 * k).toFixed(2)})`], [1.5, `rgba(255,200,170,${k.toFixed(2)})`]]
+        : z.tint === "dust"
+          ? [[8, `rgba(150,120,80,${(0.35 * k).toFixed(2)})`], [4, `rgba(210,180,130,${(0.7 * k).toFixed(2)})`], [1.5, `rgba(255,240,210,${(0.8 * k).toFixed(2)})`]]
+          : [
+            [8 * bz, z.bold ? `rgba(90,200,255,${(0.45 * k).toFixed(2)})` : `rgba(80,130,255,${(0.35 * k).toFixed(2)})`],
+            [4 * bz, `rgba(170,225,255,${(0.9 * k).toFixed(2)})`],
+            [2 * bz, `rgba(255,255,255,${k.toFixed(2)})`],
+          ];
+      for (const [w, c] of layers) {
         ctx.strokeStyle = c;
         ctx.lineWidth = w;
         ctx.beginPath();
@@ -902,6 +909,15 @@ export class Renderer {
       line(-9, 5, "#a8743e", 1.6);
       line(5, 9, "#d8dde6", 2.4);
       line(-9, -6, "#5a3a1e", 2);
+    } else if (q.skill === "bzk_frenzy") {
+      // v1.39 Throwing Frenzy: the hero's own weapon spins through the air with an ember trail
+      const a = q.t * 24;
+      ctx.globalAlpha = 0.55;
+      line(-14, 0, "#ff5a1a", 3);
+      ctx.globalAlpha = 1;
+      [dx, dy] = [Math.cos(a), Math.sin(a) * 0.7];
+      line(-6, 6, "#d8dde6", 2.2);
+      line(-6, -2, "#7a5230", 2.4);
     } else if (q.cls === "throwing_axe") {
       const a = q.t * 22;
       [dx, dy] = [Math.cos(a), Math.sin(a) * 0.7];
@@ -972,7 +988,7 @@ export class Renderer {
     if (a?.type === "whirl") return { anim: a.hand % 2 ? "atk1" : "atk0", f: 3 }; // blade held out while spinning
     if (a?.type === "leap") return { anim: "leap", f: Math.min(2, Math.floor((a.t / a.dur) * 3)) };
     if (game.recall) return { anim: "cry", f: Math.min(3, Math.floor((game.recall.t / game.recall.dur) * 6)) };
-    if (a?.type === "cry") return { anim: p.cls === "barbarian" ? "cry" : "cast", f: Math.min(3, Math.floor((a.t / a.dur) * 4)) };
+    if (a?.type === "cry") return { anim: heroModel(p.cls) === "barb" ? "cry" : "cast", f: Math.min(3, Math.floor((a.t / a.dur) * 4)) };
     if (a?.type === "spell") return { anim: "cast", f: Math.min(3, Math.floor((a.t / a.dur) * 4)) };
     if (p.moving) return { anim: "walk", f: Math.floor((p.walkPhase / (Math.PI * 2)) * 8) };
     return { anim: "idle", f: Math.floor(game.time * 3) };
@@ -993,7 +1009,11 @@ export class Renderer {
       const k = Math.min(1, rc.t / rc.dur);
       this.drawPortal(this.ctx, p.x - 0.55, p.y - 0.55, game.time, 0.3 + 0.7 * k);
     }
+    // v1.39: the Berserker's rage look wraps the normal puppet (behind it, then on top)
+    const rage = berserkerLookOn(game);
+    if (rage) drawBerserkerBehind({ ctx: this.ctx, game, sx, sy, sy0, ax: fr.ax, ay: fr.ay, sprite: fr.c, anim, frame: f });
     this.ctx.drawImage(fr.c, sx - fr.ax, sy - fr.ay);
+    if (rage) drawBerserkerFront({ ctx: this.ctx, game, sx, sy, sy0, ax: fr.ax, ay: fr.ay, sprite: fr.c, anim, frame: f });
     if (rc) {
       // blue sparks spiralling up
       for (let i = 0; i < 10; i++) {
@@ -1009,8 +1029,10 @@ export class Renderer {
     if (a?.type === "whirl" && !p.dead) {
       for (let i = 0; i < 4; i++) {
         const ang = a.spin - i * 0.45;
-        ctx.strokeStyle = `rgba(240,240,255,${(0.95 - i * 0.22).toFixed(2)})`;
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = rage
+          ? `rgba(255,${i === 0 ? 220 : 70},${i === 0 ? 80 : 10},${(0.95 - i * 0.18).toFixed(2)})`
+          : `rgba(240,240,255,${(0.95 - i * 0.22).toFixed(2)})`;
+        ctx.lineWidth = rage ? 3 : 2;
         ctx.beginPath();
         ctx.ellipse(sx, sy0 - 12, 24, 11, 0, ang, ang + 1.4);
         ctx.stroke();

@@ -36,6 +36,9 @@ export const ELEM_ICON: Record<"fire" | "light" | "cold", string> = {
   cold: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 2v20M4.2 6.2l15.6 11.6M4.2 17.8 19.8 6.2M12 5.2l-2-1.6M12 5.2l2-1.6M12 18.8l-2 1.6M12 18.8l2 1.6M6.2 7.6l-2.2.2M6.2 7.6l.6 2.1M17.8 7.6l2.2.2M17.8 7.6l-.6 2.1M6.2 16.4l-2.2-.2M6.2 16.4l.6-2.1M17.8 16.4l2.2-.2M17.8 16.4l-.6-2.1"/></svg>',
 };
 
+/** v1.39: the icon for a modifier with no element (the Berserker's): a flame-tipped axe head */
+export const RAGE_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 3h2v18h-2z"/><path d="M13 4c4.5.3 7.5 3 7.5 6.5S17.5 16.7 13 17z"/><path d="M11 5.5C8 6 5.5 8 5.5 10.5S8 15 11 15.5z" opacity=".75"/></svg>';
+
 export const pct = (k: number) => Math.round(k * 100);
 export const pcts = (k: number) => `${pct(k)}%`;
 

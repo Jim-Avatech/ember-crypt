@@ -6,7 +6,7 @@ import {
   isBow, isThrowing, offBlocked, itemDamage, itemDefense, itemName, itemPrice, itemReqs, qualityOf, sellPrice,
 } from "./data/items";
 import type { SaveData } from "./game";
-import { CLASS_NAME, CLASS_TABS, MAX_SKILL_LVL, SKILLS, SKILL_BY_ID, skillForMod, skillUnlockLevel, modUnlockLevel, treeUnlockLevel, SKILL_SLOTS, type Tab, TAB_NAMES, isBasic } from "./data/skills";
+import { CLASS_NAME, CLASS_SKILL_GATES, CLASS_TABS, MAX_SKILL_LVL, SKILLS, SKILL_BY_ID, skillForMod, skillUnlockLevel, modUnlockLevel, treeUnlockLevel, SKILL_SLOTS, type Tab, TAB_NAMES, isBasic } from "./data/skills";
 import { NO_DUAL_MSG, AMAZON_SPEED, BUYBACK_MAX, CLASS_DEF, fmtDps, RESPEC_FREE, respecCost, resourceRegenPerSec, SPELL_LEECH_PCT, type Game, type Stats, VENDOR_H, VENDOR_W, xpForLevel } from "./game";
 import { Input } from "./input";
 import { GRID_H, GRID_W, POT_STACK, STASH_H, STASH_W, overlapping, potQty, sizeOf } from "./inventory";
@@ -18,7 +18,7 @@ import { ACTS, ARTIFACTS, LEVELS_PER_ACT, SANCTUM_FLOOR, actDef, actOf, firstFlo
 import { MONSTERS } from "./data/monsters";
 import { SPELL_ELEM, SORC_IDS, casterSpellDmg } from "./data/sorc";
 import { SPELL_K, type SorcHost, masteryPct, spellDamageText } from "./spells";
-import { ELEM_ICON, ELEM_WORD, modsInUnlockOrder, modNext, modNow, skillNext, skillNow } from "./data/wizardPanel";
+import { ELEM_ICON, ELEM_WORD, RAGE_ICON, modsInUnlockOrder, modNext, modNow, skillNext, skillNow } from "./data/wizardPanel";
 
 const artUrl = new Map<string, string>();
 /** data: URL of an artifact icon (cached). */
@@ -1744,7 +1744,8 @@ export class Ui {
   private skillsHtml() {
     const g = this.game();
     const p = g.player;
-    if (p.cls === "wizard") return this.wizardSkillsHtml();
+    // v1.39: every class with Wizard-style gating (Wizard, Berserker) uses the tiered panel
+    if (CLASS_SKILL_GATES[p.cls]?.modExtra) return this.wizardSkillsHtml();
     // v1.0: your class's three trees plus the basic attacks
     const myTabs = CLASS_TABS[p.cls];
     if (!myTabs.includes(this.skillTab)) {
@@ -1920,7 +1921,7 @@ export class Ui {
       this.selSkill = SKILLS.find((s) => s.tab === this.skillTab)!.id;
       this.selMod = null;
     }
-    const tabNames: Record<string, string> = { wbasic: "Basic", wcombat: "Combat", wutility: "Utility", wultimate: "Ultimates" };
+    const tabNames: Record<string, string> = { wbasic: "Basic", wcombat: "Combat", wutility: "Utility", wultimate: "Ultimates", bbasic: "Basic", bcombat: "Combat", butility: "Utility", bultimate: "Ultimates" };
     const tabIndex = myTabs.indexOf(this.skillTab);
     const pageEdge = tabIndex <= 0 ? "edge-first" : tabIndex >= myTabs.length - 1 ? "edge-last" : "edge-mid";
     const tabs = myTabs
@@ -1953,8 +1954,8 @@ export class Ui {
             const canM = g.canLearnMod(s.id, m.id);
             const on = this.selSkill === s.id && this.selMod === m.id;
             const rank = ml ? `<span class="sl">${ml}</span>` : "";
-            return `<button type="button" class="wmod ${m.elem ?? ""} ${mLocked ? "locked" : ""} ${live ? "live" : ""} ${canM.ok && !live ? "can" : ""} ${on ? "on" : ""}" data-act="selmod" data-skill="${s.id}" data-mod="${m.id}">
-              <span class="ico">${ELEM_ICON[m.elem ?? "fire"]}${rank}</span>
+            return `<button type="button" class="wmod ${m.elem ?? "rage"} ${mLocked ? "locked" : ""} ${live ? "live" : ""} ${canM.ok && !live ? "can" : ""} ${on ? "on" : ""}" data-act="selmod" data-skill="${s.id}" data-mod="${m.id}">
+              <span class="ico">${m.elem ? ELEM_ICON[m.elem] : RAGE_ICON}${rank}</span>
               <span class="nm">${esc(m.name)}</span>
               <span class="meta">Lv ${need}</span>
             </button>`;
@@ -1980,12 +1981,15 @@ export class Ui {
       const live = g.modOn(s.id, selMod.id);
       const canM = g.canLearnMod(s.id, selMod.id);
       const why = canM.ok ? "" : (canM.why ?? "");
-      const now = modNow(selMod.id, Math.max(1, ml), g.skillLevel(s.id));
-      const next = modNext(selMod.id, ml, g.skillLevel(s.id));
+      // v1.39: modifiers without Wizard panel copy (the Berserker's) show their own effect text, now and at the next rank
+      const sl1 = Math.max(1, g.skillLevel(s.id));
+      const now = modNow(selMod.id, Math.max(1, ml), g.skillLevel(s.id)) || (selMod.effect?.(Math.max(1, ml), sl1) ?? "");
+      const nextTxt = ml > 0 ? selMod.effect?.(ml + 1, sl1) : undefined;
+      const next = modNext(selMod.id, ml, g.skillLevel(s.id)) || (nextTxt && nextTxt !== now ? `Next rank: ${nextTxt}` : "");
       const elem = selMod.elem ?? "fire";
       detail = `
         <div class="dscroll">
-          <div class="iname"><span class="kind-tag ${elem}">${ELEM_WORD[elem]}</span>${esc(selMod.name)}</div>
+          <div class="iname"><span class="kind-tag ${selMod.elem ? elem : "rage"}">${selMod.elem ? ELEM_WORD[elem] : "Rage"}</span>${esc(selMod.name)}</div>
           <div class="itype">Modifier of ${esc(s.name)} · ${live ? `Active · Level ${ml}` : ml ? `Level ${ml}` : "Not learned"}</div>
           <div class="sblurb">${esc(selMod.blurb)}</div>
           ${ml ? `<div class="seff">Now: ${esc(now)}</div>` : `<div class="seff">At rank 1: ${esc(now)}</div>`}
@@ -2004,8 +2008,9 @@ export class Ui {
       const can = g.canLearn(s.id);
       const cap = p.level >= s.reqLvl && Math.min(MAX_SKILL_LVL, 1 + p.level - s.reqLvl) < MAX_SKILL_LVL ? ` (cap ${1 + p.level - s.reqLvl} at your level)` : "";
       const res = s.implemented && s.resCost ? ` · ${g.resourceName()} ${s.resCost(Math.max(1, lvl))}` : s.implemented && s.resGain ? ` · +${s.resGain(Math.max(1, lvl))} ${g.resourceName()} on hit` : "";
-      const now = skillNow(s.id, Math.max(1, lvl));
-      const next = skillNext(s.id, lvl);
+      const now = skillNow(s.id, Math.max(1, lvl)) || (s.effect?.(Math.max(1, lvl)) ?? "");
+      const nextTxt = s.effect && lvl > 0 && lvl < MAX_SKILL_LVL ? s.effect(lvl + 1) : "";
+      const next = skillNext(s.id, lvl) || (nextTxt && nextTxt !== now ? `Next level: ${nextTxt}` : "");
       const onMain = p.mainAtk === s.id;
       const mainBtn = s.kind === "active" && s.implemented && (lvl || isBasic(s.id)) ? `<button class="slotb mainb ${onMain ? "on" : ""}" data-act="mainatk" data-id="${onMain ? "" : s.id}" aria-label="Main attack button">⚔${onMain ? " ✓" : ""}</button>` : "";
       const slotBtns =

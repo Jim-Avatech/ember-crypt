@@ -5,7 +5,7 @@
  * names only build magic item names ("Jagged Axe of the Fox") and never decide what rolls.
  */
 import { BASE_BY_ID, SORC_ITEM_BASES, type Item, type Mod, type Quality, type StatKey, makeItem, rollBase } from "./items";
-import { CLASS_NAME, CLASS_TABS, HERO_CLASSES, type HeroClass, SKILLS, SKILL_BY_ID, TAB_NAMES, type Tab, treeFitsBase, classUsesMana } from "./skills";
+import { CLASS_NAME, CLASS_TABS, HERO_CLASSES, type HeroClass, SKILLS, SKILL_BY_ID, TAB_NAMES, type Tab, treeFitsBase, classUsesMana, FINDER_ONLY_CLASSES, rollClasses } from "./skills";
 
 export type Cat = "weapon" | "armor" | "helm" | "shield" | "orb" | "gloves" | "boots" | "belt" | "ring" | "amulet";
 type Range = [StatKey, number, number];
@@ -134,13 +134,14 @@ type Rng = () => number;
 const ri = (r: Rng, a: number, b: number) => a + Math.floor(r() * (b - a + 1));
 
 /** +skill rolls: any class skill (v1.0: Amazon skills too, so the loot pool stays the same for every class) */
-const SKILLABLE = () => SKILLS.filter((s) => s.implemented && s.cls !== "any").map((s) => s.id);
+const SKILLABLE = () => SKILLS.filter((s) => s.implemented && s.cls !== "any" && !FINDER_ONLY_CLASSES.has(s.cls)).map((s) => s.id);
 /** v1.1: share of amulet +skill rolls that pick a skill of the finder's class (the rest pick any class). */
 export const AMULET_OWN_CLASS = 0.7;
 /** v1.9: does a skill tree fit this item base (the TREE_FIT rule every "+skill" roll follows)? */
 const fits = (tab: Tab, baseId: string) => treeFitsBase(tab, baseId, BASE_BY_ID[baseId]?.slot);
 /** v1.9: the classes that have at least one tree that fits this item base */
-export const classesFor = (baseId: string): HeroClass[] => HERO_CLASSES.filter((c) => CLASS_TABS[c].some((t) => fits(t, baseId)));
+/** v1.39: `finder`: the hero class that found or crafts it (a finder-only class only counts for its own heroes) */
+export const classesFor = (baseId: string, finder?: string): HeroClass[] => rollClasses(finder).filter((c) => CLASS_TABS[c].some((t) => fits(t, baseId)));
 /**
  * v1.1, v1.9: which skills a single "+N to [Skill]" roll may pick: skills of trees that fit the item (TREE_FIT): bows
  * only Bow & Crossbow, javelins and spears only Javelin & Spear, Barbarian
@@ -149,14 +150,14 @@ export const classesFor = (baseId: string): HeroClass[] => HERO_CLASSES.filter((
  */
 export function skillPoolFor(baseId: string, r: Rng = Math.random, cls?: string): string[] {
   const ok = (f: (s: (typeof SKILLS)[number]) => boolean) => SKILLS.filter((s) => s.implemented && s.cls !== "any" && fits(s.tab, baseId) && f(s)).map((s) => s.id);
-  const cs = classesFor(baseId);
+  const cs = classesFor(baseId, cls);
   if (!cs.length) return SKILLABLE();
   if (cs.length === 1) return ok((s) => s.cls === cs[0]);
   if (cls && r() < AMULET_OWN_CLASS) {
     const mine = ok((s) => s.cls === cls);
     if (mine.length) return mine;
   }
-  return ok(() => true);
+  return ok((s) => (cs as string[]).includes(s.cls));
 }
 
 /**
@@ -165,8 +166,11 @@ export function skillPoolFor(baseId: string, r: Rng = Math.random, cls?: string)
  * Barbarian); on items that fit several (helms since v1.21, amulets) mostly the finder's class (AMULET_OWN_CLASS), else any of them.
  */
 export function itemClassFor(baseId: string, r: Rng = Math.random, cls?: string): HeroClass {
-  const cs = classesFor(baseId);
-  if (!cs.length) return HERO_CLASSES[Math.floor(r() * HERO_CLASSES.length)];
+  const cs = classesFor(baseId, cls);
+  if (!cs.length) {
+    const all = rollClasses(cls);
+    return all[Math.floor(r() * all.length)];
+  }
   if (cs.length === 1) return cs[0];
   if (cls && cs.includes(cls as HeroClass) && r() < AMULET_OWN_CLASS) return cls as HeroClass;
   return cs[Math.floor(r() * cs.length)];
@@ -263,7 +267,8 @@ export function rollMore(cat: Cat, ilvl: number, n: number, existing: Mod[], r: 
         const ids = skillPool ? skillPool() : SKILLABLE();
         m.sk = ids[Math.floor(r() * ids.length)];
       } else if (s === "clsk" || s === "tabsk") {
-        const c = ctx.cls ? ctx.cls() : HERO_CLASSES[Math.floor(r() * HERO_CLASSES.length)];
+        const rc = rollClasses();
+        const c = ctx.cls ? ctx.cls() : rc[Math.floor(r() * rc.length)];
         if (s === "clsk") m.sk = c;
         else {
           // v1.9: only a tree that fits the item (a javelin never rolls +Bow & Crossbow)

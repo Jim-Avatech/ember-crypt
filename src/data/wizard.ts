@@ -6,27 +6,27 @@
  */
 import { SPELL_NORM, fireBoltK, iceBoltChill, iceBoltK } from "./sorc";
 import type { SkillDef, SkillModDef } from "./skills";
+import { ARCANE, resourceHitGain } from "./resources";
 
 /** a skill's multiple of the shared spell base: k at level 1, +g of that per level after (same curve as Sorceress spells) */
 export const spellGrow = (k: number, g: number) => (l: number) => Math.max(0, (k / SPELL_NORM) * (1 + g * (Math.max(1, l) - 1)));
 
-export const RES_NAME = "Arcane";
-export const RES_MAX = 100;
-export const RES_COLOR = "#d450ff";
+// v1.39: the Arcane numbers live in the shared class resource config (data/resources.ts), like the Berserker's Fury
+export const RES_NAME = ARCANE.name;
+export const RES_MAX = ARCANE.max;
+export const RES_COLOR = ARCANE.color;
 /** v1.38: Arcane comes from hits, not casts. The first enemy a Basic cast hits gives BASIC_GAIN; each further enemy that same cast hits gives BASIC_EXTRA; one cast gives at most BASIC_CAP. A miss gives nothing; burns, patches and other lingering effects give nothing. */
-export const BASIC_GAIN = 20;
-export const BASIC_EXTRA = 5;
-export const BASIC_CAP = 30;
+export const BASIC_GAIN = ARCANE.firstHit;
+export const BASIC_EXTRA = ARCANE.extraHit;
+export const BASIC_CAP = ARCANE.castCap;
 /** the Arcane the n-th (1-based) distinct enemy hit of one Basic cast gives, with the per-cast cap applied */
 export function basicHitGain(n: number): number {
-  if (!(n >= 1)) return 0;
-  const total = (k: number) => (k < 1 ? 0 : Math.min(BASIC_CAP, BASIC_GAIN + BASIC_EXTRA * (k - 1)));
-  return total(n) - total(n - 1);
+  return resourceHitGain(ARCANE, n);
 }
 /** the ids of the Basic skills whose hits build Arcane (Combat, Utility, Ultimates and the Familiar never do) */
 export const ARCANE_BASICS = new Set(["wiz_ember_bolt", "wiz_spark", "wiz_frost_bolt"]);
 /** Combat spender cost (was Arcane Burst's cost in v1.25) */
-export const COMBAT_COST = 50;
+export const COMBAT_COST = ARCANE.combatCost;
 export const BURST_COST = COMBAT_COST;
 
 /** Ember Bolt matches Sorceress Fire Bolt (same multiple, no Fire Mastery in this shell) */
@@ -114,10 +114,10 @@ export const WIZ_MOD_REMAP: Record<string, string> = {
 };
 
 /** v1.29 ultimates: a few seconds, no cooldown reduction */
-export const WIZ_ULT_CD = 5;
+export const WIZ_ULT_CD = ARCANE.ultCooldown;
 export const famK = (l: number) => emberBoltK(l) * 0.55;
 /** v1.34: Utility durations ×3 (were 8 + 0.25/lvl, 6 + 0.15/lvl, 6 + 0.15/lvl) */
-export const WIZ_UTIL_DUR_MUL = 3;
+export const WIZ_UTIL_DUR_MUL = ARCANE.utilDurMul;
 export const famDur = (l: number) => WIZ_UTIL_DUR_MUL * (8 + 0.25 * Math.max(1, l));
 export const FAM_RATE = 0.9;
 export const wardAbsorb = (l: number) => Math.min(45, 22 + Math.max(1, l));

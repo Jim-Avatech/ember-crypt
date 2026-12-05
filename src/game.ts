@@ -23,7 +23,7 @@ import {
   iceArrowFreeze, immolationDmg, immolationDps, immolationDur, impaleAR, impaleDmg, innerSightDef, innerSightDur, jabAR, jabDmg, lightningBoltDmg,
   lightningStrikeDmg, lightningStrikeHits, magicArrowDmg, multiShotArrows, multiShotPer, strafeDur, penetrateAR, pierceChance, plagueDps, poisonJavDps,
   powerStrikeLight, slowMissilesDur, strafeArrows, strafeDmg, valkDmg, valkLife,
-  modOnSkill, skillForMod, classUsesMana, skillUnlockLevel, modUnlockLevel,
+  modOnSkill, skillForMod, classUsesMana, skillUnlockLevel, modUnlockLevel, type SkillDef,
 } from "./data/skills";
 import { type BagEntry, STASH_H, STASH_W, addItem, addPotions, findSpot, fits, moveItem, potQty, POT_STACK, sizeOf, stackPotions, takeOnePotion } from "./inventory";
 import { type Level, type Room, bfs, entranceStairs, exitStairs, generateLevel, generateTown, idx, isFloor, lineOfSight, TOWN_DUMMY, TOWN_DUMMY_PACK } from "./map";
@@ -31,6 +31,8 @@ import { Rng, chance, rand, randInt } from "./rng";
 import type { MetricCtx } from "./telemetry";
 import { FCR_CAP, SORC_IDS, type SpellBaseParts, castTimeFor, spellBaseParts, warmthRegen } from "./data/sorc";
 import { WIZ_IDS, WIZ_MOD_REMAP } from "./data/wizard";
+import { ARCANE, FURY, type ClassResourceDef, resourceHitGain } from "./data/resources";
+import * as BZ from "./data/berserker";
 import { DAMAGE_SPELLS, TIMED_SB_BUFFS, type SorcBuffs, type SorcHost, type Spell, castSorc, spellDps, enchantBonus, sorcBlock, sorcDefPct, sorcOnHurt, updateSorc } from "./spells";
 
 /** v0.9.1 drop rates: a normal monster drops an item 8.5% of the time (was 17%); a champion has a 50% chance of one item (was always 1). */
@@ -48,6 +50,7 @@ export const CLASS_WEAPONS: Record<HeroClass, string[]> = {
   amazon: ["javelin", "spear", "short_bow", "long_bow"],
   sorceress: ["battle_staff", "wand"],
   wizard: ["battle_staff", "wand"],
+  berserker: ["sword", "axe", "mace", "great_sword"],
 };
 /** v1.1: every equipment slot, in a fixed order (for the usable-gear cache) */
 const EQUIP_ORDER: EquipSlot[] = ["main", "off", "head", "chest", "gloves", "boots", "belt", "ring1", "ring2", "amulet"];
@@ -190,10 +193,13 @@ export interface Stats {
 }
 
 export type Action =
-  | { type: "swing"; skill: string | null; t: number; dur: number; hitAt: number[]; hands: number[]; hitsDone: number; target: Monster | null }
-  | { type: "leap"; skill: string; t: number; dur: number; fx: number; fy: number; tx: number; ty: number; target: Monster | null }
+  /** v1.39 `bz`: the distinct enemies this Berserker Basic cast has hit (for Fury on hit; shared by all of its swings) */
+  | { type: "swing"; skill: string | null; t: number; dur: number; hitAt: number[]; hands: number[]; hitsDone: number; target: Monster | null; bz?: number[] }
+  /** v1.39 `free`: a Berserker Second Leap (it can't give another) */
+  | { type: "leap"; skill: string; t: number; dur: number; fx: number; fy: number; tx: number; ty: number; target: Monster | null; free?: boolean }
   | { type: "cry"; t: number; dur: number }
-  | { type: "whirl"; t: number; dur: number; dx: number; dy: number; tick: number; hand: number; spin: number }
+  /** v1.39 `skill`: the Berserker's Whirlwind (the classic Barbarian's has none) */
+  | { type: "whirl"; t: number; dur: number; dx: number; dy: number; tick: number; hand: number; spin: number; skill?: string }
   | { type: "throw"; skill: string | null; t: number; dur: number; releaseAt: number[]; hands: number[]; done: number; target: Monster | null }
   /** v1.6: a Sorceress spell (it goes off partway through the cast) */
   | { type: "spell"; skill: string; t: number; dur: number; done: boolean }
@@ -215,6 +221,9 @@ export interface Projectile {
   skill: string | null;
   /** item class, for the sprite */
   cls: string;
+  /** v1.39 Throwing Frenzy: the cast's hit list (Fury on hit) and its damage share */
+  bz?: number[];
+  bzMul?: number;
   t: number;
   /** v1.0: what flies (thrown weapon by default), its element color, monsters already hit (piercing) */
   kind?: "weapon" | "arrow" | "bolt" | "cbolt";
@@ -257,6 +266,8 @@ export interface Patch {
 
 /** v1.0: a lightning arc drawn for a moment (Lightning Strike, Lightning Fury). */
 export interface Zap {
+  /** v1.39: Berserker chains and dust devils draw in blood red / dust instead of lightning blue */
+  tint?: "blood" | "dust";
   /** v1.36: Frost Orb Storm zaps draw wider, icy-white bolts with an impact flash. */
   bold?: boolean;
   pts: { x: number; y: number }[];
@@ -339,6 +350,8 @@ export interface Player {
   buffs: { shout: number; bo: number; conc: number; bers: number; bcmd: number; slowm?: number };
   /** v1.6 Sorceress buffs (cold armor, Energy Shield, Enchant, Thunder Storm, Blaze) */
   sb?: SorcBuffs;
+  /** v1.39 Berserker timers (seconds left): War Shout, Iron Skin, Unbridled Wrath, the Second Leap window */
+  bz?: BzBuffs;
   flash: number;
   z: number;
   moveTarget: GroundItem | null;
@@ -447,7 +460,18 @@ export interface Monster {
   /** v1.31: leftover burn damage under 1, carried to the next tick so low-rate burns still land */
   burnCarry?: number;
   sight?: { t: number; def: number };
+  /** v1.39: shared bleed (physical damage over time; any skill or class can call applyBleed) */
+  bleed?: { t: number; dps: number };
+  bleedTick?: number;
+  bleedCarry?: number;
+  /** v1.39: game time until which a stunned champion/unique/boss can't be stunned again (same windows as freeze) */
+  stunImmuneUntil?: number;
 }
+
+/** v1.39 Berserker buff timers (seconds left) */
+export interface BzBuffs { shout: number; iron: number; wrath: number; leap2: number; demorT?: number }
+/** v1.39 Berserker ground effects: Earthquake (stays where cast) and Chain Blades (follows the hero) */
+export interface BzZone { k: "quake" | "chains"; x: number; y: number; t: number; life: number; tick: number; lvl: number; pulses: number }
 
 /** Seconds between two potions of the same kind (v0.8). */
 export const POTION_CD = 1.5;
@@ -753,7 +777,7 @@ export const MANA_REGEN_SECS = 45;
 /** v1.34: passive resource regen per second for `gearMana` points of +mana (0 with no gear: no base regen) */
 export const resourceRegenPerSec = (gearMana: number, mult = 1): number => (gearMana / MANA_REGEN_SECS) * mult;
 
-export const CLASS_DEF: Record<HeroClass, { stats: Stats; life: number; lifePerVit: number; mana: number; manaPerEne: number; lifePerLvl?: number; manaPerLvl?: number; manaRegen?: number; resource?: { name: string; max: number; color: string } }> = {
+export const CLASS_DEF: Record<HeroClass, { stats: Stats; life: number; lifePerVit: number; mana: number; manaPerEne: number; lifePerLvl?: number; manaPerLvl?: number; manaRegen?: number; resource?: ClassResourceDef }> = {
   barbarian: { stats: BASE_STATS, life: 55, lifePerVit: 4, mana: 10, manaPerEne: 1.5 },
   amazon: { stats: { str: 20, dex: 25, vit: 20, ene: 15 }, life: 50, lifePerVit: 3, mana: 15, manaPerEne: 1.5 },
   // v1.6: D2 Sorceress: 10 Str, 25 Dex, 10 Vit, 35 Energy; 40 life (+1 a level, +2 per Vitality), 35 mana (+2 a level,
@@ -761,7 +785,9 @@ export const CLASS_DEF: Record<HeroClass, { stats: Stats; life: number; lifePerV
   sorceress: { stats: { str: 10, dex: 25, vit: 10, ene: 35 }, life: 40, lifePerVit: 2, mana: 35, manaPerEne: 2, lifePerLvl: 1, manaPerLvl: 2, manaRegen: 2 },
   // v1.25: Wizard is a frail caster like the Sorceress (same starting stats and life). Skills use a build-and-spend
   // Arcane bar, not mana, so Energy still feeds spell damage but not a mana pool.
-  wizard: { stats: { str: 10, dex: 25, vit: 10, ene: 35 }, life: 40, lifePerVit: 2, mana: 10, manaPerEne: 0, lifePerLvl: 1, manaPerLvl: 0, resource: { name: "Arcane", max: 100, color: "#d450ff" } },
+  wizard: { stats: { str: 10, dex: 25, vit: 10, ene: 35 }, life: 40, lifePerVit: 2, mana: 10, manaPerEne: 0, lifePerLvl: 1, manaPerLvl: 0, resource: ARCANE },
+  // v1.39: the Berserker starts like the Barbarian (same stats and life growth) but fights with Fury, not mana
+  berserker: { stats: BASE_STATS, life: 55, lifePerVit: 4, mana: 10, manaPerEne: 0, manaPerLvl: 0, resource: FURY },
 };
 export const isHeroClass = (c: unknown): c is HeroClass => (HERO_CLASSES as string[]).includes(c as string);
 
@@ -943,7 +969,9 @@ export function mainAtkOk(id: unknown, cls: HeroClass): id is string {
  * that keeps attacking normally, so a held button never burns mana re-casting a buff.
  */
 export const ONCE_PER_PRESS = new Set(["leap", "howl", "find_potion", "taunt", "shout", "find_item", "battle_cry", "battle_orders", "grim_ward", "war_cry", "battle_command", "inner_sight", "slow_missiles", "decoy", "valkyrie",
-  "blaze", "enchant", "frozen_armor", "shiver_armor", "chilling_armor", "thunder_storm", "energy_shield", "teleport"]);
+  "blaze", "enchant", "frozen_armor", "shiver_armor", "chilling_armor", "thunder_storm", "energy_shield", "teleport",
+  // v1.39 Berserker: free buffs and the leap fire once per press
+  "bzk_war_shout", "bzk_iron_skin", "bzk_leap"]);
 /**
  * v1.3 freeze resistance by monster tier: base share of a freeze (and half of it for chill) shaved off, plus
  * FREEZE_RES_PER_FLOOR per floor past the first for everything but normal monsters, capped at FREEZE_RES_CAP; and how
@@ -1394,6 +1422,12 @@ export class Game {
       this.player.equip.belt = makeItem("belt", 1);
       addItem(this.player.bag, makeItem("wand", 1));
       this.player.mpPots = 0;
+    } else if (cls === "berserker") {
+      // v1.39: the Barbarian's starting gear; no mana potions (Fury is not mana)
+      this.player.equip.main = makeItem("axe", 1);
+      this.player.equip.chest = makeItem("armor", 1);
+      this.player.equip.belt = makeItem("belt", 1);
+      this.player.mpPots = 0;
     } else if (cls === "amazon") {
       // D2 Amazon: javelins and a buckler; a short bow and a quiver wait in the bag
       this.player.equip.main = makeItem("javelin", 1);
@@ -1639,6 +1673,8 @@ export class Game {
     p.buffs = { shout: 0, bo: 0, conc: 0, bers: 0, bcmd: 0, slowm: 0 };
     this.castLvl.clear();
     p.sb = {};
+    if (p.bz) p.bz = { shout: 0, iron: 0, wrath: 0, leap2: 0 };
+    this.bzZones = [];
     this.spells = [];
     p.frenzy = { stacks: 0, t: 0, decay: 0 };
     this.patches = [];
@@ -1741,6 +1777,7 @@ export class Game {
     this.wards = [];
     this.patches = [];
     this.zaps = [];
+    this.bzZones = [];
     this.allies = [];
     this.stairs = null;
     this.flowFrom = -1;
@@ -2070,6 +2107,8 @@ export class Game {
     if (p.buffs.shout > 0) defPct += shoutDef(this.buffLevel("shout") || 1);
     if (p.buffs.conc > 0) defPct += concDef(this.buffLevel("concentrate") || 1);
     if (p.sb) defPct += sorcDefPct(this as unknown as SorcHost);
+    const bzd = this.bzDefense();
+    defPct += bzd.def;
     const stam = stamLife(this.skillLevel("increased_stamina"));
     const boMul = p.buffs.bo > 0 ? 1 + boPct(this.buffLevel("battle_orders") || 1) / 100 : 1;
     const cd = CLASS_DEF[p.cls] ?? CLASS_DEF.barbarian;
@@ -2079,12 +2118,16 @@ export class Game {
     const resMax = cd.resource ? cd.resource.max + g("mana") : 0;
     const resRegen = cd.resource ? resourceRegenPerSec(g("mana"), cd.manaRegen ?? 1) : 0;
     const fl = this.skillLevel("frenzy");
+    // v1.39: the Berserker's Frenzy stacks the same way (its own per-stack speed); Unbridled Wrath adds attack speed
+    const bfl = fl ? 0 : this.skillLevel("bzk_frenzy");
+    const perStack = fl ? frenzyIas(fl) : bfl ? BZ.bzFrenzyIas(bfl) : 0;
+    const perMove = fl ? frenzyMove(fl) : bfl ? BZ.bzFrenzyIas(bfl) : 0;
     const gearIas = Math.min(60, g("ias"));
-    const ias = (fl ? (p.frenzy.stacks * frenzyIas(fl)) / 100 : 0) + gearIas / 100;
-    const move = fl ? (p.frenzy.stacks * frenzyMove(fl)) / 100 : 0;
+    const ias = (p.frenzy.stacks * perStack) / 100 + gearIas / 100 + (p.bz && p.bz.wrath > 0 ? BZ.WRATH_IAS / 100 : 0);
+    const move = (p.frenzy.stacks * perMove) / 100;
     const frw = g("frw");
     const m = hands[0];
-    const all = g("ares") + natRes(this.skillLevel("natural_resistance"));
+    const all = g("ares") + natRes(this.skillLevel("natural_resistance")) + bzd.res;
     const cap = (v: number) => Math.min(75, v);
     const bd = this.basicDps(hands, ias);
     return {
@@ -2159,6 +2202,13 @@ export class Game {
     add("concentrate", "Concentrate", p.buffs.conc, "buff");
     add("berserk", "Berserk: no defense", p.buffs.bers, "buff");
     add("slow_missiles", "Slow Missiles", p.buffs.slowm ?? 0, "buff");
+    // v1.39 Berserker
+    if (p.bz) {
+      add("bzk_war_shout", "War Shout", p.bz.shout, "buff");
+      add("bzk_iron_skin", "Iron Skin", p.bz.iron, "buff");
+      add("bzk_wrath", "Unbridled Wrath", p.bz.wrath, "buff");
+      add("bzk_leap", "Second Leap", p.bz.leap2, "buff");
+    }
     add("decoy", "Decoy", this.allies.reduce((a, al) => (al.kind === "decoy" ? Math.max(a, al.life - al.t) : a), 0), "buff");
     add("grim_ward", "Grim Ward", this.wards.reduce((a, w) => Math.max(a, w.life - w.t), 0), "buff");
     add("inner_sight", "Inner Sight", most((m) => m.sight?.t ?? 0), "debuff");
@@ -2424,6 +2474,8 @@ export class Game {
     this.updatePatches(dt);
     this.updatePoison(dt);
     this.updateBurn(dt);
+    this.updateBleed(dt);
+    if (this.player.bz || this.bzZones.length) this.updateBerserker(dt, d);
     if (this.allies.length) this.updateAllies(dt);
     this.updateShots(dt, d);
     this.updateNovas(dt, d);
@@ -3368,10 +3420,15 @@ export class Game {
       hands = [0];
       dur = d.hands[0].speed * 1.5;
       hitAt = [0.62];
-    } else if (skill && TWO_HIT.has(skill)) {
-      // one hit with each weapon when dual wielding, otherwise two with the main hand
+    } else if (skill === "bzk_hammer") {
+      // v1.39 Hammer of the Ancients: a slow, heavy slam
+      hands = [0];
+      dur = d.hands[0].speed * 1.35;
+      hitAt = [0.6];
+    } else if (skill && (TWO_HIT.has(skill) || skill === "bzk_frenzy" || (skill === "bzk_cleave" && this.modOn(skill, "bzk_cleave_double")))) {
+      // one hit with each weapon when dual wielding, otherwise two with the main hand (two-handers included)
       hands = d.dual ? [0, 1] : [0, 0];
-      dur = ((d.hands[hands[0]].speed + d.hands[hands[1]].speed) / 2) * (skill === "frenzy" ? 0.9 : 1.05);
+      dur = ((d.hands[hands[0]].speed + d.hands[hands[1]].speed) / 2) * (skill === "frenzy" || skill === "bzk_frenzy" ? 0.9 : 1.05);
     } else {
       const h = d.dual ? p.nextHand % 2 : 0;
       hands = [h];
@@ -3498,7 +3555,7 @@ export class Game {
     this.player.resource = Math.min(this.resourceMax(), Math.max(0, (this.player.resource ?? 0) + n));
   }
   /** Elemental (non-weapon) damage: always hits; cold can slow or freeze. */
-  elemHit(m: Monster, dmg: number, elem: Elem, o: { chill?: number; freeze?: number; quiet?: boolean; noLeech?: boolean; burn?: boolean } = {}) {
+  elemHit(m: Monster, dmg: number, elem: Elem, o: { chill?: number; freeze?: number; quiet?: boolean; noLeech?: boolean; burn?: boolean; bleed?: boolean } = {}) {
     if (m.state === "dead") return;
     if (m.state === "idle") this.aggroPack(m);
     const n = Math.max(1, Math.round(dmg * this.takenMul(m, elem)));
@@ -3509,8 +3566,8 @@ export class Game {
     m.lastHurt = this.time;
     if (m.dummy) this.dummyHit(m, n);
     this.chillOrFreeze(m, o.chill, o.freeze);
-    const col = o.burn ? "#ff6a18" : ELEM_COLOR[elem];
-    const size = o.burn ? 16 : o.quiet ? 11 : 14;
+    const col = o.burn ? "#ff6a18" : o.bleed ? "#e0283a" : ELEM_COLOR[elem];
+    const size = o.burn ? 16 : o.bleed ? 14 : o.quiet ? 11 : 14;
     this.floatAt(m.x, m.y, `${n}`, col, size, o.burn ? 1.25 : 1);
     if (!o.quiet || o.burn) for (let i = 0; i < (o.burn ? 3 : 4); i++) this.spark(m.x, m.y, col, o.burn ? 2.2 : 2.5);
     if (m.hp <= 0) this.kill(m);
@@ -3619,6 +3676,599 @@ export class Game {
       if (dmg >= 1) this.elemHit(m, dmg, "poison", { quiet: true });
     }
   }
+  // ------------------------------------------------------------------ v1.39 shared monster effects
+  /**
+   * v1.39: stun through the shared crowd-control resist (the same tiers and windows as a freeze): normal monsters
+   * take the full stun; champions, uniques and level bosses take it shortened by their freeze resistance and then
+   * can't be stunned again for a moment; act bosses are never stunned. Returns the seconds applied.
+   */
+  applyStun(m: Monster, t: number): number {
+    if (m.state === "dead" || !(t > 0)) return 0;
+    const tier = freezeTier(m.def.rank, m.elite);
+    if (tier === "final") return 0;
+    let tt = t;
+    if (tier !== "normal") {
+      if ((m.stunImmuneUntil ?? -1) > this.time) return 0;
+      tt = t * (1 - this.freezeRes(m));
+      m.stunImmuneUntil = this.time + tt + FREEZE_IMMUNE[tier];
+    }
+    m.stunT = Math.max(m.stunT, tt);
+    if (m.state === "idle") this.aggroPack(m);
+    if (m.state === "attack") {
+      m.state = "chase";
+      m.atkT = Math.max(m.atkT, 0.4);
+    }
+    return tt;
+  }
+  /** v1.39: how much of a pull or shove a monster takes: all (normal), less by freeze resistance (elites, level bosses), none (act bosses) */
+  ccShare(m: Monster): number {
+    const tier = freezeTier(m.def.rank, m.elite);
+    return tier === "final" ? 0 : tier === "normal" ? 1 : 1 - this.freezeRes(m);
+  }
+  /** v1.39: drag a monster toward (x, y), stopping at its edge. Returns the distance it will slide. */
+  applyPull(m: Monster, x: number, y: number, share = 1): number {
+    if (m.state === "dead" || m.dummy) return 0;
+    const dx = x - m.x;
+    const dy = y - m.y;
+    const dist = Math.hypot(dx, dy);
+    const want = Math.max(0, dist - (m.def.radius + this.player.r + 0.15)) * share * this.ccShare(m);
+    if (want <= 0.01) return 0;
+    // knockback speed decays as e^(−9t), so a start speed of 9·d slides d
+    m.kx = (dx / dist) * want * 9;
+    m.ky = (dy / dist) * want * 9;
+    if (m.state === "idle") this.aggroPack(m);
+    return want;
+  }
+  /** v1.39: shove a monster away from (x, y); bosses barely move (the same rank rule as a weapon knockback) and elites resist */
+  applyKnock(m: Monster, x: number, y: number, power: number): number {
+    if (m.state === "dead" || power <= 0) return 0;
+    const dx = m.x - x;
+    const dy = m.y - y;
+    const l = Math.hypot(dx, dy) || 1;
+    const k = power * (m.def.rank === "final" ? 0.12 : m.def.rank === "boss" ? 0.3 : 1) * (m.def.rank === "normal" ? 1 - this.freezeRes(m) : 1);
+    m.kx += (dx / l) * k;
+    m.ky += (dy / l) * k;
+    if (m.state === "attack" && k > 3) m.state = "chase";
+    return k;
+  }
+  /**
+   * v1.39: a bleed on a monster (physical damage over time). Shared, like applyBurn: one status, the stronger rate
+   * is kept and the timer refreshed. Bleeds never build Fury or Arcane and never leech.
+   */
+  applyBleed(m: Monster, dps: number, t = BZ.BLEED_T) {
+    if (m.state === "dead" || !(dps > 0)) return;
+    const cur = m.bleed;
+    if (cur && cur.t > 0) {
+      cur.t = Math.max(cur.t, t);
+      cur.dps = Math.max(cur.dps, dps);
+    } else m.bleed = { t, dps };
+    m.bleedTick ??= BURN_TICK;
+  }
+  private updateBleed(dt: number) {
+    for (const m of this.monsters) {
+      if (!m.bleed) continue;
+      if (m.bleed.t <= 0 || m.state === "dead") {
+        m.bleed = undefined;
+        m.bleedCarry = undefined;
+        continue;
+      }
+      m.bleedTick = (m.bleedTick ?? BURN_TICK) - dt;
+      if (m.bleedTick > 0) continue;
+      m.bleedTick += BURN_TICK;
+      const step = Math.min(BURN_TICK, m.bleed.t);
+      m.bleed.t -= BURN_TICK;
+      m.bleedCarry = (m.bleedCarry ?? 0) + m.bleed.dps * step;
+      const n = Math.floor(m.bleedCarry);
+      if (n >= 1) {
+        m.bleedCarry -= n;
+        this.elemHit(m, n, "phys", { noLeech: true, bleed: true });
+      }
+      if ((m.state as string) !== "dead" && m.bleed && m.bleed.t <= 0) {
+        if ((m.bleedCarry ?? 0) >= 0.5) this.elemHit(m, Math.max(1, Math.round(m.bleedCarry!)), "phys", { noLeech: true, bleed: true });
+        m.bleed = undefined;
+        m.bleedCarry = undefined;
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------ v1.39 class resource on hit (shared)
+  /** v1.39: the class resource config (Wizard Arcane, Berserker Fury), or null for a mana class */
+  resourceDef(): ClassResourceDef | null {
+    return CLASS_DEF[this.player.cls]?.resource ?? null;
+  }
+  /** v1.39: everything that scales resource gains (Fury Surge ×1.5 while War Shout is up) */
+  resourceGainMul(): number {
+    const b = this.player.bz;
+    return b && b.shout > 0 && this.modOn("bzk_war_shout", "bzk_shout_surge") ? BZ.FURY_SURGE_MUL : 1;
+  }
+  /** v1.39: a Basic cast hit `m`: the n-th distinct enemy of that cast adds its share of the class resource */
+  resourceOnHit(list: number[] | undefined, m: Monster) {
+    const cfg = this.resourceDef();
+    if (!list || !cfg || list.includes(m.id)) return;
+    list.push(m.id);
+    this.gainResource(resourceHitGain(cfg, list.length, this.resourceGainMul()));
+  }
+
+  // ------------------------------------------------------------------ v1.39 Berserker
+  private bzState(): BzBuffs {
+    return (this.player.bz ??= { shout: 0, iron: 0, wrath: 0, leap2: 0 });
+  }
+  /** the hit list of the Basic swing being resolved (set by runAction) */
+  private bzCast: number[] | undefined;
+  /** which hit of the swing is resolving (0 = first) */
+  private bzHitIdx = 0;
+  /** Berserker ground effects (Earthquake, Chain Blades) */
+  bzZones: BzZone[] = [];
+  /** damage multiplier from the Berserker's own buffs (War Shout, Unbridled Wrath); 1 for every other class */
+  bzOutMul(): number {
+    const b = this.player.bz;
+    if (!b) return 1;
+    let k = 1;
+    if (b.shout > 0) k *= 1 + (BZ.shoutPct(this.buffLevel("bzk_war_shout") || this.skillLevel("bzk_war_shout") || 1) + (this.modOn("bzk_war_shout", "bzk_shout_rally") ? BZ.rallyPct(this.modLevel("bzk_war_shout")) : 0)) / 100;
+    if (b.wrath > 0) k *= 1 + (BZ.wrathDmg(this.buffLevel("bzk_wrath") || this.skillLevel("bzk_wrath") || 1) + (this.modOn("bzk_wrath", "bzk_wrath_rage") ? BZ.ragePct(this.modLevel("bzk_wrath")) : 0)) / 100;
+    return k;
+  }
+  /** Iron Skin: extra defense % and all-resist while it lasts */
+  bzDefense(): { def: number; res: number } {
+    const b = this.player.bz;
+    if (!b || !(b.iron > 0)) return { def: 0, res: 0 };
+    const l = this.buffLevel("bzk_iron_skin") || this.skillLevel("bzk_iron_skin") || 1;
+    const hard = this.modOn("bzk_iron_skin", "bzk_iron_hard") ? this.modLevel("bzk_iron_skin") : 0;
+    return { def: BZ.ironDef(l) + (hard ? BZ.hardenedDef(hard) : 0), res: BZ.ironRes(l) + (hard ? BZ.hardenedRes(hard) : 0) };
+  }
+  /** a hit landed on the Berserker: Unyielding, Unstoppable, Spiked Skin. Returns the damage that reaches life. */
+  private bzOnHurt(dmg: number, how: "melee" | "missile" | "area", from: Monster | undefined, d: Derived): number {
+    const p = this.player;
+    const b = p.bz;
+    if (!b) return dmg;
+    if (b.iron > 0 && this.modOn("bzk_iron_skin", "bzk_iron_unyield") && dmg > d.maxHp * BZ.UNYIELDING_OVER) dmg *= 1 - BZ.unyieldingPct(this.modLevel("bzk_iron_skin")) / 100;
+    if (b.wrath > 0 && this.modOn("bzk_wrath", "bzk_wrath_unstop")) {
+      dmg *= 1 - BZ.unstoppablePct(this.modLevel("bzk_wrath")) / 100;
+      p.chillT = 0;
+    }
+    if (b.iron > 0 && how === "melee" && from && from.state !== "dead" && this.modOn("bzk_iron_skin", "bzk_iron_spiked")) {
+      const back = dmg * (BZ.spikedPct(this.modLevel("bzk_iron_skin")) / 100);
+      if (back >= 1) this.elemHit(from, back, "phys", { noLeech: true, quiet: true });
+    }
+    return Math.max(1, Math.round(dmg));
+  }
+  /** the Berserker's skills: Basics swing (Fury on hit), Combat spends Fury, Utility is free, Ultimates cool down */
+  private castBerserker(id: string, s: SkillDef, lvl: number, d: Derived): boolean {
+    const p = this.player;
+    if ((this.sorcCd[id] ?? 0) > this.time) return false; // on cooldown: quietly wait (holding the button recasts when ready)
+    const b = this.bzState();
+    const free = id === "bzk_leap" && b.leap2 > 0;
+    const cost = free ? 0 : s.resCost?.(lvl) ?? 0;
+    if (cost > 0 && (p.resource ?? 0) < cost) {
+      this.floatAt(p.x, p.y, `Not enough ${this.resourceName()}`, this.resourceColor(), 13);
+      this.events.sound("nomana");
+      return false;
+    }
+    const pay = () => {
+      if (cost > 0) p.resource = Math.max(0, Math.min(this.resourceMax(), (p.resource ?? 0) - cost));
+    };
+    const cool = () => {
+      if (s.cool) this.sorcCd[id] = this.time + s.cool;
+    };
+    const lastSwing = () => {
+      const a = p.action;
+      if (a && a.type === "swing") a.bz = [];
+    };
+    switch (id) {
+      case "bzk_bash":
+      case "bzk_cleave":
+        this.startSwing(id, d, true);
+        lastSwing();
+        return true;
+      case "bzk_frenzy": {
+        this.startSwing(id, d, true);
+        lastSwing();
+        if (this.modOn(id, "bzk_frenzy_throw")) {
+          const a = p.action;
+          const t = this.nearestMonster(BZ.THROW_RANGE);
+          if (a && a.type === "swing" && t) {
+            a.target = t;
+            const l = Math.hypot(t.x - p.x, t.y - p.y) || 1;
+            p.fx = (t.x - p.x) / l;
+            p.fy = (t.y - p.y) / l;
+          }
+        }
+        return true;
+      }
+      case "bzk_hammer":
+        pay();
+        this.startSwing(id, d, true);
+        return true;
+      case "bzk_whirlwind": {
+        pay();
+        const dir = this.moveDir.active ? this.moveDir : { x: p.fx, y: p.fy };
+        const extra = this.modOn(id, "bzk_ww_endless") ? BZ.endlessDur(this.modLevel(id)) : 0;
+        p.action = { type: "whirl", t: 0, dur: BZ.BZ_WW_DUR + extra, dx: dir.x, dy: dir.y, tick: 0, hand: 0, spin: Math.atan2(p.fy, p.fx), skill: id };
+        p.moveTarget = null;
+        this.events.sound("swing");
+        return true;
+      }
+      case "bzk_leap": {
+        let tx = p.x;
+        let ty = p.y;
+        let target: Monster | null = null;
+        const ray = (dx: number, dy: number, range: number) => {
+          for (let t = 0; t <= range; t += 0.1) {
+            const nx = p.x + dx * t;
+            const ny = p.y + dy * t;
+            if (this.blocked(nx, ny, p.r)) break;
+            tx = nx;
+            ty = ny;
+          }
+          p.fx = dx;
+          p.fy = dy;
+        };
+        if (this.moveDir.active) ray(this.moveDir.x, this.moveDir.y, BZ.LEAP_RANGE); // in or out: where the stick points
+        else {
+          target = this.nearestMonster(BZ.LEAP_RANGE + 1);
+          if (target) {
+            const dx = target.x - p.x;
+            const dy = target.y - p.y;
+            const l = Math.hypot(dx, dy) || 1;
+            ray(dx / l, dy / l, Math.max(0, l - (target.def.radius + p.r + 0.2)));
+          } else ray(p.fx, p.fy, BZ.LEAP_RANGE * 0.6);
+        }
+        pay();
+        if (free) b.leap2 = 0;
+        p.action = { type: "leap", skill: id, t: 0, dur: BZ.LEAP_DUR, fx: p.x, fy: p.y, tx, ty, target, free };
+        p.moveTarget = null;
+        this.events.sound("leap");
+        return true;
+      }
+      case "bzk_war_shout": {
+        const l = this.noteCast(id, lvl);
+        b.shout = BZ.shoutDur(l) + (this.modOn(id, "bzk_shout_surge") ? BZ.surgeExtra(this.modLevel(id)) : 0);
+        b.demorT = 0;
+        this.rings.push({ x: p.x, y: p.y, t: 0, life: 0.6, radius: 4, color: "rgba(255,110,60," });
+        p.action = { type: "cry", t: 0, dur: 0.4 };
+        this.floatAt(p.x, p.y, this.modOn(id, "bzk_shout_surge") ? "Fury Surge!" : `Damage +${BZ.shoutPct(l)}%`, "#ff9a5a", 14);
+        this.events.sound("shout");
+        this.events.changed();
+        return true;
+      }
+      case "bzk_iron_skin": {
+        const l = this.noteCast(id, lvl);
+        b.iron = BZ.ironDur(l);
+        this.rings.push({ x: p.x, y: p.y, t: 0, life: 0.5, radius: 1.6, color: "rgba(200,200,215," });
+        for (let i = 0; i < 12; i++) this.spark(p.x, p.y, "#c8ccd8", 2.4);
+        p.action = { type: "cry", t: 0, dur: 0.35 };
+        this.events.sound("shout");
+        this.events.changed();
+        return true;
+      }
+      case "bzk_stomp": {
+        cool();
+        this.bzStomp(lvl, d);
+        p.action = { type: "cry", t: 0, dur: 0.35 };
+        return true;
+      }
+      case "bzk_quake": {
+        cool();
+        const r = BZ.QUAKE_R + (this.modOn(id, "bzk_quake_fissure") ? BZ.fissuresR(this.modLevel(id)) : 0);
+        this.bzZones.push({ k: "quake", x: p.x, y: p.y, t: 0, life: BZ.QUAKE_DUR, tick: 0, lvl, pulses: 0 });
+        this.rings.push({ x: p.x, y: p.y, t: 0, life: 0.6, radius: r, color: "rgba(200,120,60,", full: true });
+        p.action = { type: "cry", t: 0, dur: 0.4 };
+        this.events.sound("land");
+        this.events.shake(6);
+        return true;
+      }
+      case "bzk_wrath": {
+        cool();
+        const l = this.noteCast(id, lvl);
+        b.wrath = BZ.wrathDur(l);
+        this.rings.push({ x: p.x, y: p.y, t: 0, life: 0.7, radius: 2.4, color: "rgba(255,80,20,", full: true });
+        for (let i = 0; i < 24; i++) this.spark(p.x, p.y, i % 2 ? "#ff5a18" : "#ffd36a", 3.5);
+        this.floatAt(p.x, p.y, "Unbridled Wrath!", "#ff6a28", 16);
+        p.action = { type: "cry", t: 0, dur: 0.4 };
+        this.events.sound("howl");
+        this.events.shake(5);
+        this.events.changed();
+        return true;
+      }
+      case "bzk_chains": {
+        cool();
+        this.bzZones.push({ k: "chains", x: p.x, y: p.y, t: 0, life: BZ.CHAINS_DUR, tick: 0, lvl, pulses: 0 });
+        p.action = { type: "cry", t: 0, dur: 0.3 };
+        this.events.sound("swing");
+        return true;
+      }
+    }
+    return false;
+  }
+  /** a Berserker melee swing landed its hit (`idx`: which hit of the swing) */
+  private bzMelee(skill: string, target: Monster | null, d: Derived, hand: number) {
+    const p = this.player;
+    const lvl = this.skillLevel(skill) || 1;
+    const h = d.hands[hand] ?? d.hands[0];
+    const list = this.bzCast;
+    const alive = (m: Monster) => m.state !== "dead";
+    const around = (c: { x: number; y: number }, r: number, skip?: Monster) => this.monsters.filter((m) => alive(m) && m !== skip && Math.hypot(m.x - c.x, m.y - c.y) < r + m.def.radius);
+    if (skill === "bzk_bash") {
+      if (!target) return;
+      const mul = this.modOn(skill, "bzk_bash_crush") ? BZ.crushingMul(this.modLevel(skill)) : 1;
+      if (!this.playerHit(target, h, { dmgPct: BZ.bzBashDmg(lvl), arPct: BZ.bzBashAR(lvl), knock: BZ.BZ_BASH_KNOCK, mult: mul })) return;
+      this.resourceOnHit(list, target);
+      if (this.modOn(skill, "bzk_bash_concuss")) this.applyStun(target, BZ.concussionStun(this.modLevel(skill)));
+      if (this.modOn(skill, "bzk_bash_shock")) {
+        const share = BZ.shockwavePct(this.modLevel(skill)) / 100;
+        this.rings.push({ x: target.x, y: target.y, t: 0, life: 0.35, radius: BZ.SHOCKWAVE_R, color: "rgba(255,170,90," });
+        for (const m of around(target, BZ.SHOCKWAVE_R, target)) if (this.playerHit(m, h, { dmgPct: BZ.bzBashDmg(lvl), mult: mul * share, sure: true, knock: 2 })) this.resourceOnHit(list, m);
+      }
+      return;
+    }
+    if (skill === "bzk_frenzy") {
+      const ml = this.modLevel(skill);
+      if (this.modOn(skill, "bzk_frenzy_throw")) {
+        this.bzThrow(target, d, hand, list, BZ.throwFrenzyMul(ml));
+        return;
+      }
+      if (!target) return;
+      const savage = this.modOn(skill, "bzk_frenzy_savage") ? 1 + (p.frenzy.stacks * BZ.savagePct(ml)) / 100 : 1;
+      if (!this.playerHit(target, h, { dmgPct: BZ.bzFrenzyDmg(lvl), arPct: BZ.bzFrenzyAR(lvl), knock: 1, mult: savage })) return;
+      this.bzFrenzyStack();
+      this.resourceOnHit(list, target);
+      if (this.modOn(skill, "bzk_frenzy_wide")) {
+        const share = BZ.widePct(ml) / 100;
+        for (const m of around(target, BZ.WIDE_R, target)) if (this.playerHit(m, h, { dmgPct: BZ.bzFrenzyDmg(lvl), mult: savage * share, sure: true, knock: 1 })) this.resourceOnHit(list, m);
+      }
+      return;
+    }
+    if (skill === "bzk_cleave") {
+      const ml = this.modLevel(skill);
+      const circle = this.modOn(skill, "bzk_cleave_circle");
+      const reach = this.handReach(d, hand) + (circle ? BZ.fullCircleReach(ml) : 0.3);
+      const second = this.bzHitIdx > 0 && this.modOn(skill, "bzk_cleave_double");
+      const mult = second ? BZ.doubleCleavePct(ml) / 100 : 1;
+      const hits = this.monsters.filter((m) => {
+        if (!alive(m)) return false;
+        const dx = m.x - p.x;
+        const dy = m.y - p.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > meleeHitDist(reach, m.def.radius, p.r)) return false;
+        return circle || (dx * p.fx + dy * p.fy) / (dist || 1) > -0.1 || dist < m.def.radius + p.r + 0.1;
+      });
+      this.bzArc(reach, circle);
+      for (const m of hits) {
+        if (!this.playerHit(m, h, { dmgPct: BZ.bzCleaveDmg(lvl), arPct: BZ.bzCleaveAR(lvl), knock: 2, mult })) continue;
+        this.resourceOnHit(list, m);
+        if (this.modOn(skill, "bzk_cleave_bleed")) this.applyBleed(m, (this.lastHitDmg * BZ.bleedCleavePct(ml)) / 100 / BZ.BLEED_T);
+      }
+      return;
+    }
+    if (skill === "bzk_hammer") {
+      const ml = this.modLevel(skill);
+      const earth = this.modOn(skill, "bzk_hammer_earth");
+      const r = BZ.HAMMER_R + (earth ? BZ.earthbreakerR(ml) : 0);
+      const mult = earth ? BZ.earthbreakerMul(ml) : 1;
+      const c = { x: p.x + p.fx * BZ.HAMMER_AHEAD, y: p.y + p.fy * BZ.HAMMER_AHEAD };
+      this.rings.push({ x: c.x, y: c.y, t: 0, life: 0.45, radius: r, color: "rgba(255,150,60,", full: true });
+      for (let i = 0; i < 18; i++) this.spark(c.x + rand(-r, r) * 0.5, c.y + rand(-r, r) * 0.5, i % 2 ? "#8a6a4a" : "#ff8a3a", 3);
+      this.events.shake(7);
+      this.events.sound("land");
+      for (const m of around(c, r)) {
+        if (!this.playerHit(m, h, { dmgPct: BZ.hammerDmg(lvl), arPct: 50, knock: 3, mult })) continue;
+        if (this.modOn(skill, "bzk_hammer_stagger")) this.applyStun(m, BZ.staggerStun(ml));
+      }
+      if (this.modOn(skill, "bzk_hammer_after")) {
+        const share = BZ.aftershockPct(ml) / 100;
+        for (let s2 = 0.6; s2 <= BZ.AFTERSHOCK_LEN; s2 += 0.6) this.spark(c.x + p.fx * s2, c.y + p.fy * s2, "#ff9a4a", 2.5);
+        for (const m of this.monsters) {
+          if (!alive(m)) continue;
+          const ox = m.x - c.x;
+          const oy = m.y - c.y;
+          const along = ox * p.fx + oy * p.fy;
+          const side = Math.abs(ox * p.fy - oy * p.fx);
+          if (along > 0 && along <= BZ.AFTERSHOCK_LEN && side < 0.6 + m.def.radius) this.playerHit(m, h, { dmgPct: BZ.hammerDmg(lvl), mult: mult * share, sure: true, knock: 1.5 });
+        }
+      }
+    }
+  }
+  /** shared Frenzy stacks (the same stacks the classic Frenzy uses) */
+  private bzFrenzyStack() {
+    const p = this.player;
+    p.frenzy.stacks = Math.min(FRENZY_MAX_STACKS, p.frenzy.stacks + 1);
+    p.frenzy.t = FRENZY_HOLD;
+    p.frenzy.decay = 0;
+    this.noteCast("bzk_frenzy");
+  }
+  /** a quick arc of sparks in front (or all around) for Cleave */
+  private bzArc(reach: number, circle: boolean) {
+    const p = this.player;
+    const base = Math.atan2(p.fy, p.fx);
+    const n = circle ? 16 : 8;
+    for (let i = 0; i < n; i++) {
+      const a = circle ? (i / n) * Math.PI * 2 : base + (i / (n - 1) - 0.5) * 2.2;
+      this.spark(p.x + Math.cos(a) * reach * 0.9, p.y + Math.sin(a) * reach * 0.9, i % 2 ? "#ffd0a0" : "#ff6a3a", 2);
+    }
+  }
+  /** Throwing Frenzy: throw the weapon in this hand (any weapon) at the target; it is back in your hand at once */
+  private bzThrow(target: Monster | null, d: Derived, hand: number, list: number[] | undefined, mul: number) {
+    const p = this.player;
+    const t = target && target.state !== "dead" ? target : this.nearestMonster(BZ.THROW_RANGE);
+    let ax = p.fx;
+    let ay = p.fy;
+    if (t) {
+      const l = Math.hypot(t.x - p.x, t.y - p.y) || 1;
+      ax = (t.x - p.x) / l;
+      ay = (t.y - p.y) / l;
+    }
+    const h = d.hands[hand] ?? d.hands[0];
+    const it = h.slot ? p.equip[h.slot] : undefined;
+    this.projectiles.push({
+      x: p.x + ax * 0.4, y: p.y + ay * 0.4, vx: ax * 14, vy: ay * 14, dist: 0, range: BZ.THROW_RANGE + 0.5,
+      hand: h, handIdx: hand, skill: "bzk_frenzy", cls: it?.baseId ?? "throwing_knife", t: 0, kind: "weapon", hits: [], trail: 0, bz: list, bzMul: mul,
+    });
+    this.hitLog.push({ hand, skill: "bzk_frenzy", t: this.time });
+  }
+  /** a Throwing Frenzy weapon hit a monster (it stops there) */
+  private bzProjHit(q: Projectile, m: Monster) {
+    const lvl = this.skillLevel("bzk_frenzy") || 1;
+    const ml = this.modLevel("bzk_frenzy");
+    const savage = this.modOn("bzk_frenzy", "bzk_frenzy_savage") ? 1 + (this.player.frenzy.stacks * BZ.savagePct(ml)) / 100 : 1;
+    if (!this.playerHit(m, q.hand, { dmgPct: BZ.bzFrenzyDmg(lvl), arPct: BZ.bzFrenzyAR(lvl), knock: 1, mult: (q.bzMul ?? 1) * savage })) return;
+    this.bzFrenzyStack();
+    this.resourceOnHit(q.bz, m);
+  }
+  /** one Berserker Whirlwind tick */
+  private bzWhirlTick(a: Extract<Action, { type: "whirl" }>, d: Derived) {
+    const p = this.player;
+    const id = a.skill!;
+    const lvl = this.skillLevel(id) || 1;
+    const ml = this.modLevel(id);
+    const h = d.hands[a.hand % d.hands.length] ?? d.hands[0];
+    a.hand++;
+    const mult = this.modOn(id, "bzk_ww_endless") ? BZ.endlessMul(ml) : 1;
+    let any = false;
+    for (const m of [...this.monsters]) {
+      if (m.state === "dead" || Math.hypot(m.x - p.x, m.y - p.y) > meleeHitDist(this.longestReach(d), m.def.radius, p.r)) continue;
+      this.playerHit(m, h, { dmgPct: BZ.bzWwDmg(lvl), arPct: wwAR(lvl), knock: 1.2, mult });
+      any = true;
+    }
+    if (this.modOn(id, "bzk_ww_vortex")) {
+      const R = BZ.vortexReach(ml);
+      for (const m of this.monsters) if (m.state !== "dead" && Math.hypot(m.x - p.x, m.y - p.y) < R) this.applyPull(m, p.x, p.y, 0.5);
+    }
+    if (this.modOn(id, "bzk_ww_dust")) {
+      const near = this.monsters.filter((m) => m.state !== "dead" && Math.hypot(m.x - p.x, m.y - p.y) < BZ.DUST_R);
+      if (near.length) {
+        const m = near[Math.floor(Math.random() * near.length)];
+        this.zaps.push({ pts: [{ x: p.x, y: p.y }, { x: (p.x + m.x) / 2 + rand(-0.4, 0.4), y: (p.y + m.y) / 2 + rand(-0.4, 0.4) }, { x: m.x, y: m.y }], t: 0, life: 0.35, tint: "dust" });
+        this.playerHit(m, h, { dmgPct: BZ.bzWwDmg(lvl), mult: (mult * BZ.dustPct(ml)) / 100, sure: true, knock: 1 });
+      }
+    }
+    if (!any) this.events.sound("swing");
+  }
+  /** Leap Attack lands: one big hit in a small area (no stun), Pull, the Second Leap window */
+  private bzLand(a: Extract<Action, { type: "leap" }>, d: Derived) {
+    const p = this.player;
+    const id = a.skill;
+    const lvl = this.skillLevel(id) || 1;
+    const ml = this.modLevel(id);
+    const heavy = this.modOn(id, "bzk_leap_heavy");
+    const r = BZ.LEAP_R + (heavy ? BZ.heavyR(ml) : 0);
+    const mult = heavy ? BZ.heavyMul(ml) : 1;
+    this.rings.push({ x: p.x, y: p.y, t: 0, life: 0.45, radius: r, color: "rgba(255,140,60,", full: true });
+    for (let i = 0; i < 16; i++) this.spark(p.x, p.y, i % 2 ? "#8a7a62" : "#ff7a3a", 2.8);
+    if (this.modOn(id, "bzk_leap_pull")) {
+      const R = BZ.pullReach(ml);
+      this.rings.push({ x: p.x, y: p.y, t: 0, life: 0.5, radius: R, color: "rgba(255,90,50," });
+      for (const m of this.monsters) if (m.state !== "dead" && Math.hypot(m.x - p.x, m.y - p.y) < R) this.applyPull(m, p.x, p.y);
+    }
+    const h = d.hands[0];
+    for (const m of [...this.monsters]) {
+      if (m.state === "dead" || Math.hypot(m.x - p.x, m.y - p.y) > r + m.def.radius) continue;
+      this.playerHit(m, h, { dmgPct: BZ.bzLeapDmg(lvl), arPct: 100, knock: 3, mult });
+    }
+    if (!a.free && this.modOn(id, "bzk_leap_second")) {
+      this.bzState().leap2 = BZ.secondLeapWindow(ml);
+      this.floatAt(p.x, p.y - 0.3, "Leap again!", "#ffb070", 12);
+    }
+  }
+  /** Ground Stomp: low damage and a long stun all around (bosses and elites resist) */
+  private bzStomp(lvl: number, d: Derived) {
+    const p = this.player;
+    const id = "bzk_stomp";
+    const ml = this.modLevel(id);
+    const stun = BZ.stompStun(lvl) + (this.modOn(id, "bzk_stomp_quake") ? BZ.quakeStunExtra(ml) : 0);
+    this.rings.push({ x: p.x, y: p.y, t: 0, life: 0.5, radius: BZ.STOMP_R, color: "rgba(220,170,100,", full: true });
+    for (let i = 0; i < 20; i++) this.spark(p.x + rand(-1.5, 1.5), p.y + rand(-1.5, 1.5), "#9a8060", 3);
+    this.events.shake(6);
+    this.events.sound("land");
+    for (const m of [...this.monsters]) {
+      if (m.state === "dead" || Math.hypot(m.x - p.x, m.y - p.y) > BZ.STOMP_R + m.def.radius) continue;
+      this.playerHit(m, d.hands[0], { dmgPct: BZ.stompDmg(lvl), sure: true });
+      if ((m.state as string) === "dead") continue;
+      const got = this.applyStun(m, stun);
+      if (got > 0 && this.modOn(id, "bzk_stomp_tremor")) this.applyTaken(m, got, { all: BZ.tremorTaken(ml) / 100 });
+      if (this.modOn(id, "bzk_stomp_shock")) this.applyKnock(m, p.x, p.y, BZ.STOMP_KNOCK);
+    }
+  }
+  /** Berserker timers, Demoralizing Roar, Earthquake and Chain Blades */
+  private updateBerserker(dt: number, d: Derived) {
+    const p = this.player;
+    const b = p.bz;
+    if (b) {
+      const was = b.shout > 0 || b.iron > 0 || b.wrath > 0 || b.leap2 > 0;
+      b.shout = Math.max(0, b.shout - dt);
+      b.iron = Math.max(0, b.iron - dt);
+      b.wrath = Math.max(0, b.wrath - dt);
+      b.leap2 = Math.max(0, b.leap2 - dt);
+      if (was && !(b.shout > 0 || b.iron > 0 || b.wrath > 0 || b.leap2 > 0)) this.events.changed();
+      if (b.wrath > 0 && this.modOn("bzk_wrath", "bzk_wrath_unstop")) p.chillT = 0;
+      if (b.shout > 0 && this.modOn("bzk_war_shout", "bzk_shout_demor")) {
+        b.demorT = (b.demorT ?? 0) - dt;
+        if (b.demorT <= 0) {
+          b.demorT = 0.5;
+          const pct = BZ.demoralizePct(this.modLevel("bzk_war_shout"));
+          for (const m of this.monsters) if (m.state !== "dead" && Math.hypot(m.x - p.x, m.y - p.y) < BZ.DEMORALIZE_R) this.applyDamp(m, pct, 1.5);
+        }
+      }
+    }
+    if (!this.bzZones.length) return;
+    const h = d.hands[0];
+    for (const z of this.bzZones) {
+      z.t += dt;
+      z.tick -= dt;
+      if (z.k === "chains") {
+        z.x = p.x;
+        z.y = p.y;
+      }
+      while (z.tick <= 0 && z.t <= z.life + 1e-6) {
+        z.tick += z.k === "quake" ? BZ.QUAKE_TICK : BZ.CHAINS_TICK;
+        if (z.k === "quake") this.bzQuakePulse(z, h);
+        else this.bzChainsLash(z, h);
+        z.pulses++;
+      }
+    }
+    this.bzZones = this.bzZones.filter((z) => z.t < z.life);
+  }
+  private bzQuakePulse(z: BzZone, h: Hand) {
+    const id = "bzk_quake";
+    const ml = this.modLevel(id);
+    const r = BZ.QUAKE_R + (this.modOn(id, "bzk_quake_fissure") ? BZ.fissuresR(ml) : 0);
+    const mult = this.modOn(id, "bzk_quake_tremors") ? BZ.tremorsMul(ml) : 1;
+    const stagger = this.modOn(id, "bzk_quake_stagger");
+    this.rings.push({ x: z.x, y: z.y, t: 0, life: 0.4, radius: r, color: "rgba(190,110,50," });
+    for (let i = 0; i < 10; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const rr = Math.sqrt(Math.random()) * r;
+      this.spark(z.x + Math.cos(a) * rr, z.y + Math.sin(a) * rr, i % 3 ? "#8a6a4a" : "#ff8a3a", 2.6);
+    }
+    this.events.shake(3);
+    for (const m of [...this.monsters]) {
+      if (m.state === "dead" || Math.hypot(m.x - z.x, m.y - z.y) > r + m.def.radius) continue;
+      this.playerHit(m, h, { dmgPct: BZ.quakeDmg(z.lvl), mult, sure: true });
+      if ((m.state as string) === "dead" || !stagger) continue;
+      this.applySlow(m, BZ.QUAKE_TICK + 0.6, BZ.staggerSlow(ml) / 100);
+      if (z.pulses === 0) this.applyStun(m, BZ.STAGGER_FIRST_STUN);
+    }
+  }
+  private bzChainsLash(z: BzZone, h: Hand) {
+    const p = this.player;
+    const id = "bzk_chains";
+    const ml = this.modLevel(id);
+    const R = BZ.CHAINS_R + (this.modOn(id, "bzk_chains_long") ? BZ.longChainsR(ml) : 0);
+    const more = this.modOn(id, "bzk_chains_more");
+    const n = BZ.CHAINS_TARGETS + (more ? 1 : 0);
+    const dmgPct = BZ.chainsDmg(z.lvl) + (more ? BZ.moreBladesDmg(ml) : 0);
+    const near = this.monsters.filter((m) => m.state !== "dead" && Math.hypot(m.x - p.x, m.y - p.y) < R && lineOfSight(this.level, p.x, p.y, m.x, m.y));
+    for (let i = near.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [near[i], near[j]] = [near[j], near[i]];
+    }
+    for (const m of near.slice(0, n)) {
+      this.zaps.push({ pts: [{ x: p.x, y: p.y }, { x: (p.x + m.x) / 2 + rand(-0.3, 0.3), y: (p.y + m.y) / 2 + rand(-0.3, 0.3) }, { x: m.x, y: m.y }], t: 0, life: 0.22, tint: "blood" });
+      if (!this.playerHit(m, h, { dmgPct, sure: true, knock: 0.6 })) continue;
+      if (this.modOn(id, "bzk_chains_barbed")) this.applyBleed(m, (this.lastHitDmg * BZ.barbedPct(ml)) / 100 / BZ.BLEED_T);
+    }
+    if (!near.length && Math.random() < 0.3) this.events.sound("whiff");
+  }
+
   /**
    * v1.26: put a fire burn on a monster. Shared (any skill or class can call it). One status: the stronger
    * rate is kept and the timer is refreshed. Bosses and elites are not exempt.
@@ -3685,6 +4335,10 @@ export class Game {
   /** What a projectile does when it reaches a monster. Returns true if it keeps flying. */
   private projHit(q: Projectile, m: Monster): boolean {
     const sk = q.skill;
+    if (sk === "bzk_frenzy") {
+      this.bzProjHit(q, m);
+      return false;
+    }
     const lvl = sk ? this.skillLevel(sk) : 0;
     const avg = this.avgHit(q.hand);
     const pierce = () => chance(pierceChance(this.skillLevel("pierce")) / 100);
@@ -3903,6 +4557,8 @@ export class Game {
     const s = SKILL_BY_ID[id];
     const lvl = this.skillLevel(id);
     if (!s || !lvl || !s.implemented || s.kind !== "active") return false;
+    // v1.39: the Berserker's skills (Fury, not mana)
+    if (BZ.BZK_IDS.has(id)) return this.castBerserker(id, s, lvl, d);
     // v1.6 Sorceress: cooldowns (Meteor, Blizzard, Fire Wall, Frozen Orb, Hydra) and room to Teleport
     if (SORC_IDS.has(id) || WIZ_IDS.has(id)) {
       const why = sorcBlock(this as unknown as SorcHost, id);
@@ -4272,8 +4928,11 @@ export class Game {
     if (a.type === "swing") {
       while (a.hitsDone < a.hitAt.length && a.t >= a.hitAt[a.hitsDone] * a.dur) {
         const hand = a.hands[a.hitsDone] ?? 0;
+        this.bzCast = a.bz;
+        this.bzHitIdx = a.hitsDone;
         a.hitsDone++;
         this.resolveMelee(a.skill, a.target, d, hand);
+        this.bzCast = undefined;
       }
       if (a.t >= a.dur) p.action = null;
     } else if (a.type === "spell") {
@@ -4297,10 +4956,11 @@ export class Game {
         this.rings.push({ x: p.x, y: p.y, t: 0, life: 0.4, radius: 1.8, color: "rgba(200,170,120," });
         for (let i = 0; i < 14; i++) this.spark(p.x, p.y, "#8a7a62", 2.5);
         const lvl = this.skillLevel(a.skill);
-        if (a.skill === "leap_attack" && a.target && a.target.state !== "dead") {
+        if (BZ.BZK_IDS.has(a.skill)) this.bzLand(a, d);
+        else if (a.skill === "leap_attack" && a.target && a.target.state !== "dead") {
           this.playerHit(a.target, d.hands[0], { dmgPct: leapAttackDmg(lvl), arPct: 100, knock: 5 });
         }
-        for (const m of this.monsters) {
+        if (!BZ.BZK_IDS.has(a.skill)) for (const m of this.monsters) {
           if (m.state === "dead" || m === a.target) continue;
           const dx = m.x - p.x;
           const dy = m.y - p.y;
@@ -4328,7 +4988,10 @@ export class Game {
       p.fy = Math.sin(a.spin);
       p.moving = true;
       a.tick -= dt;
-      if (a.tick <= 0) {
+      if (a.tick <= 0 && a.skill) {
+        a.tick += BZ.BZ_WW_TICK;
+        this.bzWhirlTick(a, d);
+      } else if (a.tick <= 0) {
         a.tick += WW_TICK;
         const lvl = this.skillLevel("whirlwind");
         const h = d.hands[a.hand % d.hands.length] ?? d.hands[0];
@@ -4390,6 +5053,7 @@ export class Game {
     }
     this.hitLog.push({ hand, skill, t: this.time });
     if (this.hitLog.length > 40) this.hitLog.shift();
+    if (skill && BZ.BZK_IDS.has(skill)) return this.bzMelee(skill, target, d, hand);
     const lvl = skill ? this.skillLevel(skill) : 0;
     const h = d.hands[hand] ?? d.hands[0];
     if (skill === "fend") {
@@ -4455,15 +5119,20 @@ export class Game {
     // v1.0: elemental part (Fire/Cold/Ice Arrow, Power Strike): a share of the weapon's average hit, never doubled by crits
     const extra = o.elem ? Math.max(1, Math.round(((d.min + d.max) / 2) * (1 + d.dmgPct / 100) * (o.elem.pct / 100) * rand(0.85, 1.15))) : 0;
     // v1.2.1: a whole-hit multiplier (Multiple Shot's share of the volley), physical and elemental alike
-    const k = o.mult ?? 1;
+    // v1.39: Berserker buffs (War Shout, Unbridled Wrath; 1 for every other class) and the shared "damage taken" debuff
+    // (only Crushing Tremor sets its `all` channel, so other classes' hits are unchanged)
+    const k = (o.mult ?? 1) * this.bzOutMul() * this.takenMul(m, "phys");
     dmg = Math.max(1, Math.round(dmg * k)) + (extra ? Math.max(1, Math.round(extra * k)) : 0);
     // v1.6 Enchant: fire added to each attack
     if (p.sb?.ench) dmg += Math.round(enchantBonus(this as unknown as SorcHost) * k);
     m.hp -= dmg;
     m.flash = 1;
     m.lastHurt = this.time;
+    this.lastHitDmg = dmg;
     if (m.dummy) this.dummyHit(m, dmg);
     if (o.chill || o.freeze) this.chillOrFreeze(m, o.chill, o.freeze);
+    // v1.39 Unbridled Wrath · Bloodthirst: heal a share of the damage (never from the training dummy)
+    if (!m.dummy && p.bz && p.bz.wrath > 0 && this.modOn("bzk_wrath", "bzk_wrath_blood")) p.hp = Math.min(this.derived().maxHp, p.hp + (dmg * BZ.bloodthirstPct(this.modLevel("bzk_wrath"))) / 100);
     // life / mana leech from gear (never from the training dummy)
     const dv = this.derived();
     if (m.dummy) o = { ...o, noLeech: true };
@@ -4497,6 +5166,8 @@ export class Game {
     return true;
   }
 
+  /** v1.39: damage of the last weapon hit that landed (for bleeds that take a share of it) */
+  lastHitDmg = 0;
   private aggroPack(m: Monster) {
     for (const o of this.monsters) if (o.pack === m.pack && o.state === "idle") o.state = "chase";
   }
@@ -5080,6 +5751,7 @@ export class Game {
     }
     // v1.6 Sorceress: cold armors strike back, Energy Shield takes its share from mana
     if (p.sb) dmg = Math.round(sorcOnHurt(this as unknown as SorcHost, dmg, how, from));
+    if (p.bz) dmg = this.bzOnHurt(dmg, how, from, d);
     this.mHurt(dmg, src, from);
     p.hp -= dmg;
     p.flash = 1;
@@ -5373,7 +6045,7 @@ export class Game {
   }
   /** v1.3.2: Diablo II rule: the Barbarian dual wields one-handed weapons, the Amazon never does. */
   canDualWield(): boolean {
-    return this.player.cls === "barbarian";
+    return this.player.cls === "barbarian" || this.player.cls === "berserker";
   }
   /** v1.6: why a weapon can't go in this hero's off-hand */
   noDualMsg(): string {

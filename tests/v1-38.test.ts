@@ -48,12 +48,12 @@ function castAt(g: Game, id: string, m: Monster) {
 }
 
 describe("v1.38 release", () => {
-  it("version, patch note on top, cache v75, save version 7", () => {
-    expect(GAME_VERSION).toBe("1.38");
-    expect(PATCH_NOTES[0].version).toBe("1.38");
-    expect(PATCH_NOTES[0].notes.join(" ")).toMatch(/hit/i);
-    expect(PATCH_NOTES[0].notes.join(" ")).toMatch(/20 Arcane/);
-    expect(swSrc).toMatch(/ember-crypt-shell-v75/);
+  it("version, patch note, cache v75+, save version 7", () => {
+    expect(GAME_VERSION >= "1.38").toBe(true);
+    const n = PATCH_NOTES.find((x) => x.version === "1.38")!;
+    expect(n.notes.join(" ")).toMatch(/hit/i);
+    expect(n.notes.join(" ")).toMatch(/20 Arcane/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(7[5-9]|[89][0-9])/);
     expect(SAVE_VERSION).toBe(7);
   });
 });
