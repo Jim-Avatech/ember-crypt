@@ -35,9 +35,9 @@ beforeEach(() => { mem.clear(); save.setSlot(1); });
 
 describe("v1.52 release", () => {
   it("version, patch note on top, cache v89, save version 8", () => {
-    expect(GAME_VERSION).toBe("1.52");
-    expect(PATCH_NOTES[0].version).toBe("1.52");
-    const txt = PATCH_NOTES[0].notes.join(" ");
+    expect(Number(GAME_VERSION)).toBeGreaterThanOrEqual(1.52);
+    expect(PATCH_NOTES.some((n) => n.version === "1.52")).toBe(true);
+    const txt = PATCH_NOTES.find((n) => n.version === "1.52")!.notes.join(" ");
     expect(txt).toMatch(/tabs/i);
     expect(txt).toMatch(/Sort/);
     expect(txt).toMatch(/20, 30, 40/);

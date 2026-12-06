@@ -10,6 +10,14 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.53",
+    title: "Fix: the hero can no longer get stuck running",
+    notes: [
+      "Fixed the joystick sticking on one direction after the phone drops a touch (a system swipe, a notification, or switching apps while your thumb is down). The joystick now lets go on its own.",
+      "Your saves are untouched.",
+    ],
+  },
+  {
     version: "1.52",
     title: "Town stash tabs, and Sort buttons for your stash and backpack",
     notes: [

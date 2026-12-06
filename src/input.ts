@@ -6,6 +6,8 @@ export interface Tap {
 
 export class Input {
   joyId: number | null = null;
+  /** v1.53: what kind of pointer holds the joystick, so a touch-only safety net never lets go of a mouse drag */
+  private joyType = "";
   ox = 0;
   oy = 0;
   jx = 0;
@@ -27,6 +29,41 @@ export class Input {
     surface.addEventListener("pointermove", (e) => this.move(e), { passive: false });
     surface.addEventListener("pointerup", (e) => this.up(e), { passive: false });
     surface.addEventListener("pointercancel", (e) => this.up(e, true), { passive: false });
+    // v1.53: iPhone Safari sometimes never sends the pointerup/pointercancel (a system swipe, a notification, the app
+    // going to the background mid-touch). The joystick then stayed held and the hero ran one way. Let go on every other sign.
+    surface.addEventListener("lostpointercapture", (e) => this.lost(e));
+    if (typeof window !== "undefined") {
+      const noTouch = (e: TouchEvent) => {
+        if (e.touches.length === 0) this.releaseAll(true);
+      };
+      window.addEventListener("touchend", noTouch, { capture: true, passive: true });
+      window.addEventListener("touchcancel", noTouch, { capture: true, passive: true });
+      window.addEventListener("blur", () => this.releaseAll());
+      window.addEventListener("pagehide", () => this.releaseAll());
+    }
+    if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => document.hidden && this.releaseAll());
+  }
+
+  /** v1.53: the pointer that held the joystick is gone without a pointerup */
+  private lost(e: PointerEvent) {
+    this.starts.delete(e.pointerId);
+    if (e.pointerId === this.joyId) this.releaseJoy();
+  }
+
+  private releaseJoy() {
+    if (this.joyId === null) return;
+    this.joyId = null;
+    this.joyType = "";
+    this.onJoyChange?.();
+  }
+
+  /** v1.53: no finger can be down any more (page hidden, window lost focus, or the last touch ended): let go of everything */
+  releaseAll(touchOnly = false) {
+    if (touchOnly && this.joyType !== "touch" && this.joyId !== null) return;
+    this.starts.clear();
+    this.releaseJoy();
+    this.attack = false;
+    this.skills = [false, false, false];
   }
 
   private down(e: PointerEvent) {
@@ -41,6 +78,7 @@ export class Input {
     }
     if (this.joyId === null && e.clientX < window.innerWidth * 0.5) {
       this.joyId = e.pointerId;
+      this.joyType = e.pointerType;
       this.ox = this.jx = e.clientX;
       this.oy = this.jy = e.clientY;
       this.onJoyChange?.();
@@ -70,10 +108,7 @@ export class Input {
     const s = this.starts.get(e.pointerId);
     this.starts.delete(e.pointerId);
     if (s && !cancel && !s.moved && performance.now() - s.t < 350) this.taps.push({ x: e.clientX, y: e.clientY });
-    if (e.pointerId === this.joyId) {
-      this.joyId = null;
-      this.onJoyChange?.();
-    }
+    if (e.pointerId === this.joyId) this.releaseJoy();
   }
 
   /** Normalized joystick vector in screen space. */
@@ -88,6 +123,7 @@ export class Input {
 
   reset() {
     this.joyId = null;
+    this.joyType = "";
     this.attack = false;
     this.skills = [false, false, false];
     this.pressedSkills = [false, false, false];
