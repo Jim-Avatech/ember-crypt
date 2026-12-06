@@ -114,6 +114,7 @@ const events: GameEvents = {
   },
   levelUp: (lvl) => {
     ui.toast(`Level ${lvl}! +1 skill point, +5 stat points`);
+    refreshStashUnlock();
     setTimeout(() => doSave(true), 0);
     remindBackup(3500);
   },
@@ -287,6 +288,14 @@ if (game.inTown && game.maxFloor <= 1 && game.player.kills === 0)
   setTimeout(() => game.inTown && game.maxFloor <= 1 && ui.toast("Walk to the glowing waypoint ✦ to enter the crypt", 6000), 1800);
 
 // ---- v1.0: heroes (slots) and the shared stash
+function publishStash() {
+  saveSharedStash(game.stashAt || Date.now(), game.player.stash, game.stashTabs, game.stashTab);
+}
+
+function refreshStashUnlock() {
+  game.stashUnlockLevel = Math.max(game.player.level, ...listHeroes().map((h) => h.level), 1);
+}
+
 /** Newest stash wins: take the shared copy if it changed after this hero's, else publish this hero's. */
 function syncStash() {
   const sh = loadSharedStash();
@@ -294,19 +303,23 @@ function syncStash() {
     const mine = new Set<number>();
     for (const e of game.player.bag) mine.add(e.item.uid);
     for (const it of Object.values(game.player.equip)) if (it) mine.add(it.uid);
-    const items = (sh.items as typeof game.player.stash).filter((e) => e && e.item && typeof e.item.baseId === "string" && ITEM_BASES.some((b) => b.id === e.item.baseId));
-    for (const e of items) if (mine.has(e.item.uid)) e.item = { ...e.item, uid: e.item.uid + 7 + Math.floor(Math.random() * 1e6) };
+    const rawTabs = (sh.tabs && sh.tabs.length ? sh.tabs : [sh.items]) as typeof game.stashTabs;
+    const tabs = rawTabs.map((items) =>
+      (Array.isArray(items) ? items : []).filter((e) => e && e.item && typeof e.item.baseId === "string" && ITEM_BASES.some((b) => b.id === e.item.baseId)),
+    );
+    for (const tab of tabs) for (const e of tab) if (mine.has(e.item.uid)) e.item = { ...e.item, uid: e.item.uid + 7 + Math.floor(Math.random() * 1e6) };
     // v1.4: an old shared stash can hold items with the same stat twice: merge them (higher value kept)
     let merged = 0;
-    for (const e of items) if (mergeDuplicateMods(e.item) > 0) merged++;
+    for (const tab of tabs) for (const e of tab) if (mergeDuplicateMods(e.item) > 0) merged++;
+    for (const tab of tabs) stackPotions(tab); // v1.6.3: loose potions in an older shared stash become stacks (same count)
+    refreshStashUnlock();
+    game.applySharedTabs(tabs, sh.tab ?? 0, sh.at);
     if (merged) {
       game.mergedItems += merged;
-      saveSharedStash(sh.at, items);
+      publishStash();
     }
-    stackPotions(items); // v1.6.3: loose potions in an older shared stash become stacks (same count)
-    game.player.stash = items;
-    game.stashAt = sh.at;
-  } else if (!sh || game.stashAt > sh.at) saveSharedStash(game.stashAt || Date.now(), game.player.stash);
+  } else if (!sh || game.stashAt > sh.at) publishStash();
+  refreshStashUnlock();
   afterLoad();
 }
 /**
@@ -315,7 +328,7 @@ function syncStash() {
  * the ground in camp; then tell the player once where it went.
  */
 function afterLoad() {
-  if (game.placeUnclaimed()) saveSharedStash(game.stashAt, game.player.stash);
+  if (game.placeUnclaimed()) publishStash();
   if (game.mergedItems > 0) {
     const n = game.mergedItems;
     game.mergedItems = 0;
@@ -539,7 +552,7 @@ function doSave(backup = false) {
   saveT = 0;
   if (saveGame(withSettings(), { backup })) ui.savedChanged();
   const sh = loadSharedStash();
-  if (!sh || game.stashAt > sh.at) saveSharedStash(game.stashAt || Date.now(), game.player.stash);
+  if (!sh || game.stashAt > sh.at) publishStash();
 }
 let saveTimer = 0;
 function scheduleSave() {

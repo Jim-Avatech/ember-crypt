@@ -138,19 +138,36 @@ export interface SharedStash {
   v: number;
   at: number;
   items: unknown[];
+  /** v8: all town-stash tabs; items is always tab 1 (for older readers / tests) */
+  tabs?: unknown[][];
+  tab?: number;
 }
 export function loadSharedStash(): SharedStash | null {
   try {
     const o = JSON.parse(ls()?.getItem(SHARED) ?? "null");
-    if (!o || o.v !== SAVE_VERSION || !Array.isArray(o.items) || !num(o.at)) return null;
-    return o as SharedStash;
+    if (!o || !num(o.at)) return null;
+    // v8 full shape
+    if (o.v === SAVE_VERSION && Array.isArray(o.tabs)) {
+      const items = Array.isArray(o.items) ? o.items : (Array.isArray(o.tabs[0]) ? o.tabs[0] : []);
+      return { v: o.v, at: o.at, items, tabs: o.tabs, tab: num(o.tab) ? Math.floor(o.tab) : 0 };
+    }
+    // v7, or v8 written with only a flat items list: that grid becomes tab 1
+    if ((o.v === 7 || o.v === SAVE_VERSION) && Array.isArray(o.items)) {
+      return { v: SAVE_VERSION, at: o.at, items: o.items, tabs: [o.items], tab: 0 };
+    }
+    return null;
   } catch {
     return null;
   }
 }
-export function saveSharedStash(at: number, items: unknown[]) {
+export function saveSharedStash(at: number, items: unknown[], tabs?: unknown[][], tab = 0) {
   try {
-    ls()?.setItem(SHARED, JSON.stringify({ v: SAVE_VERSION, at, items }));
+    const all = Array.from({ length: 10 }, (_, i) => (Array.isArray(tabs?.[i]) ? tabs![i] : i === 0 ? items : []));
+    if (Array.isArray(tabs)) {
+      for (let i = 0; i < 10; i++) all[i] = Array.isArray(tabs[i]) ? tabs[i] : [];
+    }
+    const t = Number.isFinite(tab) ? Math.max(0, Math.min(9, Math.floor(tab))) : 0;
+    ls()?.setItem(SHARED, JSON.stringify({ v: SAVE_VERSION, at, items: all[0], tabs: all, tab: t }));
   } catch {
     /* full: each hero still has its own copy */
   }

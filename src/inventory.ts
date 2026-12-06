@@ -6,6 +6,107 @@ export const GRID_H = 8;
 /** Camp stash: 10×10. */
 export const STASH_W = 10;
 export const STASH_H = 10;
+/** Shared town-stash tabs (every hero on the device). */
+export const STASH_TABS = 10;
+/** Tabs 1–3 start open; 4–10 unlock from the highest hero's level. */
+export const STASH_TABS_START = 3;
+export const STASH_TAB_UNLOCK_LEVELS: readonly number[] = [1, 1, 1, 20, 30, 40, 50, 60, 70, 80];
+
+/** How many town-stash tabs a device has earned (highest hero's level). */
+export function stashTabsUnlocked(highestHeroLevel: number): number {
+  const lvl = Math.max(1, Math.floor(Number(highestHeroLevel) || 1));
+  let n = 0;
+  for (const need of STASH_TAB_UNLOCK_LEVELS) if (lvl >= need) n++;
+  return Math.max(STASH_TABS_START, Math.min(STASH_TABS, n));
+}
+
+export function stashTabUnlockLevel(tab: number): number {
+  return STASH_TAB_UNLOCK_LEVELS[Math.max(0, Math.min(STASH_TABS - 1, Math.floor(tab)))] ?? 1;
+}
+
+export function emptyStashTabs(): BagEntry[][] {
+  return Array.from({ length: STASH_TABS }, () => []);
+}
+
+/** Pad/trim to STASH_TABS. A flat item list (old saves) becomes tab 1.
+ *  If stashTabs is missing or every tab is empty, fallback (player.stash) fills tab 1 —
+ *  so a save that still writes items only to player.stash is not emptied. */
+export function normalizeStashTabs(tabs: unknown, fallback: BagEntry[] = []): BagEntry[][] {
+  const out = emptyStashTabs();
+  const fromTabs = Array.isArray(tabs) && tabs.length > 0 && tabs.every((t) => t == null || Array.isArray(t));
+  if (fromTabs) {
+    for (let i = 0; i < STASH_TABS; i++) out[i] = Array.isArray((tabs as unknown[])[i]) ? ((tabs as BagEntry[][])[i] ?? []).slice() : [];
+  }
+  const any = out.some((tab) => tab.length);
+  if (!any && Array.isArray(fallback)) out[0] = fallback.slice();
+  return out;
+}
+
+function typeRank(it: Item): number {
+  const b = BASE_BY_ID[it.baseId];
+  if (!b) return 90;
+  if (b.slot === "weapon") return 10;
+  if (b.slot === "quiver") return 20;
+  const slotRank: Record<string, number> = {
+    armor: 30, helm: 31, shield: 32, gloves: 33, boots: 34, belt: 35, amulet: 40, ring: 41, potion: 50,
+  };
+  return slotRank[b.slot] ?? 80;
+}
+
+function qualityRank(it: Item): number {
+  return it.q === "rare" ? 2 : it.q === "magic" ? 1 : 0;
+}
+
+/** Largest footprint first, then kind, then name, then quality, then uid (stable). */
+export function compareForSort(a: BagEntry, b: BagEntry): number {
+  const sa = sizeOf(a.item), sb = sizeOf(b.item);
+  const aa = sa.w * sa.h, ab = sb.w * sb.h;
+  if (ab !== aa) return ab - aa;
+  if (sb.h !== sa.h) return sb.h - sa.h;
+  if (sb.w !== sa.w) return sb.w - sa.w;
+  const ta = typeRank(a.item), tb = typeRank(b.item);
+  if (ta !== tb) return ta - tb;
+  if (a.item.baseId !== b.item.baseId) return a.item.baseId < b.item.baseId ? -1 : 1;
+  const qa = qualityRank(a.item), qb = qualityRank(b.item);
+  if (qb !== qa) return qb - qa;
+  const ia = a.item.ilvl ?? 0, ib = b.item.ilvl ?? 0;
+  if (ib !== ia) return ib - ia;
+  return a.item.uid - b.item.uid;
+}
+
+/**
+ * Pack a backpack or stash grid to leave the most contiguous free space.
+ * Merges potion stacks first, then places the biggest items first (same
+ * kinds together when they take the same number of cells), using the same
+ * left-to-right column scan as findSpot. Deterministic. Never drops or
+ * duplicates an item: if anything cannot be placed, the grid is restored.
+ * Returns true when at least one item moved or a stack merged.
+ */
+export function sortGrid(bag: BagEntry[], gw = GRID_W, gh = GRID_H): boolean {
+  const stacked = stackPotions(bag);
+  const snap = bag.map((e) => ({ item: e.item, x: e.x, y: e.y }));
+  const items = snap.slice().sort(compareForSort);
+  bag.length = 0;
+  let ok = true;
+  for (const e of items) {
+    const s = sizeOf(e.item);
+    const spot = findSpot(bag, s.w, s.h, gw, gh);
+    if (!spot) {
+      ok = false;
+      break;
+    }
+    bag.push({ item: e.item, x: spot.x, y: spot.y });
+  }
+  if (!ok || bag.length !== snap.length) {
+    bag.length = 0;
+    for (const e of snap) bag.push({ item: e.item, x: e.x, y: e.y });
+    return stacked;
+  }
+  const key = (e: BagEntry) => `${e.item.uid}:${e.x}:${e.y}`;
+  const before = snap.map(key).sort().join("|");
+  const after = bag.map(key).sort().join("|");
+  return stacked || before !== after;
+}
 
 export interface BagEntry {
   item: Item;
