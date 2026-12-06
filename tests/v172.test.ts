@@ -85,8 +85,7 @@ describe("v1.7.2 respec is temporarily free", () => {
     expect(RESPEC_GOLD_PER_LEVEL).toBe(50);
     expect([1, 20, 80].map(respecCost)).toEqual([50, 1000, 4000]);
     expect([1, 20, 80].map(respecCharge)).toEqual([0, 0, 0]);
-    expect(uiSrc).toMatch(/Remove for free/);
-    expect(uiSrc).toMatch(/Free for now/);
+    expect(uiSrc).toMatch(/Point removed \(free\)/);
   });
   it("a point comes out with no gold and nothing is charged", () => {
     const g = new Game(events, null, 5, { cls: "barbarian", name: "" });

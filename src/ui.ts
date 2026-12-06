@@ -6,7 +6,7 @@ import {
   isBow, isThrowing, offBlocked, itemDamage, itemDefense, itemName, itemPrice, itemReqs, qualityOf, sellPrice,
 } from "./data/items";
 import type { SaveData } from "./game";
-import { CLASS_NAME, CLASS_SKILL_GATES, CLASS_TABS, MAX_SKILL_LVL, SKILLS, SKILL_BY_ID, skillForMod, skillUnlockLevel, modUnlockLevel, treeUnlockLevel, SKILL_SLOTS, type Tab, TAB_NAMES, isBasic } from "./data/skills";
+import { CLASS_NAME, CLASS_SKILL_GATES, CLASS_TABS, MAX_SKILL_LVL, SKILLS, SKILL_BY_ID, skillUnlockLevel, modUnlockLevel, treeUnlockLevel, SKILL_SLOTS, type Tab, TAB_NAMES, isBasic } from "./data/skills";
 import { NO_DUAL_MSG, AMAZON_SPEED, BUYBACK_MAX, CLASS_DEF, fmtDps, RESPEC_FREE, respecCost, resourceRegenPerSec, SPELL_LEECH_PCT, type Game, type Stats, VENDOR_H, VENDOR_W, xpForLevel } from "./game";
 import { Input } from "./input";
 import { GRID_H, GRID_W, POT_STACK, STASH_H, STASH_W, overlapping, potQty, sizeOf } from "./inventory";
@@ -526,7 +526,6 @@ export class Ui {
 
   close() {
     this.viewAlt = false;
-    this.respecAsk = null;
     this.cancelDrag();
     this.openTab = null;
     this.input.enabled = true;
@@ -617,7 +616,6 @@ export class Ui {
         </div>
         <div class="pbody pbody-${tab}">${body}</div>
         ${this.sheetHtml()}
-        ${tab === "char" || tab === "skills" ? this.respecHtml() : ""}
         ${tab === "craft" ? this.craftOverlayHtml() : ""}
       </div>`;
     this.panel.querySelectorAll<HTMLElement>(".ccard").forEach((c) => Ui.markMore(c));
@@ -632,7 +630,7 @@ export class Ui {
   private nearButton(x: number, y: number, r: number): HTMLElement | null {
     let best: HTMLElement | null = null;
     let bd = r;
-    // v1.2: while the respec confirm is open, only its own buttons count
+    // v1.14: while the craft confirm is open, only its own buttons count
     const scope = this.panel.querySelector<HTMLElement>(".rsp") ?? this.panel;
     for (const el of scope.querySelectorAll<HTMLElement>("[data-act]")) {
       const b = el.getBoundingClientRect();
@@ -747,31 +745,17 @@ export class Ui {
         this.sel = null;
         this.craftAt = null;
         this.craftNew = null;
-        this.respecAsk = null;
         this.confirmReset = false;
         break;
       case "stat":
         g.addStat(el.dataset.stat as keyof Stats);
         break;
       case "unstat":
-        this.respecAsk = { kind: "stat", k: el.dataset.stat as keyof Stats };
+        this.respecDone(g.unstat(el.dataset.stat as keyof Stats));
         break;
       case "unskill":
-        this.respecAsk = { kind: "skill", id: el.dataset.id! };
+        this.respecDone(g.unlearn(el.dataset.id!));
         break;
-      case "respec-no":
-        this.respecAsk = null;
-        break;
-      case "respec-yes": {
-        const a = this.respecAsk;
-        if (a) {
-          const err = a.kind === "stat" ? g.unstat(a.k) : a.kind === "mod" ? g.unlearnMod(a.id) : g.unlearn(a.id);
-          if (err) this.toast(err);
-          else this.toast(RESPEC_FREE ? "Point removed (free)" : `Point removed for ${respecCost(g.player.level).toLocaleString()} gold`);
-        }
-        this.respecAsk = null;
-        break;
-      }
       case "stree":
         this.skillTab = el.dataset.tree as Tab;
         this.selSkill = SKILLS.find((s) => s.tab === this.skillTab)!.id;
@@ -798,7 +782,7 @@ export class Ui {
         g.learnMod(el.dataset.skill!, el.dataset.mod!);
         break;
       case "unmod":
-        this.respecAsk = { kind: "mod", id: el.dataset.mod! };
+        this.respecDone(g.unlearnMod(el.dataset.mod!));
         break;
       case "assign":
         g.assignSlot(Number(el.dataset.slot), el.dataset.id!);
@@ -1276,33 +1260,10 @@ export class Ui {
     return `<div class="rsp-back"><div class="rsp craftov" role="dialog" aria-label="Craft">${card}<div class="cside">${side}</div></div></div>`;
   }
 
-  // ------------------------------------------------------------ v1.2: respec confirm
-  private respecAsk: { kind: "stat"; k: keyof Stats } | { kind: "skill"; id: string } | { kind: "mod"; id: string } | null = null;
-  private respecHtml(): string {
-    const a = this.respecAsk;
-    if (!a) return "";
-    const g = this.game();
-    const p = g.player;
-    const STAT_NAME: Record<keyof Stats, string> = { str: "Strength", dex: "Dexterity", vit: "Vitality", ene: "Energy" };
-    const c = a.kind === "stat" ? g.canUnstat(a.k) : a.kind === "mod" ? g.canUnlearnMod(a.id) : g.canUnlearn(a.id);
-    const what =
-      a.kind === "stat"
-        ? `1 point of ${STAT_NAME[a.k]} <span class="muted">(${p.base[a.k]} → ${p.base[a.k] - 1})</span>`
-        : a.kind === "mod"
-          ? `1 point of ${esc(skillForMod(a.id)?.mods?.find((m) => m.id === a.id)?.name ?? a.id)} <span class="muted">(${p.modPts?.[a.id] ?? 0} → ${(p.modPts?.[a.id] ?? 0) - 1})</span>`
-          : `1 point of ${esc(SKILL_BY_ID[a.id].name)} <span class="muted">(${p.skills[a.id] ?? 0} → ${(p.skills[a.id] ?? 0) - 1})</span>`;
-    const funds = g.respecFunds();
-    const where = g.inTown && p.stashGold ? `you have ${funds.toLocaleString()} with your stash gold` : `you carry ${p.gold.toLocaleString()}`;
-    const price = RESPEC_FREE
-      ? "Free for now (the gold cost comes back later)."
-      : `Costs <b class="gold">${c.cost.toLocaleString()} gold</b> (${where}).`;
-    const btn = RESPEC_FREE ? "Remove for free" : `Remove for ${c.cost.toLocaleString()} gold`;
-    return `<div class="rsp-back"><div class="rsp" role="dialog" aria-label="Remove a point">
-      <div class="rsp-t">Remove ${what}?</div>
-      <div class="rsp-c">${price} You get the ${a.kind === "stat" ? "stat" : "skill"} point back to spend again.</div>
-      ${c.ok ? "" : `<div class="rsp-why bad">${esc(c.why ?? "")}</div>`}
-      <div class="ibtns"><button class="gbtn" data-act="respec-yes" ${c.ok ? "" : "disabled"}>${btn}</button><button class="gbtn dim" data-act="respec-no">Cancel</button></div>
-    </div></div>`;
+  /** v1.48: apply a respec immediately, with no confirm pop-up. Respecs stay free while RESPEC_FREE. */
+  private respecDone(err: string | null) {
+    if (err) this.toast(err);
+    else this.toast(RESPEC_FREE ? "Point removed (free)" : `Point removed for ${respecCost(this.game().player.level).toLocaleString()} gold`);
   }
 
   // ------------------------------------------------------------ character

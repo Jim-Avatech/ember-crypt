@@ -10,6 +10,15 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.48",
+    title: "Skill and attribute respecs no longer ask you to confirm",
+    notes: [
+      "Taking a point out of a skill, a modifier, or a stat no longer asks you to confirm. One tap on − or − Point takes the point out and gives it back to spend.",
+      "Respecs are still free for now, and this is the same for every class.",
+      "Your saves are untouched.",
+    ],
+  },
+  {
     version: "1.47",
     title: "Throwing Frenzy throws from where you stand, and no longer walks you in",
     notes: [

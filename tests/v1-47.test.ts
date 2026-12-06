@@ -88,10 +88,11 @@ function learnMod(g: Game, skill: string, mod: string, ranks = 1) {
 
 describe("v1.47 release", () => {
   it("version, patch note on top, cache v84, save version unchanged (7)", () => {
-    expect(GAME_VERSION).toBe("1.47");
-    expect(PATCH_NOTES[0].version).toBe("1.47");
-    expect(PATCH_NOTES[0].title).toMatch(/throw|frenzy|walk/i);
-    const txt = PATCH_NOTES[0].notes.join(" ");
+    expect(GAME_VERSION >= "1.47").toBe(true);
+    const note = PATCH_NOTES.find((n) => n.version === "1.47")!;
+    expect(note).toBeTruthy();
+    expect(note.title).toMatch(/throw|frenzy|walk/i);
+    const txt = note.notes.join(" ");
     expect(txt).toMatch(/Throwing Frenzy/i);
     expect(txt).toMatch(/walk/i);
     expect(txt).toMatch(/saves are untouched/i);
