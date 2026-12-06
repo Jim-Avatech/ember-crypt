@@ -130,44 +130,39 @@ export function deleteHero(n: number): boolean {
 // ------------------------------------------------------------------ v1.0: shared stash
 /**
  * The stash chest is shared by all heroes on the device (like D2R's shared stash tab). Each hero's save also
- * carries a copy (player.stash + stashAt); whichever copy was changed last wins. A shared copy written by a
- * different save version is ignored (the per-hero copies were migrated with their saves), so nothing is lost.
+ * carries a copy (stashTabs + stashAt); whichever copy was changed last wins.
+ *
+ * v1.52 (save v8): the chest has up to 10 tabs and is stored under its own key. The v1.51 key
+ * ("ember-crypt-stash-shared", one grid) is never written again and never deleted: until the new key exists it is
+ * read as tab 1, so nothing in it is lost, and an old copy of the app that still writes it cannot overwrite the tabs.
  */
-const SHARED = "ember-crypt-stash-shared";
+const SHARED = "ember-crypt-stash-shared-v8";
+const SHARED_V7 = "ember-crypt-stash-shared";
 export interface SharedStash {
   v: number;
   at: number;
-  items: unknown[];
-  /** v8: all town-stash tabs; items is always tab 1 (for older readers / tests) */
-  tabs?: unknown[][];
-  tab?: number;
+  /** all 10 tabs */
+  tabs: unknown[][];
+  /** how many tabs have been opened on this device */
+  open: number;
 }
 export function loadSharedStash(): SharedStash | null {
   try {
     const o = JSON.parse(ls()?.getItem(SHARED) ?? "null");
-    if (!o || !num(o.at)) return null;
-    // v8 full shape
-    if (o.v === SAVE_VERSION && Array.isArray(o.tabs)) {
-      const items = Array.isArray(o.items) ? o.items : (Array.isArray(o.tabs[0]) ? o.tabs[0] : []);
-      return { v: o.v, at: o.at, items, tabs: o.tabs, tab: num(o.tab) ? Math.floor(o.tab) : 0 };
+    if (o && o.v === SAVE_VERSION && num(o.at) && Array.isArray(o.tabs)) {
+      return { v: o.v, at: o.at, tabs: o.tabs.filter((t: unknown) => Array.isArray(t)), open: num(o.open) ? Math.floor(o.open) : 3 };
     }
-    // v7, or v8 written with only a flat items list: that grid becomes tab 1
-    if ((o.v === 7 || o.v === SAVE_VERSION) && Array.isArray(o.items)) {
-      return { v: SAVE_VERSION, at: o.at, items: o.items, tabs: [o.items], tab: 0 };
-    }
+    // no v8 copy yet: the v1.51 chest is tab 1
+    const old = JSON.parse(ls()?.getItem(SHARED_V7) ?? "null");
+    if (old && old.v === 7 && num(old.at) && Array.isArray(old.items)) return { v: SAVE_VERSION, at: old.at, tabs: [old.items], open: 3 };
     return null;
   } catch {
     return null;
   }
 }
-export function saveSharedStash(at: number, items: unknown[], tabs?: unknown[][], tab = 0) {
+export function saveSharedStash(at: number, tabs: unknown[][], open = 3) {
   try {
-    const all = Array.from({ length: 10 }, (_, i) => (Array.isArray(tabs?.[i]) ? tabs![i] : i === 0 ? items : []));
-    if (Array.isArray(tabs)) {
-      for (let i = 0; i < 10; i++) all[i] = Array.isArray(tabs[i]) ? tabs[i] : [];
-    }
-    const t = Number.isFinite(tab) ? Math.max(0, Math.min(9, Math.floor(tab))) : 0;
-    ls()?.setItem(SHARED, JSON.stringify({ v: SAVE_VERSION, at, items: all[0], tabs: all, tab: t }));
+    ls()?.setItem(SHARED, JSON.stringify({ v: SAVE_VERSION, at, tabs, open }));
   } catch {
     /* full: each hero still has its own copy */
   }

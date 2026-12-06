@@ -62,7 +62,7 @@ describe("v1.44 release", () => {
     expect(txt).toMatch(/gold/i);
     expect(txt).toMatch(/Familiar/);
     expect(swSrc).toMatch(/ember-crypt-shell-v(8[1-9]|9\d)/);
-    expect(SAVE_VERSION).toBe(7);
+    expect(SAVE_VERSION).toBe(8);
   });
 });
 

@@ -47,7 +47,7 @@ describe("v1.25 release", () => {
     expect(note.notes.join(" ")).toMatch(/Arcane/);
     expect(note.notes.join(" ")).toMatch(/bolts/i);
     expect(swSrc).toMatch(/ember-crypt-shell-v(62|6[3-9]|[7-9][0-9])/);
-    expect(SAVE_VERSION).toBe(7);
+    expect(SAVE_VERSION).toBe(8);
   });
 });
 
@@ -132,7 +132,7 @@ describe("v1.25 Wizard shell", () => {
   it("existing heroes and a v7 save stay valid; Wizard resource is optional", () => {
     const barb = new Game(events, null, 7, { cls: "barbarian", name: "Rok" });
     const raw = barb.toSave();
-    expect(raw.v).toBe(7);
+    expect(raw.v).toBe(8);
     expect(raw.player.cls).toBe("barbarian");
     expect(raw.player.resource).toBeUndefined();
     const loaded = new Game(events, migrateSave(raw)!, 7);
@@ -142,7 +142,7 @@ describe("v1.25 Wizard shell", () => {
     const w = wizard(8, { wiz_ember_bolt: 5 });
     w.player.resource = 40;
     const wr = w.toSave();
-    expect(wr.v).toBe(7);
+    expect(wr.v).toBe(8);
     expect(wr.player.resource).toBe(40);
     const w2 = new Game(events, migrateSave(wr)!, 25);
     expect(w2.player.cls).toBe("wizard");

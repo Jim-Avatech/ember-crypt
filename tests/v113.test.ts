@@ -42,7 +42,7 @@ describe("v1.13 release", () => {
     expect(txt).not.toMatch(/invite|secret/i);
     expect(swSrc).toMatch(/ember-crypt-shell-v(51|5[2-9]|[6-9][0-9])/);
     expect(RESPEC_FREE).toBe(true);
-    expect(SAVE_VERSION).toBe(7);
+    expect(SAVE_VERSION).toBe(8);
     const { g } = clockGame();
     g.goDungeon(3);
     expect(JSON.stringify(g.toSave())).not.toMatch(/return|entrance|upStairs|ascend/i);

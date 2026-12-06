@@ -19,7 +19,7 @@ describe("v1.48 release", () => {
     expect(txt).toMatch(/confirm|pop-?up|modal|one tap/i);
     expect(txt).toMatch(/saves are untouched/i);
     expect(swSrc).toMatch(/ember-crypt-shell-v(85|[8-9]\d)/);
-    expect(SAVE_VERSION).toBe(7);
+    expect(SAVE_VERSION).toBe(8);
     expect(RESPEC_FREE).toBe(true);
     expect(respecCharge(20)).toBe(0);
   });

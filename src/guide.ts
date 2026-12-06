@@ -1,4 +1,4 @@
-import { GRID_H, GRID_W, STASH_H, STASH_W } from "./inventory";
+import { GRID_H, GRID_W, STASH_H, STASH_TAB_UNLOCK_LEVELS, STASH_TABS, STASH_TABS_START, STASH_W } from "./inventory";
 /**
  * In-game wiki ("Guide" tab). Every table is generated from the game data, so it stays in sync
  * when classes, affixes, monsters or skills change.
@@ -53,7 +53,7 @@ function classesHtml(): string {
     if (b.potion) facts.push(`${b.price} gold`);
     return `<div class="gcard"><div class="gic">${icon}</div><div class="gtx"><b>${esc(b.name)}</b><small>${facts.map(esc).join(" · ")}</small><p>${esc(CLASS_USE[b.id] ?? "")}</p></div></div>`;
   }).join("");
-  return `<p class="gnote">One base per class. The <b>class</b> sets damage spread, speed, size and requirements; <b>item level</b> sets the numbers; <b>rarity</b> sets the number of random affixes. Strength and Dexterity needs are a + b × L, where L is the item level — or ${REQ_STAT_FULL_ILVL} + half of anything past ${REQ_STAT_FULL_ILVL}. There is no extra markup. Magic and rare items also need character level ¾ × item level.</p><p class="gnote">Storage: your <b>backpack</b> is ${GRID_W}×${GRID_H} (${GRID_W * GRID_H} cells). The <b>stash</b> chest in Ember Camp holds ${STASH_W}×${STASH_H} more; it's saved with your hero and included in save exports. Walk up to it (or tap it) to open it. The "grid" size below is how many cells an item takes.</p><div class="gcards">${rows}</div>`;
+  return `<p class="gnote">One base per class. The <b>class</b> sets damage spread, speed, size and requirements; <b>item level</b> sets the numbers; <b>rarity</b> sets the number of random affixes. Strength and Dexterity needs are a + b × L, where L is the item level — or ${REQ_STAT_FULL_ILVL} + half of anything past ${REQ_STAT_FULL_ILVL}. There is no extra markup. Magic and rare items also need character level ¾ × item level.</p><p class="gnote">Storage: your <b>backpack</b> is ${GRID_W}×${GRID_H} (${GRID_W * GRID_H} cells). The <b>stash</b> chest in Ember Camp has ${STASH_W}×${STASH_H} cells on every tab, and all your heroes share it (it's saved with each hero and included in save exports). You start with ${STASH_TABS_START} tabs; more open as your highest hero reaches level ${STASH_TAB_UNLOCK_LEVELS.slice(STASH_TABS_START).join(", ")}, up to ${STASH_TABS} tabs. Walk up to the chest (or tap it) to open it. <b>Sort</b> packs the open tab or your backpack: biggest items first, similar gear together, potions stacked. The "grid" size below is how many cells an item takes.</p><div class="gcards">${rows}</div>`;
 }
 
 function levelsHtml(): string {

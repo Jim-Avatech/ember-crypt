@@ -60,7 +60,7 @@ describe("v1.23 release", () => {
     expect(n23.notes.join(" ")).toMatch(/Valkyrie/);
     expect(n23.notes.join(" ")).toMatch(/Meteor/);
     expect(swSrc).toMatch(/ember-crypt-shell-v(61|[6-9][2-9]|[7-9][0-9])/);
-    expect(SAVE_VERSION).toBe(7);
+    expect(SAVE_VERSION).toBe(8);
   });
 });
 
@@ -180,7 +180,7 @@ describe("v1.23 tower waypoints", () => {
     g.player.towerBest = 12;
     g.maxFloor = SANCTUM_FLOOR;
     const raw = g.toSave();
-    expect(raw.v).toBe(7);
+    expect(raw.v).toBe(8);
     expect(raw.player.towerBest).toBe(12);
     expect(raw.floor).toBeLessThanOrEqual(SANCTUM_FLOOR);
     const g2 = new Game(events, migrateSave(raw)!, 23);

@@ -75,7 +75,7 @@ describe("v1.26 release", () => {
     expect(txt).toMatch(/linear|Tower|variety|open/i);
     expect(txt).not.toMatch(/1\.24/);
     expect(swSrc).toMatch(/ember-crypt-shell-v(63|6[4-9]|[7-9][0-9])/);
-    expect(SAVE_VERSION).toBe(7);
+    expect(SAVE_VERSION).toBe(8);
   });
 
   it("difficulty curve constants are unchanged", () => {
@@ -101,7 +101,7 @@ describe("v1.26 burning DoT", () => {
     g.applyBurn(m, 40, 2);
     expect(JSON.stringify(g.toSave())).not.toMatch(/burnTick|"burn":/);
     const raw = g.toSave();
-    expect(raw.v).toBe(7);
+    expect(raw.v).toBe(8);
     expect(new Game(events, migrateSave(raw)!, 26).player.cls).toBe("sorceress");
   });
 

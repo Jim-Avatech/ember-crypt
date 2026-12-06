@@ -55,7 +55,7 @@ describe("v1.14 release", () => {
     expect(txt).not.toMatch(/invite|key|secret/i);
     expect(swSrc).toMatch(/ember-crypt-shell-v(52|5[3-9]|[6-9][0-9])/);
     expect(RESPEC_FREE).toBe(true);
-    expect(SAVE_VERSION).toBe(7);
+    expect(SAVE_VERSION).toBe(8);
   });
 });
 

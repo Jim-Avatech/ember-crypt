@@ -6,13 +6,14 @@ export const GRID_H = 8;
 /** Camp stash: 10×10. */
 export const STASH_W = 10;
 export const STASH_H = 10;
-/** Shared town-stash tabs (every hero on the device). */
+/** v1.52: the shared town stash has up to this many tabs (each STASH_W×STASH_H). */
 export const STASH_TABS = 10;
-/** Tabs 1–3 start open; 4–10 unlock from the highest hero's level. */
+/** Tabs open from the start. */
 export const STASH_TABS_START = 3;
+/** Level the highest hero on the device needs for tab 1…10. Tabs 1–3 are open from the start. */
 export const STASH_TAB_UNLOCK_LEVELS: readonly number[] = [1, 1, 1, 20, 30, 40, 50, 60, 70, 80];
 
-/** How many town-stash tabs a device has earned (highest hero's level). */
+/** How many town-stash tabs the highest hero's level opens (3 to 10). */
 export function stashTabsUnlocked(highestHeroLevel: number): number {
   const lvl = Math.max(1, Math.floor(Number(highestHeroLevel) || 1));
   let n = 0;
@@ -20,6 +21,7 @@ export function stashTabsUnlocked(highestHeroLevel: number): number {
   return Math.max(STASH_TABS_START, Math.min(STASH_TABS, n));
 }
 
+/** Level that opens tab `tab` (0-based). */
 export function stashTabUnlockLevel(tab: number): number {
   return STASH_TAB_UNLOCK_LEVELS[Math.max(0, Math.min(STASH_TABS - 1, Math.floor(tab)))] ?? 1;
 }
@@ -28,17 +30,10 @@ export function emptyStashTabs(): BagEntry[][] {
   return Array.from({ length: STASH_TABS }, () => []);
 }
 
-/** Pad/trim to STASH_TABS. A flat item list (old saves) becomes tab 1.
- *  If stashTabs is missing or every tab is empty, fallback (player.stash) fills tab 1 —
- *  so a save that still writes items only to player.stash is not emptied. */
-export function normalizeStashTabs(tabs: unknown, fallback: BagEntry[] = []): BagEntry[][] {
+/** Exactly STASH_TABS lists; anything that is not a list becomes an empty tab. */
+export function normalizeStashTabs(tabs: unknown): BagEntry[][] {
   const out = emptyStashTabs();
-  const fromTabs = Array.isArray(tabs) && tabs.length > 0 && tabs.every((t) => t == null || Array.isArray(t));
-  if (fromTabs) {
-    for (let i = 0; i < STASH_TABS; i++) out[i] = Array.isArray((tabs as unknown[])[i]) ? ((tabs as BagEntry[][])[i] ?? []).slice() : [];
-  }
-  const any = out.some((tab) => tab.length);
-  if (!any && Array.isArray(fallback)) out[0] = fallback.slice();
+  if (Array.isArray(tabs)) for (let i = 0; i < STASH_TABS; i++) if (Array.isArray(tabs[i])) out[i] = (tabs[i] as BagEntry[]).slice();
   return out;
 }
 

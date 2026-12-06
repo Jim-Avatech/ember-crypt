@@ -58,7 +58,7 @@ describe("v1.29 release", () => {
     expect(txt).toMatch(/Hail/i);
     expect(txt).not.toMatch(/1\.24/);
     expect(swSrc).toMatch(/ember-crypt-shell-v(?:6[6-9]|[7-9]\d)/);
-    expect(SAVE_VERSION).toBe(7);
+    expect(SAVE_VERSION).toBe(8);
     expect(CURVE_HP0).toBe(0.44);
     expect(CURVE_HP_POW).toBe(1.3);
     expect(CURVE_DMG0).toBe(0.3575);
@@ -95,7 +95,7 @@ describe("v1.29 Utility and Ultimates", () => {
     g.player.skillPoints = 2;
     expect(g.learnMod("wiz_familiar", "wiz_fam_frost")).toBe(true);
     const raw = g.toSave();
-    expect(raw.v).toBe(7);
+    expect(raw.v).toBe(8);
     expect(raw.player.skillMods?.wiz_familiar).toBe("wiz_fam_frost");
     const g2 = new Game(events, migrateSave(raw)!, 27);
     expect(g2.modOn("wiz_familiar", "wiz_fam_frost")).toBe(true);

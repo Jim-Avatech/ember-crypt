@@ -14,16 +14,16 @@ const shareHtml = uiSrc.match(/private shareHtml[\s\S]*?^  \}/m)?.[0] ?? "";
 const heroOnClick = heroesSrc.match(/private onClick[\s\S]*?^  \}/m)?.[0] ?? "";
 
 describe("v1.51 release", () => {
-  it("version, patch note on top, cache v88, save version unchanged (7)", () => {
-    expect(GAME_VERSION).toBe("1.51");
-    expect(PATCH_NOTES[0].version).toBe("1.51");
-    expect(PATCH_NOTES[0].title).toMatch(/dashboard|home screen/i);
-    const txt = PATCH_NOTES[0].notes.join(" ");
+  it("version, patch note, cache v88 or newer; the save version is checked in the newest release's test", () => {
+    const note = PATCH_NOTES.find((n) => n.version === "1.51")!;
+    expect(Number(GAME_VERSION)).toBeGreaterThanOrEqual(1.51);
+    expect(note.title).toMatch(/dashboard|home screen/i);
+    const txt = note.notes.join(" ");
     expect(txt).toMatch(/Dashboard/);
     expect(txt).toMatch(/home screen|picking your character/i);
     expect(txt).toMatch(/saves are untouched/i);
     expect(swSrc).toMatch(/ember-crypt-shell-v(88|[8-9]\d|9\d)/);
-    expect(SAVE_VERSION).toBe(7);
+    expect(SAVE_VERSION).toBe(8);
   });
 });
 

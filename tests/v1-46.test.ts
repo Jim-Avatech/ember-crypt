@@ -66,7 +66,7 @@ describe("v1.46 release", () => {
     expect(txt).toMatch(/home/i);
     expect(txt).toMatch(/saves are untouched/i);
     expect(swSrc).toMatch(/ember-crypt-shell-v(8[3-9]|9\d)/);
-    expect(SAVE_VERSION).toBe(7);
+    expect(SAVE_VERSION).toBe(8);
   });
 
   it("the skill text no longer talks about lashing or picking targets, and only the Berserker has this skill", () => {

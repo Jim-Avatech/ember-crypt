@@ -72,7 +72,7 @@ describe("v1.30 release", () => {
     expect(txt).not.toMatch(/1\.24/);
     expect(PATCH_NOTES.some((n) => n.version === "1.24")).toBe(false);
     expect(swSrc).toMatch(/ember-crypt-shell-v(?:6[7-9]|[7-9]\d)/);
-    expect(SAVE_VERSION).toBe(7);
+    expect(SAVE_VERSION).toBe(8);
     expect(CURVE_HP0).toBe(0.44);
     expect(CURVE_HP_POW).toBe(1.3);
     expect(CURVE_DMG0).toBe(0.3575);
@@ -102,7 +102,7 @@ describe("v1.30 approved names and remaps", () => {
     };
     g.player.modPts = { wiz_ember_flash: 4, wiz_fam_cinder: 3, wiz_hail_ice: 2, wiz_meteor_aftershock: 5 };
     const raw = g.toSave();
-    expect(raw.v).toBe(7);
+    expect(raw.v).toBe(8);
     const g2 = new Game(events, migrateSave(raw)!, 27);
     expect(g2.modOn("wiz_ember_bolt", "wiz_ember_arc")).toBe(true);
     expect(g2.modLevel("wiz_ember_bolt")).toBe(4);

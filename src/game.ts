@@ -25,7 +25,7 @@ import {
   powerStrikeLight, slowMissilesDur, strafeArrows, strafeDmg, valkDmg, valkLife,
   modOnSkill, skillForMod, classUsesMana, skillUnlockLevel, modUnlockLevel, type SkillDef,
 } from "./data/skills";
-import { type BagEntry, GRID_H, GRID_W, STASH_H, STASH_TABS, STASH_W, addItem, addPotions, findSpot, fits, moveItem, normalizeStashTabs, potQty, POT_STACK, sizeOf, sortGrid, stackPotions, stashTabUnlockLevel, stashTabsUnlocked, takeOnePotion } from "./inventory";
+import { type BagEntry, GRID_H, GRID_W, STASH_H, STASH_TABS, STASH_W, addItem, addPotions, findSpot, fits, moveItem, normalizeStashTabs, potQty, POT_STACK, sizeOf, sortGrid, stackPotions, STASH_TABS_START, stashTabUnlockLevel, stashTabsUnlocked, takeOnePotion } from "./inventory";
 import { type Level, type Room, bfs, entranceStairs, exitStairs, generateLevel, generateTown, idx, isFloor, lineOfSight, TOWN_DUMMY, TOWN_DUMMY_PACK } from "./map";
 import { Rng, chance, rand, randInt } from "./rng";
 import { type GroundFx, quakeBurst, spawnQuake, spawnStomp, updateGroundFx } from "./vfx";
@@ -863,7 +863,7 @@ export const xpForLevel = (L: number) => (L <= 1 ? 0 : Math.round(100 * Math.pow
 export interface HeroLife { deaths: number; crafts: number; goldSpent: number; bossKills: number }
 /** v1.9.2: a hero's stable id: made once from its (random, never changing) seed, then saved with it. */
 export const heroIdFor = (seed: number) => `h${(Math.abs(Math.floor(Number(seed) || 0)) % 2147483647).toString(36)}`;
-export const SAVE_VERSION = 7; // v1.0: hero class + name (multiple heroes). EC-15 tabs are additive (no bump on this mock branch).
+export const SAVE_VERSION = 8; // v1.52: shared town stash tabs (v7 saves: the one stash grid becomes tab 1)
 
 export interface SaveData {
   /** schema version (SAVE_VERSION when written) */
@@ -880,10 +880,12 @@ export interface SaveData {
   };
   /** v1.0: when the (shared) stash last changed; the newest copy of the stash wins across heroes */
   stashAt?: number;
-  /** v8: all shared town-stash tabs (tab 1 is player.stash on old saves). */
+  /** v8: the shared town stash, 10 tabs (a v7 save's single stash grid becomes tab 1). player.stash is not saved in v8. */
   stashTabs?: BagEntry[][];
-  /** v8: which town-stash tab is open (0-based). */
+  /** v8: the tab this hero last had open (0-based) */
   stashTab?: number;
+  /** v8: how many tabs have been opened on this device (never goes down, even if the highest hero is deleted) */
+  stashOpen?: number;
   /** items that didn't fit when an old save was converted */
   migratedSold?: number;
   migratedFrom?: number;
@@ -1142,20 +1144,29 @@ export function migrateSave(raw: unknown): SaveData | null {
 function migrateSaveSteps(raw: unknown): SaveData | null {
   if (!raw || typeof raw !== "object") return null;
   const d = raw as { v: number };
-  if (d.v === 7) return ensureStashTabs(sanitizeV7(sanitizeV6(sanitizeV3(d as SaveData))));
-  if (d.v === 6) return ensureStashTabs(toV7(sanitizeV6(sanitizeV3(d as SaveData))));
-  if (d.v === 5) return ensureStashTabs(toV7(toV6(sanitizeV3(d as SaveData))));
-  if (d.v === 4) return ensureStashTabs(toV7(toV6(toV5(sanitizeV3(d as SaveData)))));
+  if (d.v === 8) return sanitizeV8(sanitizeV7(sanitizeV6(sanitizeV3(d as SaveData))));
+  if (d.v === 7) return toV8(sanitizeV7(sanitizeV6(sanitizeV3(d as SaveData))));
+  if (d.v === 6) return toV8(toV7(sanitizeV6(sanitizeV3(d as SaveData))));
+  if (d.v === 5) return toV8(toV7(toV6(sanitizeV3(d as SaveData))));
+  if (d.v === 4) return toV8(toV7(toV6(toV5(sanitizeV3(d as SaveData)))));
   const v3 = d.v === 3 ? sanitizeV3(d as SaveData) : migrateToV3(raw);
   if (!v3) return null;
-  return ensureStashTabs(toV7(toV6(toV5(toV4(v3)))));
+  return toV8(toV7(toV6(toV5(toV4(v3)))));
 }
 
-/** EC-15 mock: add town-stash tabs without bumping SAVE_VERSION. Existing items go to tab 1. */
-function ensureStashTabs(d: SaveData): SaveData {
+/** v8 (v1.52): the shared town stash gets tabs. The one stash grid every older save carries becomes tab 1, items untouched. */
+function toV8(d: SaveData): SaveData {
+  d.v = 8;
+  d.stashTabs = [Array.isArray(d.player.stash) ? d.player.stash : []];
+  d.stashTab = 0;
+  return sanitizeV8(d);
+}
+
+/** v8: always exactly 10 clean tabs; player.stash is the open one (in memory only, not written to a v8 save). */
+function sanitizeV8(d: SaveData): SaveData {
   const okEntry = (e: BagEntry) => e && e.item && BASE_BY_ID[e.item.baseId] && Number.isFinite(e.x) && Number.isFinite(e.y);
-  const cur = Array.isArray(d.player.stash) ? d.player.stash.filter(okEntry) : [];
-  const tabs = normalizeStashTabs(d.stashTabs, cur);
+  // a v8 save that somehow lost its tabs but still carries a stash grid keeps that grid as tab 1 (nothing is dropped)
+  const tabs = normalizeStashTabs(Array.isArray(d.stashTabs) ? d.stashTabs : [Array.isArray(d.player.stash) ? d.player.stash : []]);
   for (const tab of tabs) {
     const kept = tab.filter(okEntry);
     tab.length = 0;
@@ -1165,7 +1176,9 @@ function ensureStashTabs(d: SaveData): SaveData {
   d.stashTabs = tabs;
   const n = Math.floor(Number(d.stashTab) || 0);
   d.stashTab = n >= 0 && n < STASH_TABS ? n : 0;
-  d.player.stash = d.stashTabs[d.stashTab];
+  const open = Math.floor(Number(d.stashOpen) || 0);
+  d.stashOpen = Math.max(STASH_TABS_START, Math.min(STASH_TABS, open));
+  d.player.stash = tabs[d.stashTab];
   return d;
 }
 
@@ -1452,6 +1465,8 @@ export class Game {
   /** v8: every town-stash tab; player.stash is always the open one */
   stashTabs = normalizeStashTabs(null);
   stashTab = 0;
+  /** v8: tabs opened so far on this device (a high-water mark, never lowered) */
+  stashOpen = STASH_TABS_START;
   /** Highest hero level on this device, used to unlock town-stash tabs. main.ts keeps this up to date. */
   stashUnlockLevel = 1;
   private flow = new Uint16Array(60 * 60);
@@ -1527,12 +1542,14 @@ export class Game {
       this.clearAmazonOffhand();
       this.fixHands();
       if (this.hasAltSet()) this.withAlt(() => { this.clearAmazonOffhand(); this.fixHands(); });
-      this.mergedItems = this.mergeDuplicates();
-      this.stashAt = save.stashAt ?? 0;
-      this.stashTabs = normalizeStashTabs(save.stashTabs, this.player.stash);
+      // v8 saves carry every tab; an unmigrated save (tests) has the one grid, which is tab 1
+      this.stashTabs = normalizeStashTabs(Array.isArray(save.stashTabs) ? JSON.parse(JSON.stringify(save.stashTabs)) : [this.player.stash]);
       const tab = Math.floor(Number(save.stashTab) || 0);
       this.stashTab = tab >= 0 && tab < STASH_TABS ? tab : 0;
       this.player.stash = this.stashTabs[this.stashTab];
+      this.stashOpen = Math.max(STASH_TABS_START, Math.min(STASH_TABS, Math.floor(Number(save.stashOpen) || 0)));
+      this.mergedItems = this.mergeDuplicates();
+      this.stashAt = save.stashAt ?? 0;
       this.stashUnlockLevel = Math.max(1, this.player.level || 1);
       this.floor = save.floor;
       this.maxFloor = Math.max(save.maxFloor ?? save.floor, save.floor);
@@ -1596,12 +1613,13 @@ export class Game {
       try { return JSON.parse(JSON.stringify(this.toSave())) as SaveData; } finally { this.viewing = true; this.rawSwap(); }
     }
     const p = this.player;
+    this.stashTabs[this.stashTab] = p.stash; // keep the open tab in step if something replaced the list
     return {
-      v: SAVE_VERSION, seed: this.seed, floor: isTower(this.floor) ? Math.min(this.maxFloor, SANCTUM_FLOOR) : this.floor, maxFloor: this.maxFloor, stashAt: this.stashAt, stashTabs: this.stashTabs, stashTab: this.stashTab,
+      v: SAVE_VERSION, seed: this.seed, floor: isTower(this.floor) ? Math.min(this.maxFloor, SANCTUM_FLOOR) : this.floor, maxFloor: this.maxFloor, stashAt: this.stashAt, stashTabs: this.stashTabs, stashTab: this.stashTab, stashOpen: this.stashUnlocked(),
       player: {
         cls: p.cls, name: p.name, mainAtk: p.mainAtk,
         level: p.level, xp: p.xp, base: p.base, statPoints: p.statPoints, skillPoints: p.skillPoints,
-        skills: p.skills, slots: p.slots.slice(0, SKILL_SLOTS), bag: p.bag, stash: p.stash, equip: p.equip, gold: p.gold, stashGold: p.stashGold,
+        skills: p.skills, slots: p.slots.slice(0, SKILL_SLOTS), bag: p.bag, equip: p.equip, gold: p.gold, stashGold: p.stashGold,
         hpPots: p.hpPots, mpPots: p.mpPots, kills: p.kills, artifacts: p.artifacts,
         ...(p.towerOpen ? { towerOpen: true } : {}), ...(p.towerBest ? { towerBest: p.towerBest } : {}),
         ...(p.hid ? { hid: p.hid } : {}), ...(p.life ? { life: p.life } : {}),
@@ -6429,7 +6447,7 @@ export class Game {
    */
   mergeDuplicates(): number {
     const p = this.player;
-    const items = [...Object.values(p.equip), ...Object.values(p.altSet ?? {}), ...p.bag.map((e) => e.item), ...p.stash.map((e) => e.item), ...(p.unclaimed ?? [])];
+    const items = [...Object.values(p.equip), ...Object.values(p.altSet ?? {}), ...p.bag.map((e) => e.item), ...this.stashTabs.flatMap((tab, i) => (i === this.stashTab ? p.stash : tab).map((e) => e.item)), ...(p.unclaimed ?? [])];
     let n = 0;
     for (const it of items) if (it && mergeDuplicateMods(it) > 0) n++;
     return n;
@@ -6448,9 +6466,16 @@ export class Game {
     let stashed = false;
     for (const it of [...p.unclaimed]) {
       const s = sizeOf(it);
-      const spot = findSpot(p.stash, s.w, s.h, STASH_W, STASH_H);
-      if (!spot) continue;
-      p.stash.push({ item: it, ...spot });
+      let into: BagEntry[] | null = null;
+      let spot: { x: number; y: number } | null = null;
+      const order = [this.stashTab, ...Array.from({ length: this.stashUnlocked() }, (_, i) => i).filter((i) => i !== this.stashTab)];
+      for (const i of order) {
+        const list = i === this.stashTab ? p.stash : this.stashTabs[i];
+        spot = findSpot(list, s.w, s.h, STASH_W, STASH_H);
+        if (spot) { into = list; break; }
+      }
+      if (!into || !spot) continue;
+      into.push({ item: it, ...spot });
       p.unclaimed = p.unclaimed.filter((q) => q !== it);
       this.ground = this.ground.filter((g) => g.item?.uid !== it.uid);
       if (this.offhandMoved?.item.uid === it.uid) this.offhandMoved.to = "stash";
@@ -6865,7 +6890,7 @@ export class Game {
     const { w, h } = sizeOf(e.item);
     let spot = x !== undefined && y !== undefined && fits(p.stash, w, h, x, y, -1, STASH_W, STASH_H) ? { x, y } : null;
     if (!spot && x === undefined) spot = findSpot(p.stash, w, h, STASH_W, STASH_H);
-    if (!spot) return x === undefined ? "Your stash is full" : "It doesn't fit there";
+    if (!spot) return x === undefined ? "This stash tab is full" : "It doesn't fit there";
     p.bag = p.bag.filter((q) => q !== e);
     p.stash.push({ item: e.item, ...spot });
     stackPotions(p.stash); // v1.6.3
@@ -6907,37 +6932,31 @@ export class Game {
     return ok;
   }
 
+  /** Tabs open: what the highest hero's level opens, any tab already opened before, and any tab that holds items. */
   stashUnlocked(): number {
-    return stashTabsUnlocked(this.stashUnlockLevel);
+    let last = 0;
+    this.stashTabs.forEach((tab, i) => { if (tab.length || (i === this.stashTab && this.player.stash.length)) last = i + 1; });
+    this.stashOpen = Math.max(this.stashOpen, stashTabsUnlocked(this.stashUnlockLevel), last);
+    return this.stashOpen;
   }
 
-  /** Point player.stash at a tab list so in-place edits stay on that tab. */
-  setActiveStash(items: BagEntry[]) {
-    this.stashTabs[this.stashTab] = items;
-    this.player.stash = items;
-  }
-
-  /** Open another town-stash tab (0-based). Locked tabs return a short reason. */
+  /** Open another town-stash tab (0-based). A locked tab returns a short reason and nothing changes. */
   setStashTab(i: number): string | null {
     const n = Math.floor(Number(i));
     if (!Number.isFinite(n) || n < 0 || n >= STASH_TABS) return "No such tab";
-    if (n >= this.stashUnlocked()) {
-      return `Tab ${n + 1} unlocks when any hero reaches level ${stashTabUnlockLevel(n)}`;
-    }
+    if (n >= this.stashUnlocked()) return `Tab ${n + 1} opens when any hero reaches level ${stashTabUnlockLevel(n)}`;
     this.stashTabs[this.stashTab] = this.player.stash;
-    if (!this.stashTabs[n]) this.stashTabs[n] = [];
     this.stashTab = n;
     this.player.stash = this.stashTabs[n];
     this.events.changed();
     return null;
   }
 
-  /** Replace every tab from the shared stash copy (newest-wins). */
-  applySharedTabs(tabs: BagEntry[][], tab: number, at: number) {
+  /** Take every tab (and how many are open) from the newest shared copy. */
+  applySharedTabs(tabs: BagEntry[][], open: number, at: number) {
     this.stashTabs = normalizeStashTabs(tabs);
-    const n = Math.floor(Number(tab) || 0);
-    const max = this.stashUnlocked();
-    this.stashTab = n >= 0 && n < max ? n : 0;
+    this.stashOpen = Math.max(this.stashOpen, Math.max(STASH_TABS_START, Math.min(STASH_TABS, Math.floor(open) || 0)));
+    this.stashTab = Math.min(this.stashTab, this.stashUnlocked() - 1);
     this.player.stash = this.stashTabs[this.stashTab];
     this.stashAt = at;
   }
@@ -6946,15 +6965,21 @@ export class Game {
   sortStash(): boolean {
     if (!this.inTown) return false;
     const changed = sortGrid(this.player.stash, STASH_W, STASH_H);
-    if (changed) this.stashAt = Date.now();
-    if (changed) this.events.changed();
+    if (changed) {
+      this.stashAt = Date.now();
+      this.snd("equip", "stash");
+      this.events.changed();
+    }
     return changed;
   }
 
   /** Pack this hero's backpack. */
   sortBag(): boolean {
     const changed = sortGrid(this.player.bag, GRID_W, GRID_H);
-    if (changed) this.events.changed();
+    if (changed) {
+      this.snd("equip", "stash");
+      this.events.changed();
+    }
     return changed;
   }
 

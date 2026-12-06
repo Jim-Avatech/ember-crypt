@@ -97,7 +97,7 @@ describe("v1.47 release", () => {
     expect(txt).toMatch(/walk/i);
     expect(txt).toMatch(/saves are untouched/i);
     expect(swSrc).toMatch(/ember-crypt-shell-v(84|[8-9]\d)/);
-    expect(SAVE_VERSION).toBe(7);
+    expect(SAVE_VERSION).toBe(8);
   });
   it("only Throwing Frenzy turns a melee skill ranged, and it is declared on the modifier (not hard-coded to Frenzy)", () => {
     const ranged = SKILLS.flatMap((s) => (s.mods ?? []).map((m) => ({ skill: s.id, ...m })))

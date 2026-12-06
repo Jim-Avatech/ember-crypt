@@ -69,7 +69,7 @@ describe("v1.31 release", () => {
     expect(txt).not.toMatch(/1\.24/);
     expect(PATCH_NOTES.some((n) => n.version === "1.24")).toBe(false);
     expect(swSrc).toMatch(/ember-crypt-shell-v(?:68|69|[7-9]\d)/);
-    expect(SAVE_VERSION).toBe(7);
+    expect(SAVE_VERSION).toBe(8);
     expect(CURVE_HP0).toBe(0.44);
     expect(CURVE_HP_POW).toBe(1.3);
     expect(CURVE_DMG0).toBe(0.3575);

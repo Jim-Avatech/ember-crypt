@@ -54,7 +54,7 @@ describe("v1.38 release", () => {
     expect(n.notes.join(" ")).toMatch(/hit/i);
     expect(n.notes.join(" ")).toMatch(/20 Arcane/);
     expect(swSrc).toMatch(/ember-crypt-shell-v(7[5-9]|[89][0-9])/);
-    expect(SAVE_VERSION).toBe(7);
+    expect(SAVE_VERSION).toBe(8);
   });
 });
 
@@ -200,7 +200,7 @@ describe("v1.38 text and saves", () => {
     g.goTown(true);
     castAt(g, "wiz_ember_bolt", singleDummy(g));
     const raw = g.toSave();
-    expect(raw.v).toBe(7);
+    expect(raw.v).toBe(8);
     expect(raw.player.resource).toBe(20);
     const g2 = new Game(events, migrateSave(JSON.parse(JSON.stringify(raw)))!, 38);
     expect(g2.player.resource).toBe(20);

@@ -25,7 +25,7 @@ describe("v1.15 release", () => {
     expect(txt).not.toMatch(/invite|key|secret/i);
     expect(swSrc).toMatch(/ember-crypt-shell-v(53|5[4-9]|[6-9][0-9])/);
     expect(RESPEC_FREE).toBe(true);
-    expect(SAVE_VERSION).toBe(7);
+    expect(SAVE_VERSION).toBe(8);
   });
   it("monsters' poison is transient: nothing about it reaches a save", () => {
     const g = new Game(events, null, 3, { cls: "amazon", name: "" });

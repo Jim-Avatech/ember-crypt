@@ -224,14 +224,14 @@ describe("v1.0.1 delete hero, 12 slots", () => {
     make(1, "barbarian", "Conan");
     make(2, "amazon", "Hippo");
     make(3, "amazon", "Penta");
-    save.saveSharedStash(123, [{ item: makeItem("sword", 1), x: 0, y: 0 }]);
-    const stashBefore = mem.getItem("ember-crypt-stash-shared");
+    save.saveSharedStash(123, [[{ item: makeItem("sword", 1), x: 0, y: 0 }]]);
+    const stashBefore = mem.getItem("ember-crypt-stash-shared-v8");
     const others = [1, 3].map((n) => [...mem.m.entries()].filter(([k]) => (n === 1 ? !k.includes("#") : k.endsWith(`#${n}`)) && k.startsWith("ember-crypt-save")));
     save.setSlot(2);
     expect(save.deleteHero(2)).toBe(true);
     expect([...mem.m.keys()].filter((k) => k.endsWith("#2"))).toEqual([]);
     expect(save.readSlot(2)).toBeNull();
-    expect(mem.getItem("ember-crypt-stash-shared")).toBe(stashBefore);
+    expect(mem.getItem("ember-crypt-stash-shared-v8")).toBe(stashBefore);
     for (const list of others) for (const [k, v] of list) expect(mem.getItem(k)).toBe(v);
     expect(save.listHeroes().map((h) => h.name).sort()).toEqual(["Conan", "Penta"]);
     expect(save.lastSlot()).not.toBe(2);

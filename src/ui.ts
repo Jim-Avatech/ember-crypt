@@ -174,15 +174,6 @@ export class Ui {
   private suppress = { x: 0, y: 0, t: 0 };
   /** bag cell size and doll unit for the current layout (CSS px) */
   C = 30;
-  /** EC-15 mock: town-stash tab placement. B (side) is the default; ?tabs=top picks A. */
-  stashLayout: "side" | "top" = (() => {
-    try {
-      return new URLSearchParams(location.search).get("tabs") === "top" ? "top" : "side";
-    } catch {
-      return "side";
-    }
-  })();
-
   U = 27;
   VC = 24;
   joy!: HTMLElement;
@@ -556,10 +547,8 @@ export class Ui {
     const H = window.innerHeight - 70;
     if (this.openTab === "stash") {
       // stash 10×10 and backpack 10×8 side by side, same cell size so items drag 1:1
-      // Side tabs take a slim rail (cells stay ~27px). Top tabs steal a row and shrink cells.
-      const tabW = this.stashLayout === "side" ? 38 : 0;
-      const tabH = this.stashLayout === "top" ? 42 : 0;
-      this.C = Math.max(16, Math.min(30, Math.floor((W - 170 - 24 - tabW) / (STASH_W + GRID_W)), Math.floor((H - 52 - tabH) / STASH_H)));
+      // the tab rail (v1.52) sits left of the stash grid and takes 38px of width; cells keep their size
+      this.C = Math.max(16, Math.min(30, Math.floor((W - 170 - 24 - 38) / (STASH_W + GRID_W)), Math.floor((H - 52) / STASH_H)));
     } else if (this.openTab === "shop") {
       this.C = Math.max(16, Math.min(30, Math.floor((W - 190 - 30) / 18.6), Math.floor((H - 60) / GRID_H)));
       this.VC = Math.max(14, Math.min(26, Math.floor(this.C * 0.86), Math.floor((H - 24) / VENDOR_H)));
@@ -769,13 +758,12 @@ export class Ui {
         break;
       }
       case "stash-sort":
-        this.toast(g.sortStash() ? "Sorted the town stash" : "Already packed");
+        this.sel = null;
+        this.toast(g.sortStash() ? "Sorted this stash tab" : "Already packed");
         break;
       case "bag-sort":
+        this.sel = null;
         this.toast(g.sortBag() ? "Sorted your backpack" : "Already packed");
-        break;
-      case "stash-layout":
-        this.stashLayout = el.dataset.lay === "top" ? "top" : "side";
         break;
       case "stat":
         g.addStat(el.dataset.stat as keyof Stats);
@@ -1479,7 +1467,7 @@ export class Ui {
     const it = this.selItem();
     const stash = this.openTab === "stash";
     if ((!s || !it) && stash) {
-      return `<div class="hint">Your stash keeps items safe in camp, saved with your hero.<br/>Drag items between the stash and your backpack, or tap an item and use To stash / To backpack. Tap it again to deselect.</div>`;
+      return `<div class="hint">Your town stash keeps items safe in camp, and every hero shares it. Tabs are down its left side; more open as your highest hero levels up.<br/>Drag items between the stash and your backpack, or tap an item and use To stash / To backpack. Sort packs a tab or your backpack. Tap an item again to deselect.</div>`;
     }
     if (!s || !it) {
       return shop
@@ -1671,6 +1659,7 @@ export class Ui {
     return `<div class="bbwrap"><div class="bagtop"><span>Buy back</span><span class="muted">${g.buyback.length ? "your last sales" : "items you sell show here"}</span></div><div class="dnd bbrow" data-bb>${cells.join("")}</div></div>`;
   }
 
+  /** v1.52: the town stash's tab rail: 10 tabs shared by every hero; locked ones show a lock */
   private stashTabStrip() {
     const g = this.game();
     const open = g.stashTab;
@@ -1680,13 +1669,13 @@ export class Ui {
       const n = i + 1;
       const on = i === open;
       const lock = i >= unlocked;
-      const count = (g.stashTabs[i] ?? []).length;
-      const title = lock ? `Tab ${n} unlocks when any hero reaches level ${stashTabUnlockLevel(i)}` : `Town stash tab ${n}${count ? ` · ${count} items` : " · empty"}`;
-      const cls = `stabn ${on ? "on" : ""} ${lock ? "locked" : ""} ${!lock && count ? "filled" : ""}`;
+      const count = (i === open ? g.player.stash : g.stashTabs[i] ?? []).length;
+      const title = lock ? `Tab ${n} opens when any hero reaches level ${stashTabUnlockLevel(i)}` : `Town stash tab ${n}${count ? ` · ${count} item${count === 1 ? "" : "s"}` : " · empty"}`;
+      const cls = `stabn ${on ? "on" : ""} ${lock ? "locked" : ""}`;
       const mark = lock ? `<span class="tablock" aria-hidden="true">🔒</span>` : !on && count ? `<span class="tabdot"></span>` : "";
-      btns.push(`<button type="button" class="${cls}" data-act="stash-tab" data-tabn="${i}" title="${esc(title)}" aria-label="${esc(title)}">${n}${mark}</button>`);
+      btns.push(`<button type="button" class="${cls}" data-act="stash-tab" data-tabn="${i}" title="${esc(title)}" aria-label="${esc(title)}" aria-selected="${on}" role="tab">${n}${mark}</button>`);
     }
-    return `<div class="stabstrip ${this.stashLayout === "top" ? "top" : "side"}" role="tablist">${btns.join("")}</div>`;
+    return `<div class="stabstrip" role="tablist" aria-label="Town stash tabs">${btns.join("")}</div>`;
   }
 
   private stashHtml() {
@@ -1694,27 +1683,23 @@ export class Ui {
     const p = g.player;
     const C = this.C;
     const items = p.stash.map((e) => this.itemBox(e.item, "stash", e.x, e.y, C)).join("");
-    const tab = g.stashTab + 1;
-    const side = this.stashLayout === "side";
     const grid = `<div class="dnd"><div class="grid sgrid2" data-grid="stash" style="--c:${C}px;width:${STASH_W * C}px;height:${STASH_H * C}px">${items}</div></div>`;
-    const strip = this.stashTabStrip();
-    const body = side ? `<div class="stashrow">${strip}${grid}</div>` : `${strip}${grid}`;
     return `
-      <div class="vendwrap stash-${side ? "b" : "a"}">
-        <div class="bagtop sgold"><span>Town stash <span class="muted">· tab ${tab} · ${p.stash.length} item${p.stash.length === 1 ? "" : "s"}</span></span>
+      <div class="vendwrap">
+        <div class="bagtop sgold"><span>Town stash <span class="muted">· tab ${g.stashTab + 1} · ${p.stash.length} item${p.stash.length === 1 ? "" : "s"}</span></span>
           <span class="sgbtns">
             <span class="gold" title="${esc(p.name)}'s own gold, safe if you die">${p.stashGold.toLocaleString()} gold</span>
             <button class="gbtn" data-act="sg-in" ${p.gold ? "" : "disabled"}>Deposit</button>
             <button class="gbtn" data-act="sg-out" ${p.stashGold ? "" : "disabled"}>Take</button>
-            <button class="gbtn" data-act="stash-sort" title="Pack items to free the most space">Sort</button>
+            <button class="gbtn" data-act="stash-sort" title="Pack this tab to free the most space">Sort</button>
           </span></div>
-        ${body}
+        <div class="stashrow">${this.stashTabStrip()}${grid}</div>
       </div>
       <div class="bagwrap">
-        <div class="bagtop"><span>Your backpack</span><span class="sgbtns"><span class="gold">${p.gold.toLocaleString()} gold</span><button class="gbtn" data-act="bag-sort" title="Pack items to free the most space">Sort</button></span></div>
+        <div class="bagtop"><span>Your backpack</span><span class="sgbtns"><span class="gold">${p.gold.toLocaleString()} gold</span><button class="gbtn" data-act="bag-sort" title="Pack your backpack to free the most space">Sort</button></span></div>
         <div class="dnd">${this.bagGrid()}</div>
       </div>
-      <div class="idetail"><div class="laytoggle" title="Tab placement"><span class="laylabel">Tabs</span><button type="button" class="laybtn ${side ? "" : "on"}" data-act="stash-layout" data-lay="top" title="A · tabs across the top">A</button><button type="button" class="laybtn ${side ? "on" : ""}" data-act="stash-layout" data-lay="side" title="B · tabs down the side">B</button></div>${this.detailHtml(false)}</div>`;
+      <div class="idetail">${this.detailHtml(false)}</div>`;
   }
 
   /** Waypoint: camp, then each act's levels in a column. Acts you haven't reached are locked. */

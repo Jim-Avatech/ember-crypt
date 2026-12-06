@@ -50,7 +50,7 @@ describe("v1.49 release", () => {
     expect(txt).toMatch(/required level|item level/i);
     expect(txt).toMatch(/saves are untouched/i);
     expect(swSrc).toMatch(/ember-crypt-shell-v(86|[8-9]\d)/);
-    expect(SAVE_VERSION).toBe(7);
+    expect(SAVE_VERSION).toBe(8);
     expect(VENDOR_LEVEL_SLACK).toBe(5);
   });
   it("the cap is shared (not class-specific) and lives in one helper", () => {

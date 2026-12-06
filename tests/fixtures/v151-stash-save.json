@@ -1,0 +1,179 @@
+{
+ "save": {
+  "v": 7,
+  "seed": 42,
+  "floor": 1,
+  "maxFloor": 1,
+  "stashAt": 1700000000000,
+  "player": {
+   "cls": "barbarian",
+   "name": "Garr",
+   "mainAtk": null,
+   "level": 31,
+   "xp": 0,
+   "base": {
+    "str": 30,
+    "dex": 20,
+    "vit": 25,
+    "ene": 10
+   },
+   "statPoints": 0,
+   "skillPoints": 1,
+   "skills": {},
+   "slots": [
+    null,
+    null,
+    null
+   ],
+   "bag": [
+    {
+     "item": {
+      "uid": 9067361,
+      "baseId": "axe",
+      "ilvl": 8
+     },
+     "x": 0,
+     "y": 0
+    },
+    {
+     "item": {
+      "uid": 9067362,
+      "baseId": "hp_potion",
+      "qty": 3
+     },
+     "x": 4,
+     "y": 7
+    }
+   ],
+   "stash": [
+    {
+     "item": {
+      "uid": 9067356,
+      "baseId": "great_sword",
+      "ilvl": 30,
+      "q": "rare",
+      "name": "Grim Edge",
+      "mods": [
+       {
+        "s": "edmg",
+        "v": 120
+       }
+      ]
+     },
+     "x": 8,
+     "y": 6
+    },
+    {
+     "item": {
+      "uid": 9067357,
+      "baseId": "armor",
+      "ilvl": 20,
+      "q": "magic",
+      "name": "Sturdy Armor of Life",
+      "mods": [
+       {
+        "s": "life",
+        "v": 30
+       }
+      ]
+     },
+     "x": 0,
+     "y": 0
+    },
+    {
+     "item": {
+      "uid": 9067358,
+      "baseId": "ring",
+      "ilvl": 10
+     },
+     "x": 5,
+     "y": 5
+    },
+    {
+     "item": {
+      "uid": 9067359,
+      "baseId": "hp_potion",
+      "qty": 7
+     },
+     "x": 9,
+     "y": 9
+    },
+    {
+     "item": {
+      "uid": 9067360,
+      "baseId": "sword",
+      "ilvl": 5
+     },
+     "x": 3,
+     "y": 3
+    }
+   ],
+   "equip": {
+    "main": {
+     "uid": 9067330,
+     "baseId": "axe",
+     "ilvl": 1
+    },
+    "chest": {
+     "uid": 9067331,
+     "baseId": "armor",
+     "ilvl": 1
+    },
+    "belt": {
+     "uid": 9067332,
+     "baseId": "belt",
+     "ilvl": 1
+    }
+   },
+   "gold": 55,
+   "stashGold": 777,
+   "hpPots": 3,
+   "mpPots": 1,
+   "kills": 0,
+   "artifacts": [],
+   "hid": "h16",
+   "life": {
+    "deaths": 0,
+    "crafts": 0,
+    "goldSpent": 0,
+    "bossKills": 0
+   }
+  }
+ },
+ "shared": {
+  "v": 7,
+  "at": 1700000005000,
+  "items": [
+   {
+    "item": {
+     "uid": 9067363,
+     "baseId": "helm",
+     "ilvl": 12,
+     "q": "rare",
+     "name": "Skull Crown"
+    },
+    "x": 0,
+    "y": 0
+   },
+   {
+    "item": {
+     "uid": 9067364,
+     "baseId": "boots",
+     "ilvl": 9
+    },
+    "x": 4,
+    "y": 4
+   },
+   {
+    "item": {
+     "uid": 9067365,
+     "baseId": "amulet",
+     "ilvl": 14,
+     "q": "magic"
+    },
+    "x": 7,
+    "y": 7
+   }
+  ]
+ }
+}

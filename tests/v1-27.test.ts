@@ -54,7 +54,7 @@ describe("v1.27 release", () => {
     expect(txt).toMatch(/modifier/i);
     expect(txt).not.toMatch(/1\.24/);
     expect(swSrc).toMatch(/ember-crypt-shell-v(?:6[4-9]|[7-9]\d)/);
-    expect(SAVE_VERSION).toBe(7);
+    expect(SAVE_VERSION).toBe(8);
     expect(CURVE_HP0).toBe(0.44);
     expect(CURVE_HP_POW).toBe(1.3);
     expect(CURVE_DMG0).toBe(0.3575);
@@ -81,7 +81,7 @@ describe("v1.27 Combat spenders", () => {
     delete raw.player.skills.wiz_meteor;
     raw.player.slots = ["wiz_burst", "wiz_ember_bolt", null];
     raw.player.mainAtk = "wiz_burst";
-    expect(raw.v).toBe(7);
+    expect(raw.v).toBe(8);
     const loaded = new Game(events, migrateSave(raw)!, 27);
     expect(loaded.player.skills.wiz_meteor).toBe(5);
     expect(loaded.player.skills.wiz_burst).toBeUndefined();
@@ -144,7 +144,7 @@ describe("v1.27 modifiers are a shared system", () => {
     g.player.skills.wiz_frost_orb = 1;
     expect(g.pickMod("wiz_ember_bolt", "wiz_ember_blast")).toBe(true);
     const raw = g.toSave();
-    expect(raw.v).toBe(7);
+    expect(raw.v).toBe(8);
     expect(raw.player.modPts?.wiz_ember_blast).toBe(2);
     const g2 = new Game(events, migrateSave(raw)!, 27);
     expect(g2.modLevel("wiz_ember_bolt")).toBe(2);

@@ -72,7 +72,7 @@ describe("v1.45 release", () => {
     expect(txt).toMatch(/mane|hair/i);
     expect(txt).toMatch(/saves are untouched/i);
     expect(swSrc).toMatch(/ember-crypt-shell-v(8[2-9]|9\d)/);
-    expect(SAVE_VERSION).toBe(7);
+    expect(SAVE_VERSION).toBe(8);
   });
 
   it("drops the mock URL flags, the unpicked variants, the old red rays and the glowing eyes", () => {

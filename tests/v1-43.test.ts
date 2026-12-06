@@ -126,7 +126,7 @@ describe("v1.43 release", () => {
     expect(txt).toMatch(/walk|close|reach|melee/i);
     expect(txt).toMatch(/4/);
     expect(swSrc).toMatch(/ember-crypt-shell-v(80|8[1-9]|9\d)/);
-    expect(SAVE_VERSION).toBe(7);
+    expect(SAVE_VERSION).toBe(8);
     expect(MELEE_CHASE).toBe(4);
   });
 });

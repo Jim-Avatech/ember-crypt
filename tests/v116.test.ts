@@ -25,7 +25,7 @@ describe("v1.16 release", () => {
     expect(txt).not.toMatch(/invite|key|secret/i);
     expect(swSrc).toMatch(/ember-crypt-shell-v(54|5[5-9]|[6-9][0-9])/);
     expect(RESPEC_FREE).toBe(true);
-    expect(SAVE_VERSION).toBe(7);
+    expect(SAVE_VERSION).toBe(8);
     expect([1, 5, 10, 20].map(plagueDps)).toEqual([20, 46, 79, 144]); // as in v1.15
   });
   it("Plague Javelin uses the shared pierce set and chance, with no class check", () => {

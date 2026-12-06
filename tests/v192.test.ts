@@ -38,7 +38,7 @@ describe("v1.9.2 release", () => {
     expect(swSrc).toMatch(/ember-crypt-shell-v(4[6-9]|[5-9][0-9])/);
   });
   it("the save version did not change (the new fields are additive)", () => {
-    expect(SAVE_VERSION).toBe(7);
+    expect(SAVE_VERSION).toBe(8);
   });
 });
 

@@ -10,6 +10,16 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.52",
+    title: "Town stash tabs, and Sort buttons for your stash and backpack",
+    notes: [
+      "The town stash now has tabs down its left side, and every hero shares them. You start with 3 tabs. More open when your highest hero reaches level 20, 30, 40, 50, 60, 70 and 80, up to 10 tabs. Tap a locked tab to see its level.",
+      "Everything you already keep in the stash is on tab 1. Nothing moved or got lost.",
+      "New Sort buttons on the town stash (sorts the open tab) and on your backpack. Sort packs the biggest items into the top-left, keeps similar gear together and stacks potions, so you get the most free space. It never loses or duplicates an item.",
+      "Your saves are converted automatically the first time you open the game.",
+    ],
+  },
+  {
     version: "1.51",
     title: "The player dashboard is back, and you can open it from the home screen",
     notes: [

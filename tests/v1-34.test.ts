@@ -44,7 +44,7 @@ describe("v1.34 release", () => {
     expect(txt).toMatch(/Arcane/);
     expect(txt).not.toMatch(/on hit|Arcane-on-hit/i);
     expect(swSrc).toMatch(/ember-crypt-shell-v(?:7\d|[89]\d)/);
-    expect(SAVE_VERSION).toBe(7);
+    expect(SAVE_VERSION).toBe(8);
     expect(CURVE_HP0).toBe(0.44);
     expect(CURVE_HP_POW).toBe(1.3);
     expect(CURVE_DMG0).toBe(0.3575);
@@ -243,7 +243,7 @@ describe("v1.34 +mana is +max Arcane for the Wizard", () => {
     g.player.equip.head = withMana("helm", 20);
     g.player.resource = 70;
     const raw = g.toSave();
-    expect(raw.v).toBe(7);
+    expect(raw.v).toBe(8);
     const loaded = new Game(events, migrateSave(JSON.parse(JSON.stringify(raw)))!, 34);
     expect(loaded.player.equip.head!.mods![0]).toMatchObject({ s: "mana", v: 20 });
     expect(loaded.resourceMax()).toBe(120);

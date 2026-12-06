@@ -65,7 +65,7 @@ describe("v1.0 hero slots", () => {
     const r = save.loadGame();
     expect(r.source).toBe("main");
     const d = r.data!;
-    expect(d.v).toBe(7);
+    expect(d.v).toBe(8);
     expect(d.player.cls).toBe("barbarian");
     expect(d.player.name).toBe("Barbarian");
     expect(d.player.level).toBe(61);
@@ -115,11 +115,20 @@ describe("v1.0 hero slots", () => {
     expect(save.readSlot(1)?.player.level).toBe(61);
   });
 
-  it("shared stash: stored once with a time; a different save version is ignored", () => {
+  it("shared stash: 10 tabs stored once with a time; a different save version is ignored; the v1.51 chest reads as tab 1", () => {
     expect(save.loadSharedStash()).toBeNull();
-    save.saveSharedStash(10, [{ item: makeItem("short_bow", 3), x: 0, y: 0 }]);
-    expect(save.loadSharedStash()!.items).toHaveLength(1);
-    mem.setItem("ember-crypt-stash-shared", JSON.stringify({ v: 6, at: 99, items: [] }));
+    save.saveSharedStash(10, [[{ item: makeItem("short_bow", 3), x: 0, y: 0 }], [], [{ item: makeItem("ring", 2), x: 1, y: 1 }]], 4);
+    const sh = save.loadSharedStash()!;
+    expect(sh.tabs[0]).toHaveLength(1);
+    expect(sh.tabs[2]).toHaveLength(1);
+    expect(sh.open).toBe(4);
+    mem.setItem("ember-crypt-stash-shared-v8", JSON.stringify({ v: 6, at: 99, tabs: [[]], open: 3 }));
+    expect(save.loadSharedStash()).toBeNull();
+    // the old one-grid key (v1.51) is read as tab 1 until a v8 copy exists, and never rewritten
+    mem.setItem("ember-crypt-stash-shared", JSON.stringify({ v: 7, at: 5, items: [{ item: makeItem("sword", 1), x: 0, y: 0 }] }));
+    expect(save.loadSharedStash()!.tabs[0]).toHaveLength(1);
+    expect(save.loadSharedStash()!.at).toBe(5);
+    mem.setItem("ember-crypt-stash-shared", JSON.stringify({ v: 6, at: 5, items: [] }));
     expect(save.loadSharedStash()).toBeNull();
   });
 

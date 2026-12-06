@@ -19,7 +19,7 @@ describe("v1.21 release", () => {
     expect(GAME_VERSION).toMatch(/^1\.(2[1-9]|[3-9]\d)/);
     expect(PATCH_NOTES.find((n) => n.version === "1.21")!.title).toMatch(/helms/i);
     expect(swSrc).toMatch(/ember-crypt-shell-v(59|[6-9][0-9])/);
-    expect(SAVE_VERSION).toBe(7);
+    expect(SAVE_VERSION).toBe(8);
   });
   it("the helm description no longer implies Barbarian", () => {
     expect(CLASS_USE.helm).not.toMatch(/barbarian/i);

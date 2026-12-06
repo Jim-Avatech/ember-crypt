@@ -94,7 +94,7 @@ describe("v1.39 release", () => {
     expect(note.notes.join(" ")).toMatch(/Berserker/);
     expect(note.notes.join(" ")).toMatch(/Fury/);
     expect(swSrc).toMatch(/ember-crypt-shell-v(7[6-9]|[89][0-9])/);
-    expect(SAVE_VERSION).toBe(7);
+    expect(SAVE_VERSION).toBe(8);
   });
 });
 

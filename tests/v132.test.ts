@@ -172,7 +172,7 @@ describe("v1.3.2 save migration: an Amazon's off-hand weapon is moved, never del
   it("bag and stash full: on the ground in camp, kept in the save until picked up", () => {
     const { save, off } = amazonSave((g) => {
       fill(g.player.bag);
-      fill(g.player.stash, 10, 10);
+      for (let i = 0; i < 5; i++) fill(g.stashTabs[i], 10, 10); // v1.52: every open tab (a level-30 hero has 5)
     });
     const g = new Game(events, save);
     expect(g.placeUnclaimed()).toBe(false);

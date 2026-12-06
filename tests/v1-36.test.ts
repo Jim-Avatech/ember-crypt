@@ -12,7 +12,7 @@ describe("v1.36 Frost Orb visuals", () => {
     expect(PATCH_NOTES.find((p) => p.version === "1.36")).toBeTruthy();
     expect(PATCH_NOTES.find((p) => p.version === "1.36")!.notes.join(" ")).toMatch(/Frost Orb/);
     expect(swSrc).toMatch(/ember-crypt-shell-v\d+/);
-    expect(SAVE_VERSION).toBe(7);
+    expect(SAVE_VERSION).toBe(8);
   });
   it("the Wizard orb now has its own drawing, and Storm zaps are bold", () => {
     expect(renderSrc).toMatch(/case "wizorb": \{/);

@@ -81,7 +81,7 @@ describe("v1.40 release", () => {
     expect(txt).toMatch(/Hammer of the Ancients/);
     expect(txt).toMatch(/attack speed/i);
     expect(swSrc).toMatch(/ember-crypt-shell-v(7[7-9]|[89][0-9])/);
-    expect(SAVE_VERSION).toBe(7);
+    expect(SAVE_VERSION).toBe(8);
   });
 });
 
