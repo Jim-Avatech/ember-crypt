@@ -11,8 +11,8 @@ const rng = (seed: number) => () => ((seed = (seed * 1664525 + 1013904223) >>> 0
 const AFFIX_BASES = ITEM_BASES.filter((b) => !b.potion && b.slot !== "quiver");
 const casters = AFFIX_BASES.filter((b) => b.role === "caster").map((b) => b.id);
 const attackers = AFFIX_BASES.filter((b) => b.role === "attack").map((b) => b.id);
-const ATTACK_STATS = new Set(["edmg", "mindmg", "maxdmg", "ar", "ias"]);
-const CASTER_STATS = new Set(["fcr"]);
+const ATTACK_STATS = new Set(["edmg", "mindmg", "maxdmg", "ar", "ias", "str", "dex"]); // v1.54: Strength and Dexterity too
+const CASTER_STATS = new Set(["fcr", "mana", "sdmg"]); // v1.54: +Arcane/Mana and % Spell Damage
 
 describe("v1.37 release", () => {
   it("version, patch note on top, cache v74+, save version 7", () => {
@@ -35,8 +35,8 @@ describe("v1.37 affix families by base (data-driven)", () => {
     expect(BASE_BY_ID.ring.role).toBeUndefined();
   });
   it("traits: attack affixes and caster affixes are tagged", () => {
-    expect(AFFIXES.filter((a) => a.trait === "attack").map((a) => a.id).sort()).toEqual(["ar", "edmg", "edmg_ar", "ias", "maxdmg", "mindmg"]);
-    expect(AFFIXES.filter((a) => a.trait === "caster").map((a) => a.id)).toEqual(["fcr"]);
+    expect(AFFIXES.filter((a) => a.trait === "attack").map((a) => a.id).sort()).toEqual(["ar", "dex", "edmg", "edmg_ar", "ias", "maxdmg", "mindmg", "str"]);
+    expect(AFFIXES.filter((a) => a.trait === "caster").map((a) => a.id).sort()).toEqual(["fcr", "mana", "sdmg"]);
     const ar = AFFIXES.find((a) => a.id === "ar")!;
     expect(traitAllows(ar, "wand")).toBe(false);
     expect(traitAllows(ar, "sword")).toBe(true);
@@ -67,11 +67,12 @@ describe("v1.37 affix families by base (data-driven)", () => {
       for (const a of AFFIXES) expect(traitAllows(a, id)).toBe(true);
     }
   });
-  it("caster bases still roll skills, fcr, str, dex", () => {
+  it("caster bases still roll skills and fcr, plus +mana and spell damage; never str or dex (v1.54)", () => {
     const seen = new Set<string>();
     const r = rng(3);
     for (let n = 0; n < 400; n++) { const it = makeItem("battle_staff", 30); enchant(it, "rare", r, "wizard"); for (const m of it.mods ?? []) seen.add(m.s); }
-    for (const s of ["fcr", "skill", "clsk", "tabsk", "str", "dex"]) expect(seen.has(s)).toBe(true);
+    for (const s of ["fcr", "skill", "clsk", "tabsk", "mana", "sdmg"]) expect(seen.has(s), s).toBe(true);
+    for (const s of ["str", "dex"]) expect(seen.has(s), s).toBe(false);
   });
 });
 

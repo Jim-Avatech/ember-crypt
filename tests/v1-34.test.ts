@@ -207,7 +207,7 @@ describe("v1.34 +mana is +max Arcane for the Wizard", () => {
   it("+mana can roll on Wizard drops again, on its normal item types; mana leech never does", () => {
     expect(classUsesMana("wizard")).toBe(false);
     const cats = AFFIXES.find((a) => a.id === "mana")!.cats;
-    expect(cats).toEqual(["orb", "helm", "belt", "ring", "amulet"]);
+    expect(cats).toEqual(["orb", "helm", "belt", "weapon", "ring", "amulet"]); // v1.54: caster weapons too (staves, wands)
     let manaSeen = 0;
     for (let i = 0; i < 400; i++) {
       for (const base of ["helm", "belt", "orb"]) {
@@ -217,9 +217,9 @@ describe("v1.34 +mana is +max Arcane for the Wizard", () => {
       }
     }
     expect(manaSeen).toBeGreaterThan(30);
-    // not on item types it never rolls on
+    // not on item types it never rolls on (v1.54: caster weapons now do roll it; attack weapons still never do)
     for (let i = 0; i < 100; i++) {
-      const w = enchant(makeItem("battle_staff", 30), "rare", () => Math.random(), "wizard");
+      const w = enchant(makeItem("sword", 30), "rare", () => Math.random(), "wizard");
       expect((w.mods ?? []).some((m) => m.s === "mana")).toBe(false);
     }
   });

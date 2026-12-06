@@ -3,7 +3,7 @@ import { GRID_H, GRID_W, STASH_H, STASH_TAB_UNLOCK_LEVELS, STASH_TABS, STASH_TAB
  * In-game wiki ("Guide" tab). Every table is generated from the game data, so it stays in sync
  * when classes, affixes, monsters or skills change.
  */
-import { AFFIXES, type Cat, CRAFT_STEP, MAGIC_TWO, MAX_AFFIXES, RARE_COUNTS, craftCost, modText, qualityOdds } from "./data/affixes";
+import { AFFIXES, type Cat, CRAFT_STEP, FADE_AFFIXES, FADE_FROM, FADE_TO, MAGIC_TWO, MAX_AFFIXES, RARE_COUNTS, craftCost, modText, qualityOdds } from "./data/affixes";
 import {
   CLASS_USE, ITEM_BASES, REQ_STAT_FULL_ILVL, type ItemBase, type Mod, QUALITY_COLOR, baseDamage, baseDefense, beltSlotsOf, makeItem,
 } from "./data/items";
@@ -69,7 +69,10 @@ function levelsHtml(): string {
 
 function affixesHtml(): string {
   const list = AFFIXES.map((a) => {
-    const cats = a.cats.map((c) => CAT_LABEL[c]).join(", ");
+    const cats = a.cats.map((c) => CAT_LABEL[c]).join(", ") +
+      // v1.54: say which weapons an affix is limited to
+      (a.trait === "caster" && a.cats.includes("weapon") ? " (weapons: staves and wands only)" : a.trait === "attack" && a.cats.includes("weapon") ? " (not on staves, wands or orbs)" : "") +
+      (FADE_AFFIXES.has(a.id) ? " · low tiers fade out on high-level items" : "");
     const tiers = a.tiers
       .map((t) => {
         const vals = t.mods.map(([s, lo, hi]) => modText({ s, v: (lo === hi ? `${lo}` : `${lo}–${hi}`) as unknown as number } as Mod)).join(", ");
@@ -78,7 +81,7 @@ function affixesHtml(): string {
       .join("");
     return `<div class="gaff"><div class="gaffh">${cats}</div><div class="gtable"><table><tr><th>Name</th><th>Min ilvl</th><th>Value</th></tr>${tiers}</table></div></div>`;
   }).join("");
-  return `<p class="gnote">One pool of affixes: any of them can roll in any of an item's affix slots (there are no prefix/suffix limits). The same stat never appears twice on one item, so Enhanced Damage and Enhanced Damage + Attack Rating, or +Attack Rating and Enhanced Damage + Attack Rating, never roll together. Higher tiers need a higher item level. +skill affixes boost a skill you have learned. The names only make up a magic item's name.</p>
+  return `<p class="gnote">One pool of affixes: any of them can roll in any of an item's affix slots (there are no prefix/suffix limits). The same stat never appears twice on one item, so Enhanced Damage and Enhanced Damage + Attack Rating, or +Attack Rating and Enhanced Damage + Attack Rating, never roll together. Higher tiers need a higher item level. <b>Low tiers fade out as the item level climbs:</b> for the flat numbers (Strength, Dexterity, Vitality, Energy, Life, Mana, Defense, Attack Rating and +min/+max damage) a tier is at full chance until the item is ${FADE_FROM} levels above its Min ilvl, then fades in a straight line and is gone ${FADE_TO} levels above it (the best tier an item can roll never fades). For example, +1–2 Strength (Min ilvl 1) can still show up on an item level 20 piece, but not on an item level 30 one, and an item level 112 piece rolls only +10–15. +skills, leech and the percent affixes do not fade. <b>Caster gear:</b> staves, wands and orbs never roll Strength or Dexterity; they roll Faster Cast Rate, +Mana (Arcane) and % Spell Damage instead. +skill affixes boost a skill you have learned. The names only make up a magic item's name.</p>
     <h4>Affixes</h4>${list}`;
 }
 

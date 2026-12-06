@@ -15,7 +15,9 @@ export type StatKey =
   | "edmg" | "mindmg" | "maxdmg" | "ar" | "str" | "dex" | "vit" | "ene" | "life" | "mana" | "ll" | "ml"
   | "frw" | "ias" | "fres" | "cres" | "lres" | "pres" | "ares" | "edef" | "def" | "gf" | "mf" | "skill"
   // v1.6.1: faster cast rate, +N to all skills of a class, +N to one skill tree
-  | "fcr" | "clsk" | "tabsk";
+  | "fcr" | "clsk" | "tabsk"
+  // v1.54: % spell damage (caster items only)
+  | "sdmg";
 
 export interface Mod {
   s: StatKey;

@@ -32,9 +32,9 @@ const held = (i: { vector(): { mag: number } }) => i.vector().mag > 0;
 
 describe("v1.53 release", () => {
   it("version, patch note on top, cache v90", () => {
-    expect(GAME_VERSION).toBe("1.53");
-    expect(PATCH_NOTES[0].version).toBe("1.53");
-    expect(PATCH_NOTES[0].notes.join(" ")).toMatch(/joystick/i);
+    expect(Number(GAME_VERSION)).toBeGreaterThanOrEqual(1.53);
+    expect(PATCH_NOTES.some((n) => n.version === "1.53")).toBe(true);
+    expect(PATCH_NOTES.find((n) => n.version === "1.53")!.notes.join(" ")).toMatch(/joystick/i);
     expect(swSrc).toMatch(/ember-crypt-shell-v(90|9\d)/);
   });
 });

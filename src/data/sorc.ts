@@ -27,16 +27,18 @@ export const casterSpellDmg = (baseId: string, ilvl: number) => {
   const k = CASTER_SPELL_SHARE[baseId];
   return k ? Math.round(spellBase(ilvl) * k) : 0;
 };
-export interface SpellBaseParts { level: number; energy: number; items: number; total: number }
+/** v1.54: `pct` is the % spell damage gear adds on top (0 when none); total = (level + energy + items) × (1 + pct / 100) */
+export interface SpellBaseParts { level: number; energy: number; items: number; pct: number; total: number }
 /** base spell damage = level part + Energy part + caster items part (what a 100% spell hits for) */
-export function spellBaseParts(clvl: number, ene: number, items: { baseId: string; ilvl: number }[]): SpellBaseParts {
+export function spellBaseParts(clvl: number, ene: number, items: { baseId: string; ilvl: number }[], pct = 0): SpellBaseParts {
   const b = spellBase(clvl);
   const level = b * SPELL_LEVEL_SHARE;
   const e = Math.max(0, ene);
   const energy = (b * e) / (e + SPELL_ENE_HALF);
   let it = 0;
   for (const i of items) it += casterSpellDmg(i.baseId, i.ilvl);
-  return { level, energy, items: it, total: level + energy + it };
+  const p = Math.max(0, pct);
+  return { level, energy, items: it, pct: p, total: (level + energy + it) * (1 + p / 100) };
 }
 /** a spell's multiple of the base at skill level l: k at level 1, +g of that per level after (v1.7: ÷ SPELL_NORM) */
 const grow = (k: number, g: number) => (l: number) => Math.max(0, (k / SPELL_NORM) * (1 + g * (Math.max(1, l) - 1)));

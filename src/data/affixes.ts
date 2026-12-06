@@ -51,7 +51,7 @@ export const AFFIXES: AffixDef[] = [
     T(14, "Blessed", ["edef", 41, 50]), T(20, "Saintly", ["edef", 51, 65]), T(27, "Holy", ["edef", 66, 80])),
   A("def", ARMORS,
     T(1, "Stout", ["def", 2, 6]), T(6, "Burly", ["def", 7, 15]), T(13, "Rugged", ["def", 16, 30])),
-  A("mana", ["orb", "helm", "belt", ...JEWEL],
+  A("mana", ["orb", "helm", "belt", "weapon", ...JEWEL],
     T(1, "Lizard's", ["mana", 1, 5]), T(5, "Snake's", ["mana", 6, 10]), T(12, "Serpent's", ["mana", 11, 15]),
     T(20, "Drake's", ["mana", 16, 20])),
   A("fres", ["orb", "armor", "helm", "shield", "boots", "belt", ...JEWEL],
@@ -99,6 +99,11 @@ export const AFFIXES: AffixDef[] = [
   { ...A("fcr", ["weapon", "orb", "helm", ...JEWEL],
     T(4, "of the Apprentice", ["fcr", 10, 10]), T(12, "of the Magus", ["fcr", 20, 20]), T(24, "of the Archmage", ["fcr", 30, 30])),
     weapons: new Set(["battle_staff", "wand"]), lean: { bases: SORC_ITEM_BASES, mul: 3 } },
+  // v1.54: % spell damage on top of base spell damage (what every spell scales from, Sorceress and Wizard alike).
+  // Caster bases only (staves, wands, orbs); never rolls on attack weapons.
+  A("sdmg", ["weapon", "orb"],
+    T(3, "Charged", ["sdmg", 4, 6]), T(10, "Runic", ["sdmg", 7, 10]), T(18, "Arcane", ["sdmg", 11, 15]),
+    T(27, "Spellbound", ["sdmg", 16, 22]), T(38, "Eldritch", ["sdmg", 23, 30])),
   // v1.6.1: +N to all skills of the item's class, and +N to one of that class's trees (D2's class items). The class
   // follows the item like the single +skill rolls do (skillPoolFor): staves, wands, orbs → Sorceress or Wizard; bows, spears and
   // javelins → Amazon; other weapons → Barbarian; helms and amulets the finder's class mostly (v1.21: helms like amulets)
@@ -109,7 +114,13 @@ export const AFFIXES: AffixDef[] = [
 ];
 /** v1.37: affix ids by trait (the lists the tests and the patch note report) */
 for (const id of ["edmg", "edmg_ar", "ar", "ias", "maxdmg", "mindmg"]) AFFIXES.find((x) => x.id === id)!.trait = "attack";
-AFFIXES.find((x) => x.id === "fcr")!.trait = "caster";
+/**
+ * v1.54: Strength and Dexterity are weapon-use stats (they only meet melee/ranged requirements): they no longer roll on caster
+ * bases (staves, wands, orbs), so a caster base is never bricked by "+1 Strength on a wand". Armor, jewelry and attack weapons
+ * are unchanged. Caster bases roll caster stats instead: Faster Cast Rate, +Arcane/Mana, % Spell Damage.
+ */
+for (const id of ["str", "dex"]) AFFIXES.find((x) => x.id === id)!.trait = "attack";
+for (const id of ["fcr", "mana", "sdmg"]) AFFIXES.find((x) => x.id === id)!.trait = "caster";
 /** v1.37: can this affix roll on this base (the attack / caster split)? */
 export function traitAllows(a: AffixDef, baseId?: string): boolean {
   const role = baseId ? BASE_BY_ID[baseId]?.role : undefined;
@@ -225,7 +236,23 @@ const lockedSkills = (baseId: string, cls: HeroClass, maxLvl = Infinity): string
 interface Pick {
   def: AffixDef;
   tier: Tier;
+  /** v1.54: how likely this tier is among the picks (1 = one full share; fading tiers count less) */
+  w: number;
 }
+
+/**
+ * v1.54: tiers fade out as the item level climbs past them, so a high-level item stops rolling tiny numbers
+ * (+1 Strength on an item level 112 piece). A tier keeps its full chance while the item is at most FADE_FROM levels above the
+ * tier's level, its chance then falls in a straight line, and it is gone at FADE_TO levels above. The best tier the item level has
+ * opened never fades, so an affix always has at least one tier to roll. Only the flat numbers fade (FADE_AFFIXES): +skills (v1.44
+ * unlock rule), leech, and the percent stats are unchanged. Each affix keeps the same overall chance of being picked as before;
+ * fading only moves its rolls toward its stronger tiers.
+ */
+export const FADE_FROM = 10;
+export const FADE_TO = 25;
+export const FADE_AFFIXES = new Set(["str", "dex", "vit", "ene", "life", "mana", "def", "ar", "mindmg", "maxdmg"]);
+/** the share (0..1) of its full chance a tier keeps when the item is `gap` levels above the tier's level */
+export const tierFade = (gap: number): number => (gap <= FADE_FROM ? 1 : gap >= FADE_TO ? 0 : (FADE_TO - gap) / (FADE_TO - FADE_FROM));
 
 /**
  * v1.4: every (affix, tier) that can still roll on an item: right item type, tier level ≤ item level, and none of its
@@ -245,9 +272,30 @@ function pool(cat: Cat, ilvl: number, taken: Set<StatKey>, baseId?: string, skip
     if (sts.some((st) => taken.has(st))) continue;
     if (skipStats && sts.some((st) => skipStats.has(st))) continue;
     const times = a.lean && baseId && a.lean.bases.has(baseId) ? a.lean.mul : 1;
-    for (const tier of a.tiers) if (tier.lvl <= ilvl) for (let i = 0; i < times; i++) out.push({ def: a, tier });
+    const open = a.tiers.filter((t) => t.lvl <= ilvl);
+    if (!open.length) continue;
+    // v1.54: fade the low tiers of the flat-number affixes; the affix's total share stays what it was (one share per open tier)
+    const w = open.map(() => 1);
+    if (FADE_AFFIXES.has(a.id) && open.length > 1) {
+      const top = open.reduce((b, t) => (t.lvl > b.lvl ? t : b), open[0]);
+      const f = open.map((t) => (t === top ? 1 : tierFade(ilvl - t.lvl)));
+      const sum = f.reduce((x, y) => x + y, 0);
+      for (let i = 0; i < w.length; i++) w[i] = (f[i] * open.length) / sum;
+    }
+    open.forEach((tier, i) => out.push({ def: a, tier, w: w[i] * times }));
   }
   return out;
+}
+
+/** v1.54: one weighted pick. With every weight equal this lands on the same entry as the old uniform pick (one draw). */
+function pickWeighted(pl: Pick[], r: Rng): Pick {
+  const total = pl.reduce((a, p) => a + p.w, 0);
+  let x = r() * total;
+  for (const p of pl) {
+    if (x < p.w) return p;
+    x -= p.w;
+  }
+  return pl[pl.length - 1];
 }
 
 export interface Rolled {
@@ -274,7 +322,7 @@ export function rollMore(cat: Cat, ilvl: number, n: number, existing: Mod[], r: 
   for (let i = 0; i < n; i++) {
     const pl = pool(cat, ilvl, taken, ctx.baseId, ctx.skipStats, ctx.lock, ctx.finder);
     if (!pl.length) break;
-    const pk = pl[Math.floor(r() * pl.length)];
+    const pk = pickWeighted(pl, r);
     for (const st of statsOf(pk.def)) taken.add(st);
     res.aff.push(pk.def.id);
     res.names.push(pk.tier.name);
@@ -464,6 +512,7 @@ export function modText(m: Mod, res?: string): string {
     case "gf": return `${m.v}% Extra Gold from Monsters`;
     case "mf": return `${m.v}% Better Chance of Getting Magic Items`;
     case "fcr": return `+${m.v}% Faster Cast Rate`;
+    case "sdmg": return `+${m.v}% Spell Damage`;
     case "clsk": return `+${m.v} to ${CLASS_NAME[m.sk as HeroClass] ?? "Class"} Skill Levels`;
     case "tabsk": {
       const owner = HERO_CLASSES.find((c) => CLASS_TABS[c].includes(m.sk as Tab));

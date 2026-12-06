@@ -1336,7 +1336,7 @@ export class Ui {
         ${(() => {
           // v1.7: every hero has a base spell damage: character level + Energy + caster items (wand, orb, battle staff)
           const sp = g.spellBaseParts();
-          return `<div class="kv spellbase"><span>Base spell damage <small>level ${Math.round(sp.level)} + Energy ${Math.round(sp.energy)} + items ${Math.round(sp.items)}</small></span><b>${Math.round(sp.total)}</b></div>`;
+          return `<div class="kv spellbase"><span>Base spell damage <small>level ${Math.round(sp.level)} + Energy ${Math.round(sp.energy)} + items ${Math.round(sp.items)}${sp.pct ? ` · +${sp.pct}% spell damage` : ""}</small></span><b>${Math.round(sp.total)}</b></div>`;
         })()}
         ${spell ? `<div class="kv casttime"><span>Cast time <small>${d.fcr ? `+${d.fcr}% faster cast rate` : "no faster cast rate"}</small></span><b>${g.castTime().toFixed(2)} s</b></div>` : ""}
         ${spell ? `<div class="kv dpsrow spelldps"><span>Spell DPS <small>${esc(SKILL_BY_ID[spell.id].name)} lv ${spell.lvl}, one target</small></span><b>${fmtDps(spell.dps)}</b></div>` : ""}
@@ -1861,7 +1861,7 @@ export class Ui {
         const mp = masteryPct(host, e);
         const mName = e === "fire" ? "Fire" : e === "cold" ? "Cold" : "Lightning";
         const sp = g.spellBaseParts();
-        spellBaseLine = `<div class="sbase">Base spell damage <b>${Math.round(sp.total)}</b> = level ${Math.round(sp.level)} + Energy ${Math.round(sp.energy)} + items ${Math.round(sp.items)}${mp ? ` · ${mName} Mastery +${mp}%` : ""} · ±15% per hit</div>`;
+        spellBaseLine = `<div class="sbase">Base spell damage <b>${Math.round(sp.total)}</b> = level ${Math.round(sp.level)} + Energy ${Math.round(sp.energy)} + items ${Math.round(sp.items)}${sp.pct ? ` · +${sp.pct}% spell damage gear` : ""}${mp ? ` · ${mName} Mastery +${mp}%` : ""} · ±15% per hit</div>`;
       }
       if (basic) {
         const main = g.mainBasic();

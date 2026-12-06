@@ -810,7 +810,7 @@ export const STAT_COMPARE: Record<StatKey, string[]> = {
   edmg: ["dmg"], mindmg: ["dmg"], maxdmg: ["dmg"], ar: ["ar"], str: ["str"], dex: ["dex"], vit: ["vit", "life"], ene: ["ene", "mana", "sbase"],
   life: ["life"], mana: ["mana"], ll: ["ll"], ml: ["ml"], frw: ["frw"], ias: ["ias", "aps"], fres: ["fres"], cres: ["cres"], lres: ["lres"],
   pres: ["pres"], ares: ["fres", "cres", "lres", "pres"], edef: ["def"], def: ["def"], gf: ["gf"], mf: ["mf"], skill: ["skill:*"],
-  fcr: ["fcr"], clsk: ["skill:*"], tabsk: ["skill:*"],
+  fcr: ["fcr"], clsk: ["skill:*"], tabsk: ["skill:*"], sdmg: ["sbase"],
 };
 
 /** Base walking speed in tiles per second (v0.3: raised from 3.5 to keep the v0.1 on-screen speed after the pixel-art rescale). */
@@ -2308,7 +2308,7 @@ export class Game {
       dmgMin: m.min, dmgMax: m.max, dmgPct: m.dmgPct, ar: m.ar, crit: m.crit, swing: m.speed / (1 + ias), weaponKind: m.kind,
       res: { fire: cap(g("fres") + all), cold: cap(g("cres") + all), light: cap(g("lres") + all), poison: cap(g("pres") + all) },
       ll: g("ll"), ml: this.usesMana() ? g("ml") : 0, frw, gearIas, fcr: Math.min(FCR_CAP, g("fcr")), gf: g("gf"), mf: g("mf"), stats: s,
-      sbase: spellBaseParts(p.level, s.ene, this.worn().map((it) => ({ baseId: it.baseId, ilvl: ilvlOf(it) }))).total,
+      sbase: spellBaseParts(p.level, s.ene, this.worn().map((it) => ({ baseId: it.baseId, ilvl: ilvlOf(it) })), g("sdmg")).total,
     };
   }
 
@@ -2864,7 +2864,7 @@ export class Game {
   /** v1.6.1: seconds a spell cast takes with the faster cast rate on worn gear (capped, see FCR_CAP) */
   /** v1.7: base spell damage (any class): character level + Energy (with gear) + caster items worn and usable */
   spellBaseParts(): SpellBaseParts {
-    return spellBaseParts(this.player.level, this.stats().ene, this.worn().map((it) => ({ baseId: it.baseId, ilvl: ilvlOf(it) })));
+    return spellBaseParts(this.player.level, this.stats().ene, this.worn().map((it) => ({ baseId: it.baseId, ilvl: ilvlOf(it) })), this.gear("sdmg"));
   }
 
   castTime(): number {

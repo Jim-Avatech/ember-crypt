@@ -10,6 +10,15 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.54",
+    title: "Better caster gear, and no more tiny rolls on high-level items",
+    notes: [
+      "Staves, wands and orbs no longer roll Strength or Dexterity. They roll caster stats instead: Faster Cast Rate, + Mana (Arcane for the Wizard) and a new % Spell Damage, which makes every spell hit harder. This covers drops, Hilde's shop and Brann's crafting.",
+      "High-level items stop rolling tiny numbers. A low tier now fades out as the item level climbs: it is at full chance until the item is 10 levels above it, fades in a straight line, and is gone 25 levels above. An item level 112 piece rolls +10 to +15 Strength, not +1. This is for the flat numbers (Strength, Dexterity, Vitality, Energy, Life, Mana, Defense, Attack Rating, +min/+max damage). +skills, life and mana steal, and the percent stats are unchanged.",
+      "Only new items roll differently. Items you already have keep exactly what they rolled, and your saves are untouched. The Item Guide explains the fade.",
+    ],
+  },
+  {
     version: "1.53",
     title: "Fix: the hero can no longer get stuck running",
     notes: [
