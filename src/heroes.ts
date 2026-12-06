@@ -25,6 +25,8 @@ export interface HeroSelectHooks {
   click(): void;
   /** v1.0.1: delete a hero; true when it was the one being played */
   remove(slot: number): boolean;
+  /** Open the player stats dashboard without starting play */
+  dashboard(): void;
 }
 
 const CLASS_BLURB: Record<HeroClass, string> = {
@@ -107,6 +109,7 @@ export class HeroSelect {
           <div class="hclasses">${cards}</div>
           <div class="hname"><label for="hero-name">Name</label><input id="hero-name" maxlength="16" autocomplete="off" placeholder="${CLASS_NAME[this.cls]}" value="${esc(this.name)}"/></div>
           <div class="hbtns">
+            ${heroes.length ? "" : `<button class="gbtn hot" data-hact="dash">📊 Dashboard</button>`}
             <button class="gbtn hot" data-hact="create">Create ${CLASS_NAME[this.cls]}</button>
             ${heroes.length ? `<button class="gbtn dim" data-hact="back">Back</button>` : ""}
           </div>
@@ -157,7 +160,7 @@ export class HeroSelect {
           <button class="hcard new" data-hact="new" ${canNew ? "" : "disabled"}><span class="plus">+</span><span class="hinfo"><b>New hero</b><small>${canNew ? "Barbarian, Amazon, Sorceress, Wizard or Berserker" : `All ${MAX_HEROES} hero slots are used: delete one (🗑) to make room`}</small></span></button>
         </div>
         <div class="hnote">The stash chest in camp is shared by all your heroes.</div>
-        ${this.closable ? `<div class="hbtns"><button class="gbtn dim" data-hact="close">Cancel</button></div>` : ""}
+        <div class="hbtns"><button class="gbtn hot" data-hact="dash">📊 Dashboard</button>${this.closable ? `<button class="gbtn dim" data-hact="close">Cancel</button>` : ""}</div>
       </div>`;
   }
   private onClick(e: Event) {
@@ -188,7 +191,10 @@ export class HeroSelect {
     } else if (a === "new") this.step = "new";
     else if (a === "back") this.step = "list";
     else if (a === "cls") this.cls = b.dataset.cls as HeroClass;
-    else if (a === "close") {
+    else if (a === "dash") {
+      this.h.dashboard();
+      return;
+    } else if (a === "close") {
       this.hide();
       return;
     } else if (a === "create") {

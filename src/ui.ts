@@ -123,13 +123,15 @@ export interface UiHooks {
   testSound(): string;
   soundState(): string;
   save: SaveTools;
+  /** Open the player stats dashboard (#/admin). Always present, even if this build has no stats server. */
+  dashboard(): void;
   /** v1.9.2: play stats; v1.11: shared with the developer automatically under a nickname (the toggle is the only choice) */
   stats?: {
     enabled(): boolean;
     set(on: boolean): void;
     info(): string;
     clear(): void;
-    /** absent when this build has no stats server */
+    /** absent when this build has no stats server (the Dashboard button still works via hooks.dashboard) */
     share?: {
       state(): { joined: boolean; nickname: string };
       /** choose (first time) or change the nickname; null = done, otherwise a message to show */
@@ -2095,7 +2097,7 @@ export class Ui {
           </button>
           <div class="saved-at">Part of playing: the game records how you play (time played, floors, deaths, kills, crafts, gold, your gear and skills) and shares it with the developer under a nickname, so the game can be balanced. No email, name or location. Turn it off any time; that also wipes what was stored here.</div>
           ${st.enabled() ? `<div class="saved-at" id="statsinfo">${esc(st.info())}</div><div class="srow2"><button class="gbtn dim" data-act="stats-clear">Clear stored stats</button></div>` : ""}
-          ${st.share ? this.shareHtml(st.share) : ""}
+          ${st.share ? this.shareHtml(st.share) : `<div class="mxbox"><b>Nickname and dashboard</b><div class="srow2"><button class="gbtn hot" data-act="mx-dash">📊 Dashboard</button></div></div>`}
         </div>`
       : "";
     return `
@@ -2103,6 +2105,7 @@ export class Ui {
         ${this.game().inTown ? "" : `<button class="gbtn town" data-act="recall">⌂ Return to Town</button>`}
         <div class="srow2"><button class="gbtn guide" data-act="tab" data-tab="guide">📖 Item Guide</button><button class="gbtn arts" data-act="tab" data-tab="arts">✧ Artifacts ${this.game().player.artifacts.length}/${ARTIFACTS.length}</button></div>
         ${this.hooks.report ? `<button class="gbtn" data-act="report">✉ Report / Feedback</button>` : ""}
+        <button class="gbtn hot" data-act="mx-dash">📊 Dashboard</button>
         ${t("autoHp", "Auto health potion", `Drinks one when life is at or below ${this.settings.autoHpAt}%`)}
         ${this.settings.autoHp ? `<div class="stepper"><span>Auto health at</span><button class="gbtn" data-act="hpat" data-d="-5" aria-label="Lower">−</button><b>${this.settings.autoHpAt}%</b><button class="gbtn" data-act="hpat" data-d="5" aria-label="Higher">+</button></div>` : ""}
         ${this.game().hasResourceBar() ? "" : t("autoMp", "Auto mana potion", "Out of mana: keep holding a skill for 0.3 s, or press it again within 1.5 s, to drink one")}
@@ -2249,12 +2252,15 @@ export class Ui {
   }
   private async shareAction(act: string, el: HTMLElement) {
     void el;
+    if (act === "mx-dash") {
+      this.hooks.dashboard();
+      return;
+    }
     const sh = this.hooks.stats?.share;
     if (!sh || this.mxBusy) return;
     this.mxMsg = "";
     if (act === "mx-open") this.mxMode = "nick";
     else if (act === "mx-cancel") this.mxMode = "";
-    else if (act === "mx-dash") sh.dashboard();
     else if (act === "mx-del" && this.mxMode !== "delete") this.mxMode = "delete";
     else if (act === "mx-save" || act === "mx-del") {
       const nick = this.panel.querySelector<HTMLInputElement>("#mx-nick")?.value.trim() ?? "";

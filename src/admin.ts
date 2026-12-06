@@ -317,14 +317,17 @@ export function openAdmin(deps: AdminDeps) {
   const args = (t?: Tab) => (ver && t !== "feedback" ? { p_ver: ver } : {});
 
   // ------------------------------------------------------------------ the shell (drawn once; only .body changes)
-  function drawLocked(kind: "join" | "offline" | "error", detail = "") {
+  function drawLocked(kind: "join" | "offline" | "error" | "unavailable", detail = "") {
     const msg =
-      kind === "join"
-        ? "Choose a nickname first (Settings → Play stats → Choose a nickname). The dashboard is open to every player with a nickname. Each browser and the Home Screen app keep their own data, so a nickname chosen in one doesn't carry to the other."
-        : kind === "offline"
-          ? "Couldn't reach the stats server. Check your connection and try again."
-          : "The stats server gave an unexpected answer.";
-    root.innerHTML = `<div class="main"><div class="top"><h1>📊 Ember Crypt stats</h1></div><div class="body"><div class="lock"><b>${kind === "join" ? "Choose a nickname" : "Can't load"}</b><p>${esc(msg)}</p>${detail ? `<p class="muted">${esc(detail)}</p>` : ""}${kind === "join" ? "" : `<p><button data-a="retry-open">Try again</button></p>`}</div></div></div>
+      kind === "unavailable"
+        ? "The stats server isn't in this build, so the dashboard can't load player data. The button is still here so you can get in; a release built with the game's stats settings will show the numbers."
+        : kind === "join"
+          ? "Choose a nickname first (Settings → Play stats → Choose a nickname). The dashboard is open to every player with a nickname. Each browser and the Home Screen app keep their own data, so a nickname chosen in one doesn't carry to the other."
+          : kind === "offline"
+            ? "Couldn't reach the stats server. Check your connection and try again."
+            : "The stats server gave an unexpected answer.";
+    const title = kind === "unavailable" ? "Can't load" : kind === "join" ? "Choose a nickname" : "Can't load";
+    root.innerHTML = `<div class="main"><div class="top"><h1>📊 Ember Crypt stats</h1></div><div class="body"><div class="lock"><b>${title}</b><p>${esc(msg)}</p>${detail ? `<p class="muted">${esc(detail)}</p>` : ""}${kind === "join" || kind === "unavailable" ? "" : `<p><button data-a="retry-open">Try again</button></p>`}</div></div></div>
       <div class="nav"><button class="x" data-a="close"><i>✕</i><span>Close</span></button></div>`;
   }
 
@@ -497,7 +500,8 @@ export function openAdmin(deps: AdminDeps) {
   }
 
   async function start() {
-    if (!api || !api.who().joined) return drawLocked("join");
+    if (!api) return drawLocked("unavailable");
+    if (!api.who().joined) return drawLocked("join");
     root.innerHTML = `<div class="main"><div class="top"><h1>📊 Ember Crypt stats</h1></div><div class="body"><p class="muted">Loading…</p></div></div>`;
     const who = await api.refresh();
     if (closed) return;

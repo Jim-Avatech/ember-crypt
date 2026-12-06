@@ -177,6 +177,9 @@ const ui = new Ui(app, () => game, input, settings, {
     scheduleSave();
     ui.updateJoystick();
   },
+  dashboard: () => {
+    location.hash = "#/admin";
+  },
   stats: {
     enabled: () => tele.enabled,
     set: (on) => {
@@ -378,6 +381,9 @@ const heroSelect = new HeroSelect(app, {
     if (n !== null) switchHero(n, { cls, name });
   },
   click: () => sfx.play("click"),
+  dashboard: () => {
+    location.hash = "#/admin";
+  },
   /** v1.0.1: delete a hero. Returns true when it was the hero being played (the select then stays open). */
   remove: (n) => {
     const cur = n === currentSlot();
