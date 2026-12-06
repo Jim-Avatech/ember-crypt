@@ -41,15 +41,19 @@ async function enterAct2(page) {
     await page.waitForTimeout(100);
   }
   await page.mouse.up().catch(() => {});
+  await page.waitForTimeout(600);
   const visible = await page.locator("#btn-ctx").isVisible().catch(() => false);
   const label = visible ? await page.locator("#btn-ctx").innerText() : "";
   if (!/Waypoint/i.test(label)) return false;
-  await page.locator("#btn-ctx").click();
-  await page.waitForTimeout(600);
+  // the HUD rebuilds this button often, so a normal click waits forever for it to be "stable"
+  const box = await page.locator("#btn-ctx").boundingBox();
+  if (!box) return false;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await page.waitForTimeout(800);
   const row = page.locator('button.wprow[data-act="wp"][data-floor="30"]');
   if (!(await row.count())) return false;
-  await row.first().click();
-  await page.waitForTimeout(1500);
+  await row.first().click({ force: true });
+  await page.waitForTimeout(1800);
   return true;
 }
 
