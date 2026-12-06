@@ -227,7 +227,9 @@ export class Renderer {
   }
 
   // -------------------------------------------------------------- frame
+  private mockGame: Game | null = null;
   render(game: Game, dt: number, showLabels: boolean) {
+    this.mockGame = game;
     const A0 = art();
     const ctx = this.ctx;
     ctx.imageSmoothingEnabled = false;
@@ -1524,8 +1526,61 @@ export class Renderer {
     c.restore();
   }
 
+  /** MOCK (not shipped): the charge wind-up telegraph. A = a red danger lane on the floor, B = the charger rears up with a "!" and a mark where you stood. */
+  private drawChargeWind(m: Monster, time: number, style: "A" | "B") {
+    if (!m.cw || m.cw <= 0) return;
+    const c = this.ctx;
+    const k = 1 - m.cw / Math.max(0.01, (this.mockGame as unknown as { chargeWind: number }).chargeWind);
+    const pulse = 0.55 + 0.45 * Math.sin(time * 26);
+    const sx = this.ax(m.x, m.y);
+    const sy = this.ay(m.x, m.y);
+    c.save();
+    if (style === "A") {
+      // the lane: from the charger straight through the spot you stood on, 3 tiles past it
+      const dx = m.cdx, dy = m.cdy;
+      const len = Math.hypot((m.cwTx ?? m.x) - m.x, (m.cwTy ?? m.y) - m.y) + 3;
+      const w = 0.55;
+      const px = -dy * w, py = dx * w;
+      const P = (t: number, s: number) => [this.ax(m.x + dx * t + px * s, m.y + dy * t + py * s), this.ay(m.x + dx * t + px * s, m.y + dy * t + py * s)] as const;
+      const a = P(0.4, -1), b = P(len, -1), d = P(len, 1), e = P(0.4, 1);
+      c.fillStyle = `rgba(255,40,30,${(0.16 + 0.34 * k) * (0.7 + 0.3 * pulse)})`;
+      c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.lineTo(d[0], d[1]); c.lineTo(e[0], e[1]); c.closePath(); c.fill();
+      c.strokeStyle = `rgba(255,120,90,${0.55 + 0.4 * pulse})`;
+      c.lineWidth = 2;
+      c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.moveTo(e[0], e[1]); c.lineTo(d[0], d[1]); c.stroke();
+      // chevrons running down the lane
+      c.fillStyle = `rgba(255,230,200,${0.5 + 0.4 * pulse})`;
+      for (let i = 0; i < 4; i++) {
+        const t = 0.9 + ((i + k * 3) % 4) * (len - 1.2) / 4;
+        const tip = P(t + 0.45, 0), l1 = P(t, -0.7), l2 = P(t, 0.7);
+        c.beginPath(); c.moveTo(tip[0], tip[1]); c.lineTo(l1[0], l1[1]); c.lineTo(tip[0] - (tip[0] - (l1[0] + l2[0]) / 2) * 0.35, tip[1] - (tip[1] - (l1[1] + l2[1]) / 2) * 0.35); c.lineTo(l2[0], l2[1]); c.closePath(); c.fill();
+      }
+    } else {
+      // rear up: a red exclamation over its head, a pulsing ring at its feet, and a reticle where you stood
+      const tx = this.ax(m.cwTx ?? m.x, m.cwTy ?? m.y), ty = this.ay(m.cwTx ?? m.x, m.cwTy ?? m.y);
+      c.strokeStyle = `rgba(255,60,40,${0.5 + 0.4 * pulse})`;
+      c.lineWidth = 2;
+      c.beginPath(); c.ellipse(sx, sy, 22 + 10 * k, 11 + 5 * k, 0, 0, Math.PI * 2); c.stroke();
+      c.setLineDash([6, 6]);
+      c.beginPath(); c.moveTo(sx, sy); c.lineTo(tx, ty); c.stroke();
+      c.setLineDash([]);
+      c.beginPath(); c.ellipse(tx, ty, 16, 8, 0, 0, Math.PI * 2); c.moveTo(tx - 22, ty); c.lineTo(tx + 22, ty); c.moveTo(tx, ty - 11); c.lineTo(tx, ty + 11); c.stroke();
+      const hy = this.ay(m.x, m.y, 2.6) - 8 - 4 * Math.abs(Math.sin(time * 18));
+      c.fillStyle = `rgba(255,50,30,${0.85 + 0.15 * pulse})`;
+      c.beginPath(); c.arc(sx, hy, 11, 0, Math.PI * 2); c.fill();
+      c.fillStyle = "#fff";
+      c.font = "bold 16px sans-serif";
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillText("!", sx, hy + 1);
+      for (let i = 0; i < 3; i++) { c.fillStyle = "rgba(200,170,120,0.6)"; c.fillRect(sx + (Math.sin(time * 9 + i * 2) * 14) | 0, sy - 2 - ((time * 40 + i * 7) % 12), 2, 2); }
+    }
+    c.restore();
+  }
+
   private drawMonster(m: Monster) {
     if (m.dummy) return this.drawDummy(m);
+    if (m.cw && m.cw > 0) this.drawChargeWind(m, this.mockGame!.time, (this.mockGame as unknown as { chargeMock: "A" | "B" }).chargeMock);
     const model = m.def.species;
     const sx = this.ax(m.x, m.y);
     const sy = this.ay(m.x, m.y);

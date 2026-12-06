@@ -419,6 +419,10 @@ export interface Monster {
   cd: number;
   /** seconds of charge left, and its direction */
   charging: number;
+  /** MOCK (not shipped): seconds of charge wind-up left, and where the hero stood when it began */
+  cw?: number;
+  cwTx?: number;
+  cwTy?: number;
   cdx: number;
   cdy: number;
   /** next special (final bosses) */
@@ -1427,6 +1431,9 @@ export class Game {
   time = 0;
   /** v1.55: nothing starts a charge before this time (BAL.graceS after you enter a floor) */
   graceUntil = 0;
+  /** MOCK (not shipped): charge wind-up seconds and style ("A" danger lane, "B" rear-up and mark); 0 = off */
+  chargeWind = 0;
+  chargeMock: "A" | "B" = "A";
   inTown = true;
   maxFloor = 1;
   vendorStock: BagEntry[] = [];
@@ -5900,6 +5907,21 @@ export class Game {
         if (m.fuse <= 0) this.explode(m);
         continue;
       }
+      // MOCK: the wind-up before a charge (visual only; the charge itself is unchanged)
+      if (m.cw && m.cw > 0) {
+        m.cw -= mdt;
+        m.flash = 0.5 + 0.5 * Math.sin(this.time * 30);
+        if (m.cw <= 0) {
+          m.cw = 0;
+          const l = Math.max(0.01, Math.hypot(dx, dy));
+          m.cdx = dx / l;
+          m.cdy = dy / l;
+          m.fx = m.cdx;
+          m.fy = m.cdy;
+          m.charging = Math.min(1.1, l / (m.def.speed * 3.2) + 0.25);
+        }
+        continue;
+      }
       // charging (chargers and some final bosses)
       if (m.charging > 0) {
         m.charging -= mdt;
@@ -6225,6 +6247,15 @@ export class Game {
     m.cdy = dy / dist;
     m.fx = m.cdx;
     m.fy = m.cdy;
+    if (this.chargeWind > 0 && !(m.cw && m.cw > 0)) {
+      // MOCK: stand and show where the charge goes, then run
+      m.cw = this.chargeWind;
+      m.cwTx = this.player.x;
+      m.cwTy = this.player.y;
+      m.cd = 4;
+      this.events.sound("charge");
+      return;
+    }
     m.charging = Math.min(1.1, dist / (m.def.speed * (m.def.rank === "final" ? 4 : 3.2)) + 0.25);
     m.cd = m.def.rank === "final" ? 3 : 4;
     this.events.sound("charge");
