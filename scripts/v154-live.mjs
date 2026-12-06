@@ -92,6 +92,8 @@ for (const [engine, ename] of [[chromium, "chromium"], [webkit, "webkit"]]) {
   C("item level 112 chest: +Strength is the top tier (10 or more)", /Item level\s+112/i.test(t) && !!m && +m[1] >= 10, mods(t).join(" | "));
   await page.screenshot({ path: `${out}/04-chest-ilvl112${sfx}.png` });
   await closeCard();
+  await page.locator("#panel .pclose").first().click().catch(() => page.keyboard.press("Escape"));
+  await page.waitForTimeout(400);
   await page.locator('.mbtn[data-tab="settings"]').click();
   await page.waitForTimeout(500);
   await page.evaluate(() => document.getElementById("patchnotes")?.scrollIntoView({ block: "start" }));
