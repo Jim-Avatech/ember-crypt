@@ -99,9 +99,9 @@ export const ITEM_BASES: ItemBase[] = [
   { ...W("battle_staff", "Battle Staff", "staff", 1, 4, 0.5, [0.75, 1.25], 1.25, [5, 0.55], undefined, 2), reach: 1.25, price: 60, weight: 0.35 },
   { ...W("wand", "Wand", "wand", 1, 2, 0.46, [0.6, 1.4], 0.6, [0, 0.4], undefined), reach: 0.75, price: 40, weight: 0.4 },
   { id: "arrows", name: "Arrows", slot: "quiver", kind: "quiver", w: 1, h: 3, ammo: 1200, price: 20, weight: 0.25 },
-  A("armor", "Armor", "armor", 2, 3, 1, [8, 1.6], 40, 1.1),
-  A("helm", "Helm", "helm", 2, 2, 0.45, [0, 1.2], 30, 0.95),
-  A("shield", "Shield", "shield", 2, 2, 0.6, [8, 1.5], 35, 0.8),
+  A("armor", "Armor", "armor", 2, 3, 1, [8, 1.0], 40, 1.1),
+  A("helm", "Helm", "helm", 2, 2, 0.45, [0, 0.7], 30, 0.95),
+  A("shield", "Shield", "shield", 2, 2, 0.6, [8, 1.0], 35, 0.8),
   // v1.6: the Sorceress orb: an off-hand item (shield slot) with little defense that rolls +Sorceress skills and mana
   { ...A("orb", "Orb", "orb", 1, 2, 0.15, undefined, 45, 0.15), slot: "shield" },
   A("gloves", "Gloves", "gloves", 2, 2, 0.25, undefined, 25, 0.75),
@@ -250,13 +250,21 @@ export interface Reqs {
 }
 /** v1.44: the character level an item of this item level asks for (magic and rare); also the level +skill rolls are checked against */
 export const affixReqLevel = (ilvl: number) => Math.max(1, Math.floor(ilvl * 0.75));
+/** v1.50: item levels up to this count fully toward Strength/Dexterity requirements; past this, further levels count at half. */
+export const REQ_STAT_FULL_ILVL = 60;
+/** The item level used for Strength/Dexterity requirements (no hidden markup; levels past 60 count at half). Shared by every class. */
+export const reqStatLevel = (ilvl: number): number => {
+  const L = Math.max(0, ilvl);
+  return L <= REQ_STAT_FULL_ILVL ? L : REQ_STAT_FULL_ILVL + 0.5 * (L - REQ_STAT_FULL_ILVL);
+};
+export const reqStat = (pair: [number, number] | undefined, ilvl: number): number =>
+  pair ? Math.round(pair[0] + pair[1] * reqStatLevel(ilvl)) : 0;
+
 export function itemReqs(it: Item): Reqs {
   const b = BASE_BY_ID[it.baseId];
   const L = ilvlOf(it);
-  // v0.8: requirements climb 35% faster with item level, so stat points matter
-  const r = (p?: [number, number]) => (p ? Math.round(p[0] + p[1] * L * 1.35) : 0);
   const q = qualityOf(it);
-  return { str: r(b.str), dex: r(b.dex), lvl: q === "normal" || b.potion ? 0 : affixReqLevel(L) };
+  return { str: reqStat(b.str, L), dex: reqStat(b.dex, L), lvl: q === "normal" || b.potion ? 0 : affixReqLevel(L) };
 }
 
 export function itemPrice(it: Item): number {

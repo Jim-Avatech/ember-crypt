@@ -10,6 +10,15 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.50",
+    title: "High-level gear no longer asks for impossible Strength and Dexterity",
+    notes: [
+      "A Great Sword whose item level is 81 now needs about 180 Strength and 95 Dexterity (it was 270 and 141). After 60, further item levels count at half, and the old hidden extra markup is gone.",
+      "Armor is lighter too, so a caster putting about a quarter of their points into Strength can wear an on-level chest, helm and shield. A level-81 chest needs 79 Strength.",
+      "Items you already have get the new requirements right away. Damage and affixes are unchanged. This is the same for every class. Your saves don't need converting.",
+    ],
+  },
+  {
     version: "1.49",
     title: "Hilde's wares stay within five levels of you",
     notes: [

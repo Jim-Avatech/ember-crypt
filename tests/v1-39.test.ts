@@ -15,7 +15,8 @@ import swSrc from "../public/sw.js?raw";
 import { snapshot } from "./classSnap";
 // v1.40: the baseline moved once, on purpose: Whirlwind and Leap Attack now use attack speed (the Barbarian's Frenzy
 // stacks speed up the following Whirlwind / Leap Attack in this play-through). The v1.39 fixture is kept for history.
-import base from "./fixtures/v144-class-snapshot.json"; // v1.44 moved the Wizard fixture on purpose (Utility durations, Ultimate damage); v140 kept for history
+import base from "./fixtures/v150-class-snapshot.json"; // v1.50: the Amazon can now wear a chest she could not (defense 23 → 105); v144 kept for history
+import base144 from "./fixtures/v144-class-snapshot.json";
 import base140 from "./fixtures/v140-class-snapshot.json";
 import base139 from "./fixtures/v139-class-snapshot.json";
 
@@ -439,12 +440,17 @@ describe("v1.39 every Berserker skill works in town and in a dungeon", () => {
 });
 
 describe("v1.39 the other classes are unchanged", () => {
-  it("a fixed-random play-through of Barbarian, Amazon, Sorceress and Wizard matches v1.38 exactly (damage, resource, buffs, derived stats, drop weights)", () => {
+  it("a fixed-random play-through of Barbarian, Amazon, Sorceress and Wizard matches the v1.50 snapshot", () => {
     const now = snapshot();
     expect(now).toEqual(base);
+    // v1.50 lower requirements: only the Amazon's defense changes vs v1.44 (23 → 105; she can now wear the chest).
+    const vs144 = JSON.parse(JSON.stringify(now));
+    const ama = (vs144 as { cls: string; derived: { def: number } }[]).find((x) => x.cls === "amazon")!;
+    ama.derived.def = 23;
+    expect(vs144).toEqual(base144);
     // vs v1.39 only the first Barbarian's Whirlwind / Leap Attack damage (and the totals after them) differ
     const b0 = base139 as unknown as { log: { total: number }[] }[];
-    const n0 = now as unknown as { log: { total: number }[] }[];
+    const n0 = vs144 as unknown as { log: { total: number }[] }[];
     // v1.44 vs v1.40: only the Wizard's Energy Ward duration and Rain of Fire damage moved; Barbarian, Amazon and Sorceress are identical
     for (let i = 0; i < 4; i++) expect(n0[i]).toEqual((base140 as unknown as unknown[])[i]);
     for (let i = 1; i < 4; i++) expect(n0[i]).toEqual(b0[i]);

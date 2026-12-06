@@ -5,7 +5,7 @@ import { GRID_H, GRID_W, STASH_H, STASH_W } from "./inventory";
  */
 import { AFFIXES, type Cat, CRAFT_STEP, MAGIC_TWO, MAX_AFFIXES, RARE_COUNTS, craftCost, modText, qualityOdds } from "./data/affixes";
 import {
-  CLASS_USE, ITEM_BASES, type ItemBase, type Mod, QUALITY_COLOR, baseDamage, baseDefense, beltSlotsOf, makeItem,
+  CLASS_USE, ITEM_BASES, REQ_STAT_FULL_ILVL, type ItemBase, type Mod, QUALITY_COLOR, baseDamage, baseDefense, beltSlotsOf, makeItem,
 } from "./data/items";
 import { ACTS, ARTIFACT_COLOR, LEVELS_PER_ACT, XP_RATE, firstFloorOf, mlvlOf } from "./data/acts";
 import { ELEM_COLOR, ELEM_NAME, ELITE_MODS, MONSTERS, type MonsterDef, scaleDmg, scaleHp, scaleXp } from "./data/monsters";
@@ -27,7 +27,7 @@ export const GUIDE_SECS: [GuideSec, string][] = [
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const LEVELS = [1, 3, 5, 8, 10, 12, 15, 20, 25, 30];
 const pct = (x: number) => `${Math.round(x * 100)}%`;
-const reqText = (p: [number, number] | undefined, name: string) => (p ? `${name} ${p[0]} + ${p[1]}×ilvl` : "");
+const reqText = (p: [number, number] | undefined, name: string) => (p ? `${name} ${p[0]} + ${p[1]}×L` : "");
 const CAT_LABEL: Record<Cat, string> = {
   weapon: "Weapons", armor: "Armor", helm: "Helms", shield: "Shields", orb: "Orbs", gloves: "Gloves", boots: "Boots", belt: "Belts", ring: "Rings", amulet: "Amulets",
 };
@@ -53,7 +53,7 @@ function classesHtml(): string {
     if (b.potion) facts.push(`${b.price} gold`);
     return `<div class="gcard"><div class="gic">${icon}</div><div class="gtx"><b>${esc(b.name)}</b><small>${facts.map(esc).join(" · ")}</small><p>${esc(CLASS_USE[b.id] ?? "")}</p></div></div>`;
   }).join("");
-  return `<p class="gnote">One base per class. The <b>class</b> sets damage spread, speed, size and requirements; <b>item level</b> sets the numbers; <b>rarity</b> sets the number of random affixes. Magic and rare items also need character level ¾ × item level.</p><p class="gnote">Storage: your <b>backpack</b> is ${GRID_W}×${GRID_H} (${GRID_W * GRID_H} cells). The <b>stash</b> chest in Ember Camp holds ${STASH_W}×${STASH_H} more; it's saved with your hero and included in save exports. Walk up to it (or tap it) to open it. The "grid" size below is how many cells an item takes.</p><div class="gcards">${rows}</div>`;
+  return `<p class="gnote">One base per class. The <b>class</b> sets damage spread, speed, size and requirements; <b>item level</b> sets the numbers; <b>rarity</b> sets the number of random affixes. Strength and Dexterity needs are a + b × L, where L is the item level — or ${REQ_STAT_FULL_ILVL} + half of anything past ${REQ_STAT_FULL_ILVL}. There is no extra markup. Magic and rare items also need character level ¾ × item level.</p><p class="gnote">Storage: your <b>backpack</b> is ${GRID_W}×${GRID_H} (${GRID_W * GRID_H} cells). The <b>stash</b> chest in Ember Camp holds ${STASH_W}×${STASH_H} more; it's saved with your hero and included in save exports. Walk up to it (or tap it) to open it. The "grid" size below is how many cells an item takes.</p><div class="gcards">${rows}</div>`;
 }
 
 function levelsHtml(): string {

@@ -40,11 +40,12 @@ function checkStock(g: Game, charLevel: number, label: string) {
 }
 
 describe("v1.49 release", () => {
-  it("version, patch note on top, cache v86, save version unchanged (7)", () => {
-    expect(GAME_VERSION).toBe("1.49");
-    expect(PATCH_NOTES[0].version).toBe("1.49");
-    expect(PATCH_NOTES[0].title).toMatch(/hilde|wares|five|5/i);
-    const txt = PATCH_NOTES[0].notes.join(" ");
+  it("version, patch note, cache v86+, save version unchanged (7)", () => {
+    expect(GAME_VERSION >= "1.49").toBe(true);
+    const note = PATCH_NOTES.find((n) => n.version === "1.49");
+    expect(note).toBeTruthy();
+    expect(note!.title).toMatch(/hilde|wares|five|5/i);
+    const txt = note!.notes.join(" ");
     expect(txt).toMatch(/five levels|5 levels/i);
     expect(txt).toMatch(/required level|item level/i);
     expect(txt).toMatch(/saves are untouched/i);
