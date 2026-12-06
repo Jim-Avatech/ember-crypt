@@ -7,7 +7,6 @@ import { BASE_BY_ID, QUALITY_COLOR, itemName, lookOf, makeItem, qualityOf } from
 import { ARTIFACTS, ARTIFACT_BY_ID, ARTIFACT_COLOR, SANCTUM_FLOOR as SANCTUM_FLOOR_R, type Theme, actDef } from "./data/acts";
 import { ELEM_COLOR, ELITE_MODS } from "./data/monsters";
 import type { Ally, Game, GroundItem, Monster, MonsterShot, Nova, Projectile } from "./game";
-import { BAL } from "./balance";
 import { drawGroundAir, drawGroundFlat } from "./vfxDraw";
 import { drawChains } from "./vfxChain";
 import { ALTAR_RISE, DUMMY_ZONES, PIERCE_COLOR, TOWER_PORTAL_AT, dummyZoneOf, fmtDps } from "./game";
@@ -228,9 +227,7 @@ export class Renderer {
   }
 
   // -------------------------------------------------------------- frame
-  private frameTime = 0;
   render(game: Game, dt: number, showLabels: boolean) {
-    this.frameTime = game.time;
     const A0 = art();
     const ctx = this.ctx;
     ctx.imageSmoothingEnabled = false;
@@ -320,8 +317,6 @@ export class Renderer {
     for (const n of game.novas) this.drawNova(n, game.time);
     // v1.0: burning / poisoned ground
     for (const pa of game.patches) this.drawPatch(pa, game.time);
-    // v1.56: charge wind-up mark on the floor (under the actors)
-    for (const m of game.monsters) this.drawChargeMark(m, game.time);
     // ground items
     for (const g of game.ground) {
       if (g.artifact) {
@@ -1529,101 +1524,16 @@ export class Renderer {
     c.restore();
   }
 
-  /** v1.56: the red "!" over a winding-up charger — large enough to read on a phone at 852x393. */
-  private drawChargeBang(sx: number, top: number, time: number) {
-    const c = this.ctx;
-    const pulse = 0.75 + 0.25 * Math.sin(time * 20);
-    const hy = top - 16 - 5 * Math.abs(Math.sin(time * 16));
-    c.save();
-    c.fillStyle = `rgba(255,30,20,${0.35 * pulse})`;
-    c.beginPath();
-    c.arc(sx, hy, 18, 0, Math.PI * 2);
-    c.fill();
-    c.fillStyle = `rgba(255,45,30,${0.92 + 0.08 * pulse})`;
-    c.beginPath();
-    c.arc(sx, hy, 13, 0, Math.PI * 2);
-    c.fill();
-    c.strokeStyle = "rgba(255,250,240,0.95)";
-    c.lineWidth = 2.5;
-    c.stroke();
-    c.fillStyle = "#fff";
-    c.font = "bold 20px sans-serif";
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    c.fillText("!", sx, hy + 1);
-    c.restore();
-  }
-
-  /**
-   * v1.56 telegraph B: a charging monster rears up with a red "!" and marks the tile you stood on.
-   * Drawn on the floor, under the actors, so the mark stays visible under the hero.
-   */
-  private drawChargeMark(m: Monster, time: number) {
-    if (!(m.cw > 0) || m.state === "dead") return;
-    const c = this.ctx;
-    const k = 1 - m.cw / Math.max(0.01, BAL.chargeWindS);
-    const pulse = 0.55 + 0.45 * Math.sin(time * 22);
-    const sx = this.ax(m.x, m.y);
-    const sy = this.ay(m.x, m.y);
-    const tx = this.ax(m.cwTx, m.cwTy);
-    const ty = this.ay(m.cwTx, m.cwTy);
-    c.save();
-    const rr = 16 + 14 * k;
-    c.strokeStyle = `rgba(255,50,30,${0.55 + 0.4 * pulse})`;
-    c.lineWidth = 2.5;
-    c.beginPath();
-    c.ellipse(sx, sy, rr, rr * 0.5, 0, 0, Math.PI * 2);
-    c.stroke();
-    c.strokeStyle = `rgba(255,70,45,${0.55 + 0.35 * pulse})`;
-    c.lineWidth = 2;
-    c.setLineDash([7, 5]);
-    c.beginPath();
-    c.moveTo(sx, sy);
-    c.lineTo(tx, ty);
-    c.stroke();
-    c.setLineDash([]);
-    const a = 0.7 + 0.3 * pulse;
-    c.fillStyle = `rgba(255,40,28,${0.22 + 0.16 * pulse})`;
-    c.beginPath();
-    c.ellipse(tx, ty, 22, 11, 0, 0, Math.PI * 2);
-    c.fill();
-    c.strokeStyle = `rgba(255,245,230,${a})`;
-    c.lineWidth = 3;
-    c.beginPath();
-    c.ellipse(tx, ty, 22, 11, 0, 0, Math.PI * 2);
-    c.stroke();
-    c.strokeStyle = `rgba(255,50,30,${a})`;
-    c.lineWidth = 2;
-    c.beginPath();
-    c.ellipse(tx, ty, 18, 9, 0, 0, Math.PI * 2);
-    c.moveTo(tx - 28, ty);
-    c.lineTo(tx + 28, ty);
-    c.moveTo(tx, ty - 14);
-    c.lineTo(tx, ty + 14);
-    c.stroke();
-    for (let i = 0; i < 4; i++) {
-      c.fillStyle = "rgba(200,170,120,0.7)";
-      c.fillRect((sx + Math.sin(time * 10 + i * 2.1) * 16) | 0, (sy - 2 - ((time * 36 + i * 9) % 14)) | 0, 2, 2);
-    }
-    c.restore();
-  }
-
   private drawMonster(m: Monster) {
     if (m.dummy) return this.drawDummy(m);
     const model = m.def.species;
-    const winding = m.cw > 0 && m.state !== "dead";
-    const wk = winding ? 1 - m.cw / Math.max(0.01, BAL.chargeWindS) : 0;
     const sx = this.ax(m.x, m.y);
-    const sy = this.ay(m.x, m.y, winding ? 0.2 + 0.55 * wk : 0);
+    const sy = this.ay(m.x, m.y);
     let anim: Anim = "idle";
     let f = 0;
     if (m.state === "dead") {
       anim = "death";
       f = Math.min(5, Math.floor(m.deadT / 0.09));
-    } else if (winding) {
-      // rear up: use the early attack frames and lift the sprite off the ground
-      anim = "atk0";
-      f = Math.min(3, Math.floor(wk * 4));
     } else if (m.state === "attack") {
       anim = "atk0";
       const w = 1 - Math.max(0, m.windT) / m.def.windup;
@@ -1659,7 +1569,6 @@ export class Renderer {
     ctx.globalAlpha = 1;
     if (m.state === "dead") return;
     const top = sy - fr.ay;
-    if (winding) this.drawChargeBang(sx, top, this.frameTime);
     // Taunt: a red mark over the head; Battle Cry: violet haze; stun: circling stars; Grim Ward fear: green wisps
     if (m.taunt.t > 0) {
       ctx.fillStyle = "#ff4a3a";

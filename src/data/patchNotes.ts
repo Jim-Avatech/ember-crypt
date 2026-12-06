@@ -10,6 +10,15 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.57",
+    title: "Chargers no longer telegraph",
+    notes: [
+      "Charging monsters no longer rear up, flash a red !, or mark the floor before they rush you. They charge the way they did before, the moment they commit. People learn how they work.",
+      "A charge still hits as hard as a normal swing, and nothing can start a charge in the first moments after you enter a floor.",
+      "Your saves are untouched.",
+    ],
+  },
+  {
     version: "1.56",
     title: "Chargers telegraph before they rush you",
     notes: [
