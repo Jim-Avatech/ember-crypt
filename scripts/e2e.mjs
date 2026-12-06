@@ -698,9 +698,9 @@ await wait(200);
     const raw = JSON.parse(localStorage.getItem("ember-crypt-save-v1"));
     const code = __ec.ui["hooks"].save.exportCode();
     const back = JSON.parse(decodeURIComponent(escape(atob(code.slice("EMBERCRYPT1:".length)))));
-    return { v: raw.v, stash: raw.player.stash.map((e) => e.item.uid).sort(), exp: (back.player.stash || []).length };
+    return { v: raw.v, stash: (raw.stashTabs?.[0] ?? raw.player.stash ?? []).map((e) => e.item.uid).sort(), exp: (back.stashTabs?.[0] ?? back.player.stash ?? []).length };
   });
-  check("The stash is saved with the hero (v6) and included in the export code", saved.v >= 6 && saved.stash.join() === "7002,7003" && saved.exp === 2, JSON.stringify(saved));
+  check("The stash is saved with the hero (v8: tab 1 in stashTabs) and included in the export code", saved.v >= 6 && saved.stash.join() === "7002,7003" && saved.exp === 2, JSON.stringify(saved));
   // town only
   await ev(() => (__ec.game.goTown(true), __ec.game.floorCache.clear(), __ec.game).goDungeon(1));
   await wait(200);
