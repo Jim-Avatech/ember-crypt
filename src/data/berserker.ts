@@ -7,6 +7,7 @@
  *
  * Damage numbers are "+% weapon damage" on top of the hero's normal weapon hit (like Bash and Whirlwind).
  */
+import { BAL } from "../balance";
 import { FURY, resourceHitGain } from "./resources";
 import type { SkillDef, SkillModDef } from "./skills";
 
@@ -43,7 +44,7 @@ export const bzFrenzyDmg = lin(35, 8);
 export const bzFrenzyAR = lin(20, 6);
 /** per-stack attack and move speed, % (the same stacks as the classic Frenzy: 5 max) */
 export const bzFrenzyIas = lin(8, 1);
-export const savagePct = (m: number) => 3 + 0.25 * (L(m) - 1);
+export const savagePct = (m: number) => BAL.savageBase + BAL.savageGrow * (L(m) - 1);
 export const widePct = (m: number) => Math.min(80, 50 + 2 * (L(m) - 1));
 export const WIDE_R = 1.3;
 export const throwFrenzyMul = (m: number) => Math.min(1.1, 0.85 + 0.02 * (L(m) - 1));
@@ -58,6 +59,8 @@ export const BLEED_T = 3;
 
 // ---- Combat (40 Fury) ----
 export const hammerDmg = lin(130, 22);
+/** Hammer's damage multiplier against champions, uniques and bosses (the single-target pick) */
+export const hammerVsElite = () => BAL.hammerElite;
 export const HAMMER_AHEAD = 1.8;
 export const HAMMER_R = 1.6;
 export const earthbreakerMul = (m: number) => 1.25 + 0.04 * (L(m) - 1);
@@ -190,7 +193,7 @@ export const BZK_SKILLS: SkillDef[] = [
   D({ id: "bzk_hammer", name: "Hammer of the Ancients", tab: "bcombat", reqLvl: 6, row: 0, col: 0, glyph: "⚒",
     resCost: () => FURY_COST,
     blurb: "A huge slam on the ground in front of you.",
-    effect: (l) => `${pm(hammerDmg(l))} weapon damage in a ${HAMMER_R}-tile area in front · ${FURY_COST} Fury`,
+    effect: (l) => `${pm(hammerDmg(l))} weapon damage in a ${HAMMER_R}-tile area in front · x${hammerVsElite()} damage to champions, uniques and bosses · ${FURY_COST} Fury`,
     mods: [
       M({ id: "bzk_hammer_earth", name: "Earthbreaker", blurb: "A bigger, harder slam.", effect: (m) => `${P((earthbreakerMul(m) - 1) * 100)} more damage, +${earthbreakerR(m).toFixed(2)} radius` }),
       M({ id: "bzk_hammer_after", name: "Aftershock", blurb: "A shock runs forward in a line.", effect: (m) => `${P(aftershockPct(m))} of the hit along a ${AFTERSHOCK_LEN}-tile line` }),

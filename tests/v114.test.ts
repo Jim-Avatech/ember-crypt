@@ -2,6 +2,7 @@
 // is the Inventory layout (worn gear + backpack + weapon sets I/II) with a tap-to-craft overlay. The overlay itself is
 // driven in a real browser by scripts/v114-shots.mjs (36 checks, Chromium + WebKit at 852x393); here: the numbers, the
 // game-side craft rules the overlay shows (quote / blocked reasons / weapon set II), and the wiring in the UI source.
+import { BAL } from "../src/balance";
 import { describe, expect, it } from "vitest";
 import { SANCTUM_FLOOR, mlvlOf, towerFloor } from "../src/data/acts";
 import { makeItem } from "../src/data/items";
@@ -69,7 +70,7 @@ describe("the early game is 10% harder, bosses are threatening, floor 60+ is unt
     expect(curveHp(1) / V112.hp(1)).toBeCloseTo(1.1, 10);
     expect(curveDmg(1) / V112.dmg(1)).toBeCloseTo(1.1, 10);
     expect(bossEase(1)).toBeGreaterThan(V112.ease(1));
-    expect(ELITE_DMG_EARLY).toEqual({ unique: 1.2, champion: 1.1, strong: 1.15 });
+    expect(ELITE_DMG_EARLY).toEqual(BAL.eliteDmg.early); // v1.55: 1.1 / 1.0 / 1.1 (were 1.2 / 1.1 / 1.15)
     expect(eliteDmgMul(2, true, 1)).toBeGreaterThan(1);
   });
   it("harder than v1.12 before floor 60, the same from floor 60 on (Act IV, Act V, the Sanctum and the Tower)", () => {

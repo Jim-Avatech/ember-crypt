@@ -35,6 +35,7 @@ import { FCR_CAP, SORC_IDS, type SpellBaseParts, castTimeFor, spellBaseParts, wa
 import { WIZ_IDS, WIZ_MOD_REMAP } from "./data/wizard";
 import { ARCANE, FURY, type ClassResourceDef, resourceHitGain } from "./data/resources";
 import * as BZ from "./data/berserker";
+import { BAL, armorReduction, bossDmgMul, bossHpMul, dmgBend, matchedMlvl } from "./balance";
 import { DAMAGE_SPELLS, TIMED_SB_BUFFS, type SorcBuffs, type SorcHost, type Spell, castSorc, startCooldown, spellDps, enchantBonus, sorcBlock, sorcDefPct, sorcOnHurt, updateSorc } from "./spells";
 
 /** v0.9.1 drop rates: a normal monster drops an item 8.5% of the time (was 17%); a champion has a 50% chance of one item (was always 1). */
@@ -81,14 +82,16 @@ const curveAt = (f: number, start: number, pow = 1) =>
  */
 export const PARITY_ACTS_END = LEVELS_PER_ACT * 4;
 export const ACT5_HP: [number, number] = [1.15, 1.35];
-export const ACT5_DMG: [number, number] = [1.1, 1.25];
+/** v1.55: Act V no longer adds a damage step (its higher monster level is enough); life keeps its step. */
+export const ACT5_DMG: [number, number] = [1, 1];
 const postAt = (f: number, [a, b]: [number, number]) => (f <= PARITY_ACTS_END ? 1 : a + (b - a) * Math.min(1, (f - PARITY_ACTS_END - 1) / (LEVELS_PER_ACT - 1)));
 /**
  * v1.8.1: the Endless Tower keeps climbing: on top of +1 monster level a floor, life x TOWER_HP_GROWTH and damage
  * x TOWER_DMG_GROWTH per tower floor (compounding, no cap), boss hits included.
  */
 export const TOWER_HP_GROWTH = 1.04;
-export const TOWER_DMG_GROWTH = 1.025;
+/** v1.55: tower damage stays flat per floor (strength comes from life; see BAL.dmgMlCap too) */
+export const TOWER_DMG_GROWTH = 1;
 export const postHp = (floor: number) => postAt(floor, ACT5_HP) * TOWER_HP_GROWTH ** towerLevel(floor);
 export const postDmg = (floor: number) => postAt(floor, ACT5_DMG) * TOWER_DMG_GROWTH ** towerLevel(floor);
 export const curveHp = (floor: number) => curveAt(floor, CURVE_HP0, CURVE_HP_POW) * postHp(floor);
@@ -103,7 +106,7 @@ export const floorTaper = (floor: number, from: number, to: number) => Math.max(
  */
 export const BOSS_AR = 3;
 /** the old (v0.9.4) reference: an on-level hero's life, 55 + 10.6 per level of a full clear. Real heroes fall short of it early on. */
-export const heroLifeOld = (floor: number) => 55 + 10.6 * (1.1 * mlvlOf(floor) + 1.5);
+export const heroLifeOld = (floor: number) => 55 + 10.6 * (1.1 * Math.min(mlvlOf(floor), BAL.dmgMlCap) + 1.5);
 /**
  * v1.7.3: what a typical hero's life really is at the level a full clear gives (the mean of a Barbarian's and an Amazon's
  * life with their points spent as classSim does: about 52 + 5 per level past the first, no gear), so early boss hits
@@ -141,7 +144,7 @@ export const BURN_TICK = 0.5;
 export const BOSS_EASE0 = 0.35; // v1.14: bosses must be worth watching (v1.12: 0.225, v1.7.3: 0.45)
 export const bossEase = (floor: number) => BOSS_EASE0 + (1 - BOSS_EASE0) * floorTaper(floor, BOSS_REAL_ACTS, CURVE_END);
 export const bossHitShare = (floor: number) =>
-  (isFinalLevel(floor) ? 0.38 : 0.3 + (0.05 * (levelInAct(floor) - 1)) / Math.max(1, LEVELS_PER_ACT - 2)) * bossEase(floor) * postDmg(floor) * (isSanctum(floor) ? BIG_BOSS_HIT : 1);
+  (isFinalLevel(floor) ? 0.38 : 0.3 + (0.05 * (levelInAct(floor) - 1)) / Math.max(1, LEVELS_PER_ACT - 2)) * bossEase(floor) * postDmg(floor) * bossDmgMul(mlvlOf(floor)) * (isSanctum(floor) ? BIG_BOSS_HIT : 1);
 /** v1.8.1: Kharos (the Sanctum's big boss) hits 15% harder than an act boss would there, with 2.5x an act boss's life */
 export const BIG_BOSS_HIT = 1.15;
 export const BIG_BOSS_HP = 2.5;
@@ -163,7 +166,7 @@ export const slamWarn = (floor: number) => 1.5 - 0.7 * floorTaper(floor, 1, CURV
 /** v1.7.3: boss melee wind-up is longer early (+40% on floor 1, back to normal at CURVE_END) so a swing can be seen and stepped out of. */
 export const bossWindupMul = (floor: number) => 1 + 0.4 * (1 - floorTaper(floor, 1, CURVE_END));
 /** v1.7.3: each bolt of an act boss's fan (point blank, several can land at once) did 0.9x a hit; now 0.5x on floor 1 rising to 0.9x at CURVE_END. */
-export const finalBoltMul = (floor: number) => 0.5 + 0.4 * floorTaper(floor, 1, CURVE_END);
+export const finalBoltMul = (floor: number) => (0.5 + 0.4 * floorTaper(floor, 1, CURVE_END)) * BAL.fan;
 /** Elite-style boss modifiers: none early in an act, one from level 7, two from level 14; act bosses get both. */
 export const bossMods = (floor: number): EliteMod[] =>
   isFinalLevel(floor) ? ["fast", "stone"] : levelInAct(floor) >= 14 ? ["fast", "stone"] : levelInAct(floor) >= 7 ? [levelInAct(floor) % 2 ? "fast" : "stone"] : [];
@@ -176,16 +179,16 @@ export const ITEM_DROP = 0.0425; // v0.9.2: halved again (was 0.085, originally 
  * v1.7.3: elite damage multipliers start lower (a strong unique hit 2.25x a normal monster) and climb to the old
  * 1.5 / 1.3 / 1.5 at floor CURVE_END, like the monster curve.
  */
-export const ELITE_DMG_EARLY = { unique: 1.2, champion: 1.1, strong: 1.15 };
-export const ELITE_DMG_OLD = { unique: 1.5, champion: 1.3, strong: 1.5 };
+export const ELITE_DMG_EARLY = BAL.eliteDmg.early;
+export const ELITE_DMG_OLD = BAL.eliteDmg.late;
 export const eliteDmgMul = (tier: 1 | 2, strong: boolean, floor: number) => {
   const t = floorTaper(floor, 1, CURVE_END);
   const mix = (a: number, b: number) => a + (b - a) * t;
   const base = tier === 2 ? mix(ELITE_DMG_EARLY.unique, ELITE_DMG_OLD.unique) : mix(ELITE_DMG_EARLY.champion, ELITE_DMG_OLD.champion);
   return strong ? base * mix(ELITE_DMG_EARLY.strong, ELITE_DMG_OLD.strong) : base;
 };
-export const ELITE_ITEM_CHANCE = 0.25; // champions (was 0.5, originally always 1)
-export const UNIQUE_ITEM_CHANCE = 0.5; // uniques: one item half the time (was always 1, originally 2); always magic or better
+export const ELITE_ITEM_CHANCE = BAL.champDrop; // champions (was 0.5, originally always 1)
+export const UNIQUE_ITEM_CHANCE = BAL.uniqueDrop; // uniques: one item half the time (was always 1, originally 2); always magic or better
 
 export interface Stats {
   str: number;
@@ -571,6 +574,8 @@ export interface Nova {
   warn: number;
   radius: number;
   elem: Elem;
+  /** v1.55: monster level of whoever made it (armor absorbs physical bursts by it) */
+  ml?: number;
   dmgMin: number;
   dmgMax: number;
   done: boolean;
@@ -681,6 +686,8 @@ export interface Derived {
   hands: Hand[];
   dual: boolean;
   def: number;
+  /** v1.55: % of a physical hit from a monster of your own level that armor absorbs (never more than BAL.armorMax) */
+  armorPct: number;
   speed: number;
   ias: number;
   /** main-hand shortcuts */
@@ -780,6 +787,7 @@ export const COMPARE_METRICS: { id: string; label: string; get: (d: Derived) => 
   { id: "ar", label: "attack rating", get: (d) => d.ar },
   { id: "crit", label: "critical strike", get: (d) => d.crit, unit: "%" },
   { id: "def", label: "defense", get: (d) => d.def },
+  { id: "armorpct", label: "physical damage absorbed", get: (d) => d.armorPct, unit: "%" },
   { id: "life", label: "life", get: (d) => d.maxHp },
   { id: "mana", label: "mana", get: (d) => d.maxMana },
   { id: "arcane", label: "Arcane", get: (d) => d.resMax },
@@ -1417,6 +1425,8 @@ export class Game {
   stairs: { x: number; y: number } | null = null;
   boss: Monster | null = null;
   time = 0;
+  /** v1.55: nothing starts a charge before this time (BAL.graceS after you enter a floor) */
+  graceUntil = 0;
   inTown = true;
   maxFloor = 1;
   vendorStock: BagEntry[] = [];
@@ -1643,6 +1653,8 @@ export class Game {
   /** kills since the last "kills" event (cut every 30 s of floor time and when the floor is left) */
   private kb: { n: number; elites: number; byKind: Record<string, number>; t0: number } | null = null;
   private floorEntries = new Map<number, number>();
+  /** v1.55: the last hit that landed, as a share of max life (for the death event only) */
+  private lastHitPct = 0;
   private lastHit: { kind: string; name: string; elem: string; boss: boolean; dot?: boolean } | null = null;
 
   private mctx(): MetricCtx {
@@ -1735,7 +1747,7 @@ export class Game {
     const h = this.lastHit;
     this.life().deaths++;
     this.m("death", {
-      cause: h?.kind ?? "unknown", cause_name: h?.name ?? "", elem: h?.elem ?? "phys", boss: h?.boss ?? false, dot: !!h?.dot,
+      cause: h?.kind ?? "unknown", cause_name: h?.name ?? "", elem: h?.elem ?? "phys", boss: h?.boss ?? false, dot: !!h?.dot, hit_pct: Math.round(this.lastHitPct * 100),
       ...(f ? { ...this.mWhere(f.floor), on_floor_s: Math.round(f.t * 10) / 10, attempt: f.attempt } : {}),
       gold_lost: Math.floor(p.gold * 0.1), hp_pots: p.hpPots, deaths: this.life().deaths,
     });
@@ -1919,6 +1931,7 @@ export class Game {
   /** `arrive: "exit"` (v1.13, coming up a return staircase) puts you on the level's down stairs instead of its entrance. */
   startFloor(floor: number, arrive: "entrance" | "exit" = "entrance") {
     floor = Math.max(1, Math.min(TOP_FLOOR, Math.floor(floor)));
+    this.graceUntil = this.time + BAL.graceS;
     const prev = this.inTown ? 0 : this.floor;
     this.mLeave("left");
     this.keepFloor();
@@ -2004,7 +2017,7 @@ export class Game {
         if (!isBoss && uniques > 0 && rng.chance(0.3)) {
           tier = 2;
           uniques--;
-        } else if (!isBoss && rng.chance(0.06 + 0.004 * lvl + 0.02 * (act.n - 1))) tier = 1;
+        } else if (!isBoss && rng.chance(0.06 + BAL.champPackAdd + 0.004 * lvl + 0.02 * (act.n - 1))) tier = 1;
         const nMods = tier === 2 ? Math.min(3, act.n === 1 ? 1 : act.n <= 3 ? 2 : 3) : tier === 1 ? 1 : 0;
         const mods = rng.shuffle(Object.keys(ELITE_MODS) as EliteMod[]).slice(0, nMods);
         const name = tier === 2 ? uniqueName(() => rng.next()) : "";
@@ -2075,7 +2088,7 @@ export class Game {
       const m = this.spawn(act.finalBoss, ml + 2, x, y, pack);
       m.cd = 3;
       // v0.8: tougher final bosses; v0.9.3: 1.9x v0.9.2; v1.8.1: Kharos BIG_BOSS_HP x that
-      m.maxHp = m.hp = Math.round(m.hp * 1.2 * BOSS_HP_EXTRA * (isSanctum(floor) ? BIG_BOSS_HP : 1));
+      m.maxHp = m.hp = Math.round(m.hp * 1.2 * BOSS_HP_EXTRA * (isSanctum(floor) ? BIG_BOSS_HP : 1) * bossHpMul(mlvlOf(floor)));
       this.bossUp(m, floor);
       if (!m.def.specials?.includes("slam")) m.def = { ...m.def, specials: [...(m.def.specials ?? []), "slam"] };
       return m;
@@ -2083,7 +2096,7 @@ export class Game {
     const m = this.spawn(act.levelBoss, ml + 1, x, y, pack, { ...MONSTERS[act.levelBoss], name: bossName(act, lvl) });
     // on top of the climbing monster level, each level's boss gets +4% life and +2% damage
     const k = 1 + 0.04 * (lvl - 1);
-    m.maxHp = m.hp = Math.round(m.hp * k * 1.25 * BOSS_HP_EXTRA); // v0.8: +25% life on every level boss; v0.9.3: 1.9x v0.9.2
+    m.maxHp = m.hp = Math.round(m.hp * k * 1.25 * BOSS_HP_EXTRA * bossHpMul(mlvlOf(floor))); // v0.8: +25% life on every level boss; v0.9.3: 1.9x v0.9.2
     this.bossUp(m, floor);
     m.cd = slamEvery(floor) * 0.6;
     return m;
@@ -2092,7 +2105,7 @@ export class Game {
   /** v0.9.4: boss damage set from the on-level hero's life, plus elite-style modifiers (shown on the boss bar). */
   private bossUp(m: Monster, floor: number) {
     // v1.1: from the monster's damage before the difficulty curve, so boss hits stay exactly as in v1.0.1
-    const raw = (v: number) => Math.max(1, Math.round(scaleDmg(v, m.mlvl) * MON_DMG));
+    const raw = (v: number) => Math.max(1, Math.round(scaleDmg(v, Math.min(m.mlvl, BAL.dmgMlCap)) * MON_DMG));
     const lo = raw(m.def.dmgMin);
     const hi = raw(m.def.dmgMax);
     const avg = (lo + hi) / 2 || 1;
@@ -2114,7 +2127,7 @@ export class Game {
   /** Turn a monster into a champion (tier 1, blue) or a unique (tier 2, gold) with modifiers. */
   makeElite(m: Monster, tier: 1 | 2, mods: EliteMod[], name: string) {
     const d: MonsterDef = { ...m.def, name: tier === 2 ? name : `Champion ${m.def.name}` };
-    let hp = tier === 2 ? 4 : 2.5;
+    let hp = tier === 2 ? BAL.uniqueHp : BAL.champHp;
     // v1.7.3: eliteDmgMul (was a flat unique 1.5x / champion 1.3x / Extra Strong 1.5x)
     const dmg = eliteDmgMul(tier, mods.includes("strong"), this.floor);
     if (mods.includes("fast")) {
@@ -2137,17 +2150,18 @@ export class Game {
     m.dmgMin = Math.round(m.dmgMin * dmg);
     m.dmgMax = Math.round(m.dmgMax * dmg);
     m.ar = Math.round(m.ar * 1.2);
-    m.xp = Math.round(m.xp * (tier === 2 ? 5 : 3));
+    m.xp = Math.round(m.xp * (tier === 2 ? BAL.uniqueXp : BAL.champXp));
   }
 
   private spawn(kind: MonsterKind, mlvl: number, x: number, y: number, pack: number, defOverride?: MonsterDef): Monster {
     const def = defOverride ?? MONSTERS[kind];
     const ch = curveHp(this.floor);
-    const cd = curveDmg(this.floor);
+    const cd = curveDmg(this.floor) * dmgBend(this.floor);
+    const dml = Math.min(mlvl, BAL.dmgMlCap);
     const hp = Math.round(scaleHp(def.hp, mlvl) * MON_HP * ch);
     const m: Monster = {
       id: this.nextId++, def, mlvl, x, y, hp, maxHp: hp,
-      dmgMin: Math.max(1, Math.round(scaleDmg(def.dmgMin, mlvl) * MON_DMG * cd)), dmgMax: Math.max(1, Math.round(scaleDmg(def.dmgMax, mlvl) * MON_DMG * cd)),
+      dmgMin: Math.max(1, Math.round(scaleDmg(def.dmgMin, dml) * MON_DMG * cd)), dmgMax: Math.max(1, Math.round(scaleDmg(def.dmgMax, dml) * MON_DMG * cd)),
       ar: scaleAR(def.ar, mlvl), defense: scaleDef(def.def, mlvl), xp: Math.max(1, Math.round(scaleXp(def.xp, mlvl) * actDef(Math.max(1, this.floor)).reward * XP_RATE)),
       state: "idle", atkT: 0, windT: 0, stunT: 0, fearT: 0, kx: 0, ky: 0, flash: 0, fx: 0, fy: 1,
       walkPhase: Math.random() * 6, pack, homeX: x, homeY: y, wanderT: Math.random() * 3, wx: x, wy: y,
@@ -2299,10 +2313,12 @@ export class Game {
     const all = g("ares") + natRes(this.skillLevel("natural_resistance")) + bzd.res;
     const cap = (v: number) => Math.min(75, v);
     const bd = this.basicDps(hands, ias);
+    const def = p.buffs.bers > 0 ? 0 : Math.round((armor + s.dex / 4) * (1 + defPct / 100));
     return {
       dps: bd.dps, aps: bd.aps,
       maxHp, maxMana, resMax, resRegen, hands, dual: hands.length === 2,
-      def: p.buffs.bers > 0 ? 0 : Math.round((armor + s.dex / 4) * (1 + defPct / 100)),
+      def,
+      armorPct: Math.round(100 * armorReduction(def, matchedMlvl(p.level))),
       speed: BASE_RUN * (1 + incSpeed(this.skillLevel("increased_speed")) / 100 + move + frw / 100) * (p.chillT > 0 ? 0.65 : 1),
       ias,
       dmgMin: m.min, dmgMax: m.max, dmgPct: m.dmgPct, ar: m.ar, crit: m.crit, swing: m.speed / (1 + ias), weaponKind: m.kind,
@@ -4345,7 +4361,7 @@ export class Game {
       this.events.shake(10);
       this.events.sound("land");
       for (const m of around(c, r)) {
-        if (!this.playerHit(m, h, { dmgPct: BZ.hammerDmg(lvl), arPct: 50, knock: 3, mult })) continue;
+        if (!this.playerHit(m, h, { dmgPct: BZ.hammerDmg(lvl), arPct: 50, knock: 3, mult, vsElite: BZ.hammerVsElite() })) continue;
         if (this.modOn(skill, "bzk_hammer_stagger")) this.applyStun(m, BZ.staggerStun(ml));
       }
       if (this.modOn(skill, "bzk_hammer_after")) {
@@ -4357,7 +4373,7 @@ export class Game {
           const oy = m.y - c.y;
           const along = ox * p.fx + oy * p.fy;
           const side = Math.abs(ox * p.fy - oy * p.fx);
-          if (along > 0 && along <= BZ.AFTERSHOCK_LEN && side < 0.6 + m.def.radius) this.playerHit(m, h, { dmgPct: BZ.hammerDmg(lvl), mult: mult * share, sure: true, knock: 1.5 });
+          if (along > 0 && along <= BZ.AFTERSHOCK_LEN && side < 0.6 + m.def.radius) this.playerHit(m, h, { dmgPct: BZ.hammerDmg(lvl), mult: mult * share, vsElite: BZ.hammerVsElite(), sure: true, knock: 1.5 });
         }
       }
     }
@@ -5463,7 +5479,7 @@ export class Game {
 
   private playerHit(
     m: Monster, d: Hand,
-    o: { dmgPct?: number; mult?: number; arPct?: number; knock?: number; stun?: number; magic?: boolean; elem?: { e: Elem; pct: number }; sure?: boolean; chill?: number; freeze?: number; noLeech?: boolean },
+    o: { dmgPct?: number; mult?: number; vsElite?: number; arPct?: number; knock?: number; stun?: number; magic?: boolean; elem?: { e: Elem; pct: number }; sure?: boolean; chill?: number; freeze?: number; noLeech?: boolean },
   ): boolean {
     const p = this.player;
     const ar = d.ar * (1 + (o.arPct ?? 0) / 100);
@@ -5484,7 +5500,8 @@ export class Game {
     // v1.2.1: a whole-hit multiplier (Multiple Shot's share of the volley), physical and elemental alike
     // v1.39: Berserker buffs (War Shout, Unbridled Wrath; 1 for every other class) and the shared "damage taken" debuff
     // (only Crushing Tremor sets its `all` channel, so other classes' hits are unchanged)
-    const k = (o.mult ?? 1) * this.bzOutMul() * this.takenMul(m, "phys");
+    const elite = m.elite > 0 || m.def.rank === "boss" || m.def.rank === "final";
+    const k = (o.mult ?? 1) * (elite ? o.vsElite ?? 1 : 1) * this.bzOutMul() * this.takenMul(m, "phys");
     dmg = Math.max(1, Math.round(dmg * k)) + (extra ? Math.max(1, Math.round(extra * k)) : 0);
     // v1.6 Enchant: fire added to each attack
     if (p.sb?.ench) dmg += Math.round(enchantBonus(this as unknown as SorcHost) * k);
@@ -5896,7 +5913,7 @@ export class Game {
         if (dist <= hitR && !p.dead) {
           m.charging = 0;
           m.atkT = m.def.atkInterval;
-          this.monsterHit(m, d, 1.3);
+          this.monsterHit(m, d, BAL.charge);
           const l = dist || 1;
           this.moveEntity(p, (dx / l) * 0.6, (dy / l) * 0.6, p.r);
         } else if (Math.hypot(m.x - ox, m.y - oy) < sp * mdt * 0.3) m.charging = 0;
@@ -5915,7 +5932,7 @@ export class Game {
           m.cd = slamEvery(this.floor);
           continue;
         }
-        if (m.def.behavior === "charger" && m.cd <= 0 && dist > 2.5 && dist < 7 && los) {
+        if (m.def.behavior === "charger" && m.cd <= 0 && dist > 2.5 && dist < 7 && los && this.time >= this.graceUntil) {
           this.startCharge(m, dx, dy, dist);
           continue;
         }
@@ -6020,8 +6037,7 @@ export class Game {
 
   private monsterHit(m: Monster, d: Derived, mult = 1) {
     const k = mult * this.weaken(m);
-    const ar = m.ar * (m.taunt.t > 0 ? 1 - m.taunt.pct / 100 : 1);
-    this.hurtPlayer({ ar, mlvl: m.mlvl, dmgMin: m.dmgMin * k, dmgMax: m.dmgMax * k, elem: m.def.elem, big: m.def.rank !== "normal" }, d, true, "melee", m);
+    this.hurtPlayer({ ar: m.ar, mlvl: m.mlvl, dmgMin: m.dmgMin * k, dmgMax: m.dmgMax * k, elem: m.def.elem, big: m.def.rank !== "normal" }, d, true, "melee", m);
   }
 
   /** Damage multiplier from Taunt and Battle Cry on a monster. */
@@ -6081,7 +6097,7 @@ export class Game {
    * Damage the player. Physical damage rolls to hit against defense; elemental damage is cut by the
    * matching resist. Cold chills (slower movement), poison deals part of the damage over time.
    */
-  hurtPlayer(src: { ar: number; mlvl: number; dmgMin: number; dmgMax: number; elem: Elem; big: boolean }, d: Derived, roll: boolean, how: "melee" | "missile" | "area" = "melee", from?: Monster) {
+  hurtPlayer(src: { ar: number; mlvl: number; dmgMin: number; dmgMax: number; elem: Elem; big: boolean }, d: Derived, _roll: boolean, how: "melee" | "missile" | "area" = "melee", from?: Monster) {
     const p = this.player;
     if (p.dead || p.action?.type === "leap") return;
     // v1.0 Amazon: Dodge (melee, standing or attacking), Avoid (missiles), Evade (anything while moving)
@@ -6098,18 +6114,9 @@ export class Game {
         return;
       }
     }
-    if (roll) {
-      // v0.9.4: bosses (big hits) aim with 3x attack rating and don't lose accuracy when you out-level them
-      const hc = src.big
-        ? Math.max(0.05, Math.min(0.95, (BOSS_AR * src.ar) / (BOSS_AR * src.ar + d.def)))
-        : Math.max(0.05, Math.min(0.95, 2 * (src.ar / (src.ar + d.def)) * (src.mlvl / (src.mlvl + p.level))));
-      if (!chance(hc)) {
-        this.floatAt(p.x, p.y, "Miss", "#9a9a9a", 12);
-        this.events.sound("whiff");
-        return;
-      }
-    }
-    let dmg = Math.max(1, Math.round(Game.afterRes(rand(src.dmgMin, src.dmgMax + 0.99), src.elem, d)));
+    // v1.55: armor no longer makes monsters miss (every attack that reaches you lands; `roll` and `ar` are kept for the
+    // callers but unused). Instead armor absorbs a share of the physical damage of a hit that lands (armorReduction).
+    let dmg = Math.max(1, Math.round(Game.afterRes(rand(src.dmgMin, src.dmgMax + 0.99), src.elem, d) * (src.elem === "phys" ? 1 - armorReduction(d.def, src.mlvl) : 1)));
     if (src.elem === "poison") {
       // a third now, the rest over 2.5 s
       const now = Math.max(1, Math.round(dmg / 3));
@@ -6124,6 +6131,7 @@ export class Game {
     if (p.sb) dmg = Math.round(sorcOnHurt(this as unknown as SorcHost, dmg, how, from));
     if (p.bz) dmg = this.bzOnHurt(dmg, how, from, d);
     this.mHurt(dmg, src, from);
+    this.lastHitPct = dmg / Math.max(1, d.maxHp);
     p.hp -= dmg;
     p.flash = 1;
     this.floatAt(p.x, p.y, `-${dmg}`, ELEM_COLOR[src.elem], 15);
@@ -6195,7 +6203,7 @@ export class Game {
         for (let k = 0; k < 24; k++) this.spark(n.x + rand(-n.radius, n.radius) * 0.7, n.y + rand(-n.radius, n.radius) * 0.7, ELEM_COLOR[n.elem], 2.5);
         this.events.sound("nova");
         this.events.shake(5);
-        if (!p.dead && Math.hypot(p.x - n.x, p.y - n.y) <= n.radius + p.r) this.hurtPlayer({ ar: 0, mlvl: 1, dmgMin: n.dmgMin, dmgMax: n.dmgMax, elem: n.elem, big: true }, d, false, "area");
+        if (!p.dead && Math.hypot(p.x - n.x, p.y - n.y) <= n.radius + p.r) this.hurtPlayer({ ar: 0, mlvl: n.ml ?? 1, dmgMin: n.dmgMin, dmgMax: n.dmgMax, elem: n.elem, big: true }, d, false, "area");
       }
       if (n.t > n.warn + 0.5) this.novas.splice(i, 1);
     }
@@ -6203,7 +6211,7 @@ export class Game {
 
   /** An exploder goes off: a short-warning burst around it, then it's gone (no loot when it blows itself up). */
   private explode(m: Monster) {
-    this.novas.push({ x: m.x, y: m.y, t: 0.25, warn: 0.25, radius: 1.8, elem: m.def.elem, dmgMin: m.dmgMin, dmgMax: m.dmgMax, done: false });
+    this.novas.push({ x: m.x, y: m.y, t: 0.25, warn: 0.25, radius: 1.8, elem: m.def.elem, ml: m.mlvl, dmgMin: m.dmgMin * BAL.exploder, dmgMax: m.dmgMax * BAL.exploder, done: false });
     m.hp = 0;
     m.state = "dead";
     m.deadT = 0;
@@ -6230,7 +6238,7 @@ export class Game {
   bossSlam(m: Monster) {
     const final = m.def.rank === "final";
     const warn = slamWarn(this.floor);
-    this.novas.push({ x: m.x, y: m.y, t: 0, warn, radius: final ? 2.4 : 2.0, elem: "phys", dmgMin: m.dmgMin * 1.4 * this.weaken(m), dmgMax: m.dmgMax * 1.6 * this.weaken(m), done: false });
+    this.novas.push({ x: m.x, y: m.y, t: 0, warn, radius: final ? 2.4 : 2.0, elem: "phys", ml: m.mlvl, dmgMin: m.dmgMin * 1.4 * this.weaken(m), dmgMax: m.dmgMax * 1.6 * this.weaken(m), done: false });
     m.slamT = warn;
     m.atkT = Math.max(m.atkT, warn + 0.35);
     m.state = "chase";
@@ -6243,13 +6251,13 @@ export class Game {
     const kind = sp[m.spIdx++ % sp.length];
     m.cd = 3.0; // v0.9.4: was 3.6
     if (kind === "nova") {
-      this.novas.push({ x: m.x, y: m.y, t: 0, warn: 1.0, radius: 3.2, elem: m.def.elem, dmgMin: m.dmgMin * 1.2, dmgMax: m.dmgMax * 1.3, done: false });
+      this.novas.push({ x: m.x, y: m.y, t: 0, warn: 1.0, radius: 3.2, elem: m.def.elem, ml: m.mlvl, dmgMin: m.dmgMin * 1.2, dmgMax: m.dmgMax * 1.3, done: false });
       this.events.sound("nova_warn");
     } else if (kind === "bolts") {
       const a = Math.atan2(dy, dx);
       for (let i = -2; i <= 2; i++) this.fireShot(m, a, i * 0.22);
     } else if (kind === "charge") {
-      if (dist > 1.6) this.startCharge(m, dx, dy, dist);
+      if (dist > 1.6 && this.time >= this.graceUntil) this.startCharge(m, dx, dy, dist);
       else m.cd = 0.5;
     } else if (kind === "slam") {
       if (dist < 2.6) this.bossSlam(m);

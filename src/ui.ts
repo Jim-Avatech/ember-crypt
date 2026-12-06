@@ -1344,7 +1344,7 @@ export class Ui {
         ${d.dual ? `<div class="kv dualtag"><span>Dual wielding</span><b>attacks alternate hands</b></div>` : ""}
         ${hands}
         ${fz}
-        <div class="kv"><span>Defense</span><b>${d.def}</b></div>
+        <div class="kv"><span>Defense <small>absorbs ${d.armorPct}% of physical damage</small></span><b>${d.def}</b></div>
         <div class="kv"><span>Life</span><b>${Math.ceil(p.hp)} / ${d.maxHp}</b></div>
         <div class="kv"><span>${g.hasResourceBar() ? g.resourceName() : "Mana"}</span><b${p.cls === "berserker" ? ` style="color:${g.resourceColor()}"` : ""}>${g.hasResourceBar() ? `${Math.round(p.resource ?? 0)} / ${g.resourceMax()}` : `${Math.ceil(p.mana)} / ${d.maxMana}`}</b></div>
         ${g.hasResourceBar() && d.resRegen > 0 ? `<div class="kv"><span>${g.resourceName()} regen</span><b>${d.resRegen.toFixed(2)} / s</b></div>` : ""}
@@ -1400,7 +1400,7 @@ export class Ui {
       lines.push(`Stack: <b>${potQty(it)}</b> of ${POT_STACK} · goes into your belt by itself when there's room`); // v1.6.3
     } else if (b.defMul) {
       const dv = itemDefense(it);
-      lines.push(`Defense: <b class="${dv !== baseDefense(b, L) ? "mod" : ""}">${dv}</b>`);
+      lines.push(`Defense: <b class="${dv !== baseDefense(b, L) ? "mod" : ""}">${dv}</b> <small>absorbs physical damage</small>`);
     }
     if (b.kind === "belt") lines.push(`Belt: holds <b>+${beltSlotsOf(it)}</b> potions of each kind`);
     if (!b.potion) {

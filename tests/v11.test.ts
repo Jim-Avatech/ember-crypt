@@ -4,7 +4,8 @@
 import v101Monsters from "./fixtures/v101-monsters.json";
 import { describe, expect, it } from "vitest";
 import { enchant, skillPoolFor } from "../src/data/affixes";
-import { hasWaypoint } from "../src/data/acts";
+import { hasWaypoint, mlvlOf } from "../src/data/acts";
+import { BAL, bossDmgMul, bossHpMul, dmgBend } from "../src/balance";
 import { BASE_BY_ID, CLASS_DROP_WEIGHTS, ITEM_BASES, type Item, dropWeight, itemReqs, makeItem, sellPrice } from "../src/data/items";
 import { rollClasses, SKILL_BY_ID } from "../src/data/skills";
 // v1.39: the classes whose +skills roll on anyone's loot (the Berserker's only roll on loot a Berserker finds)
@@ -54,7 +55,16 @@ describe("v1.1 difficulty curve", () => {
       expect(curveDmg(f)).toBe(1);
       const names = (s: Snap, fl: number) => JSON.stringify(s[fl].mons.map((m) => m[0]));
       if (names(now, f) === names(old, f)) {
-        expect(now[f], `floor ${f}`).toEqual(old[f]);
+        // v1.55: the same monsters, now with the bent damage curve (dmgBend) and the new champion / unique life (EC-17)
+        const hpMax = Math.max(1, BAL.champHp / 2.5, BAL.uniqueHp / 4);
+        for (let i = 0; i < old[f].mons.length; i++) {
+          const [, oh, , ohi] = old[f].mons[i];
+          const [, nh, , nhi] = now[f].mons[i];
+          expect(nh, `floor ${f} life`).toBeGreaterThanOrEqual(oh - 1);
+          expect(nh, `floor ${f} life`).toBeLessThanOrEqual(oh * hpMax + 2);
+          expect(nhi, `floor ${f} hit`).toBeLessThanOrEqual(ohi * dmgBend(f) + 2 + ohi * 0.01);
+          expect(nhi, `floor ${f} hit`).toBeGreaterThanOrEqual(ohi * dmgBend(f) * 0.5 - 2);
+        }
         matched++;
       }
     }
@@ -64,9 +74,10 @@ describe("v1.1 difficulty curve", () => {
     for (let f = 1; f <= 80; f++) {
       const o = old[f].boss!;
       const n = now[f].boss!;
-      if (f >= 60) expect([n[1], n[2]], `floor ${f}`).toEqual([o[1], o[2]]);
+      // v1.55: a boss hit is the old share x bossDmgMul(monster level) (they always land now); boss life also x bossHpMul
+      if (f >= 60) expect(n[2] / o[2], `floor ${f}`).toBeCloseTo(bossDmgMul(mlvlOf(f)), 1);
       else expect(n[2], `floor ${f}`).toBeLessThan(o[2]);
-      expect(n[0] / o[0]).toBeCloseTo(curveHp(f), 2);
+      expect(n[0] / o[0] / bossHpMul(mlvlOf(f))).toBeCloseTo(curveHp(f), 1);
     }
   });
   it("below 60, the same monsters with life ×curveHp and damage ×curveDmg", () => {
@@ -80,11 +91,15 @@ describe("v1.1 difficulty curve", () => {
       for (let i = 0; i < old[f].mons.length; i++) {
         const [, oh, olo, ohi] = old[f].mons[i];
         const [, nh, nlo, nhi] = now[f].mons[i];
-        expect(Math.abs(nh - oh * curveHp(f))).toBeLessThanOrEqual(1.5 + oh * 0.01);
+        // v1.55: champions and uniques have more life than in v1.0.1 (BAL.champHp / uniqueHp); normals are exactly x curveHp
+        expect(nh).toBeGreaterThanOrEqual(oh * curveHp(f) - 1.5 - oh * 0.01);
+        expect(nh).toBeLessThanOrEqual(oh * curveHp(f) * Math.max(1, BAL.champHp / 2.5, BAL.uniqueHp / 4) * 1.02 + 1.5 + oh * 0.01);
         // v1.7.3: elites (unique/champion/Extra Strong) hit softer early (eliteDmgMul), so they sit between 55% and 100% of this
-        expect(nhi).toBeLessThanOrEqual(ohi * curveDmg(f) + 2 + ohi * 0.01);
-        expect(nhi).toBeGreaterThanOrEqual(ohi * curveDmg(f) * 0.55 - 2);
-        if (Math.abs(nhi - ohi * curveDmg(f)) <= 2 + ohi * 0.01) exact++;
+        // v1.55: and everything is bent by dmgBend(floor)
+        const want = ohi * curveDmg(f) * dmgBend(f);
+        expect(nhi).toBeLessThanOrEqual(want + 2 + ohi * 0.01);
+        expect(nhi).toBeGreaterThanOrEqual(want * 0.5 - 2);
+        if (Math.abs(nhi - want) <= 2 + ohi * 0.01) exact++;
         expect(nlo).toBeLessThanOrEqual(olo);
         n++;
       }
@@ -96,7 +111,7 @@ describe("v1.1 difficulty curve", () => {
     expect(exact / n).toBeGreaterThan(0.8); // everything but the elites is exactly ×curveDmg
     // floor 1 monsters really are easier
     const life = (s: Snap, f: number) => s[f].mons.reduce((a, m) => a + m[1], 0);
-    expect(life(now, 1) / life(old, 1)).toBeCloseTo(0.44, 1);
+    expect(life(now, 1) / life(old, 1)).toBeCloseTo(0.44, 0); // v1.55: a champion pack on floor 1 now has more life, so a wider check
   });
 });
 

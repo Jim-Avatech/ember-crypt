@@ -10,6 +10,17 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.55",
+    title: "Tougher fights, fairer hits: no more one-shots",
+    notes: [
+      "Monsters always land their hits now, but each hit is smaller. Defense no longer makes enemies miss. It soaks up part of the physical damage of every hit that lands (more of it from weaker enemies, never more than 75%, each point helping a little less). Your Character sheet shows how much your defense absorbs, and the Item Guide explains it. Resistances still handle fire, cold, lightning and poison.",
+      "Hits grow with depth much more slowly, so a hit no longer jumps far past your life. Charging monsters hit no harder than their normal swing and can't start a charge in the first moments after you enter a floor. Exploding monsters and boss bolt fans hit softer. In the Endless Tower hits stop growing after floor 23, and monsters keep getting more life instead.",
+      "Champions, uniques and bosses are real fights: much more life, a bit softer hits, more XP, better drops, and more champion packs on every floor. Plain monsters still die in about a second.",
+      "Berserker: Savage Frenzy now adds much more damage per stack, and Hammer of the Ancients deals triple damage to champions, uniques and bosses. Wide Frenzy is still the fastest way through plain packs; the single-target picks are now clearly faster against elites and bosses. Taunt no longer lowers attack rating (monsters don't miss).",
+      "Your saves are untouched.",
+    ],
+  },
+  {
     version: "1.54",
     title: "Better caster gear, and no more tiny rolls on high-level items",
     notes: [

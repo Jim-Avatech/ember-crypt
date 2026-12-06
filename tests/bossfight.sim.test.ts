@@ -85,10 +85,9 @@ it("v0.9.4 bosses: hit a stationary on-level hero ~75-85% of the time for 5-25% 
   for (const f of floors) {
     const r = bossTable(f);
     console.log(`bossfight ${JSON.stringify(r)}`);
-    expect(r.hitRate).toBeGreaterThanOrEqual(70);
-    expect(r.hitRate).toBeLessThanOrEqual(90);
+    expect(r.hitRate).toBe(100); // v1.55: monsters always land their hits (defense absorbs damage instead of causing misses)
     // v1.7.3: Act I bosses averaged 5-25% (v1.12: 2.5-12.5%, half) of a typical geared hero's life, easing back up to the old 22-40% by floor 60
-    expect(r.avgHitPct).toBeGreaterThanOrEqual(f >= 60 ? 22 : f <= 20 ? 2 : 10); // v1.12: Act I boss hits are half of v1.7.3's (floor 1 ≈ 3%)
+    expect(r.avgHitPct).toBeGreaterThanOrEqual(f >= 60 ? 20 : f <= 20 ? 2 : 8); // v1.55: 20 (was 22) and 8 (was 10): bosses now always land, so each hit is a bit smaller. v1.12: Act I boss hits are half of v1.7.3's (floor 1 ≈ 3%)
     expect(r.avgHitPct).toBeLessThanOrEqual(f >= 60 ? 40 : f <= 20 ? 25 : 40);
     expect(r.slamPct).toBeGreaterThan(r.avgHitPct); // the telegraphed slam is the big hit
     if (f % 20 === 0) expect(r.mods).toBe("fast+stone");

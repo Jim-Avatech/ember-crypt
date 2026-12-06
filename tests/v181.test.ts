@@ -1,5 +1,6 @@
 // v1.8.1: the Sanctum of the Four (past Act V's boss), Kharos the big boss summoned with the four artifacts, and the
 // Endless Tower: a camp portal, floors that climb forever, a run that ends when its 5-minute camp portal closes.
+import { bossDmgMul } from "../src/balance";
 import { describe, expect, it } from "vitest";
 import { ARTIFACTS, MAX_FLOOR, SANCTUM_FLOOR, TOWER_MLVL0, actOf, hasWaypoint, isSanctum, isTower, levelInAct, mlvlOf, towerFloor, towerLevel, whereLabel } from "../src/data/acts";
 import { MONSTERS } from "../src/data/monsters";
@@ -117,7 +118,7 @@ describe("v1.8.1 the altar and Kharos", () => {
     // damage: set per floor (Act V's last boss share x BIG_BOSS_HIT), independent of the hero
     const avg = (b.dmgMin + b.dmgMax) / 2;
     expect(avg).toBeCloseTo(bossHitShare(SANCTUM_FLOOR) * heroLifeRef(SANCTUM_FLOOR), -1);
-    expect(bossHitShare(SANCTUM_FLOOR)).toBeCloseTo(0.38 * curveDmg(SANCTUM_FLOOR) * BIG_BOSS_HIT, 5);
+    expect(bossHitShare(SANCTUM_FLOOR)).toBeCloseTo(0.38 * curveDmg(SANCTUM_FLOOR) * bossDmgMul(mlvlOf(SANCTUM_FLOOR)) * BIG_BOSS_HIT, 5); // v1.55: x bossDmgMul
     const g2 = new Game(events, null, 9);
     g2.player.level = 1;
     allFour(g2);
@@ -176,7 +177,7 @@ describe("v1.8.1 the Endless Tower", () => {
     expect(mlvlOf(towerFloor(1))).toBe(TOWER_MLVL0);
     expect(mlvlOf(towerFloor(51))).toBe(TOWER_MLVL0 + 50);
     expect(curveHp(towerFloor(10)) / curveHp(towerFloor(9))).toBeCloseTo(TOWER_HP_GROWTH);
-    expect(curveDmg(towerFloor(10)) / curveDmg(towerFloor(9))).toBeCloseTo(TOWER_DMG_GROWTH);
+    expect(curveDmg(towerFloor(10)) / curveDmg(towerFloor(9))).toBeCloseTo(TOWER_DMG_GROWTH); // v1.55: 1 (flat)
     const life = (n: number) => {
       const g = new Game(events, null, 4);
       g.startFloor(towerFloor(n));
@@ -189,8 +190,10 @@ describe("v1.8.1 the Endless Tower", () => {
     const boss = (n: number) => bossHitShare(towerFloor(n)) * heroLifeRef(towerFloor(n));
     // the level-boss share cycles 30%→35% every 19 floors (like an act), so a floor can dip a little; a cycle later it is always higher
     for (let n = 2; n <= 100; n++) expect(boss(n)).toBeGreaterThan(boss(n - 1) * 0.85);
-    for (let n = 20; n <= 100; n++) expect(boss(n)).toBeGreaterThan(boss(n - 19) * 1.3);
-    expect(boss(40)).toBeGreaterThan(boss(1) * 2);
+    // v1.55: boss and monster hits stop growing at monster level BAL.dmgMlCap (a level 99 hero has no more life to give);
+    // the tower scales life only after that, so a cycle later the boss hit is the same (within the 30%→35% share cycle)
+    for (let n = 30; n <= 100; n++) expect(boss(n)).toBeLessThan(boss(n - 19) * 1.25);
+    expect(boss(40)).toBeGreaterThan(boss(1) * 1.2);
     expect(gameSrc).toMatch(/TOWER_MF_PER_FLOOR \* towerLevel\(this\.floor\)/);
   });
   it("a camp portal opened in the tower lasts TOWER_PORTAL_MS (5 min); go back up while it's open", () => {

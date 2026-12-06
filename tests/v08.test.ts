@@ -90,7 +90,7 @@ describe("acts", () => {
         while (p.xp >= xpForLevel(p.level + 1)) p.level++;
       }
       expect(p.level - mlvlOf(f)).toBeGreaterThanOrEqual(-1);
-      expect(p.level - mlvlOf(f)).toBeLessThanOrEqual(8);
+      expect(p.level - mlvlOf(f)).toBeLessThanOrEqual(9); // v1.55: elites give more XP and there are more champion packs (was 8)
       if (isFinalLevel(f)) ends.push(p.level);
     }
     const gains = ends.map((l, i) => l - (i ? ends[i - 1] : 1));

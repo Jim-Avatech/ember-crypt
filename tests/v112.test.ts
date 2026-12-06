@@ -2,6 +2,7 @@
 // Generic rules for every class: monster life, monster damage (elites build on it), boss hits, all from the floor.
 import { describe, expect, it } from "vitest";
 import { mlvlOf } from "../src/data/acts";
+import { BAL, bossDmgMul } from "../src/balance";
 import { SANCTUM_FLOOR, towerFloor } from "../src/data/acts";
 import { GAME_VERSION, PATCH_NOTES } from "../src/data/patchNotes";
 import type { HeroClass } from "../src/data/skills";
@@ -45,7 +46,7 @@ describe("the start (v1.12 halved v1.7.3's; v1.14 raised it 10%: life 0.44, dama
     expect(bossEase(1) / OLD.ease(1)).toBeCloseTo(0.35 / 0.45, 5);
     // a strong unique's hit = monster damage x elite multiplier: 55% of v1.7.3's on floor 1
     expect((curveDmg(1) * eliteDmgMul(2, true, 1)) / (OLD.dmg(1) * eliteDmgMul(2, true, 1))).toBeCloseTo(0.55, 5);
-    expect(ELITE_DMG_EARLY).toEqual({ unique: 1.2, champion: 1.1, strong: 1.15 });
+    expect(ELITE_DMG_EARLY).toEqual(BAL.eliteDmg.early); // v1.55: 1.1 / 1.0 / 1.1 (were 1.2 / 1.1 / 1.15)
   });
   it("all of Act I is eased: the boss share stays flat at half through floor 20", () => {
     for (let f = 1; f <= 20; f++) expect(bossEase(f)).toBe(BOSS_EASE0);
@@ -108,27 +109,28 @@ describe("the benchmark is exactly what it was: floor 60, Act IV, Act V, the San
       expect(eliteDmgMul(1, false, f)).toBeCloseTo(ELITE_DMG_OLD.champion);
       expect(slamWarn(f)).toBeCloseTo(0.8);
     }
-    expect(bossHitShare(60)).toBeCloseTo(0.38);
-    expect(bossHitShare(80)).toBeCloseTo(0.38);
-    expect(bossHitShare(61)).toBeCloseTo(0.3);
+    // v1.55: the benchmark share is now scaled by bossDmgMul(monster level): bosses always land, so each hit is a bit smaller
+    expect(bossHitShare(60)).toBeCloseTo(0.38 * bossDmgMul(mlvlOf(60)));
+    expect(bossHitShare(80)).toBeCloseTo(0.38 * bossDmgMul(mlvlOf(80)));
+    expect(bossHitShare(61)).toBeCloseTo(0.3 * bossDmgMul(mlvlOf(61)));
   });
   it("Act V, the Sanctum and the Tower: multipliers unchanged", () => {
     expect(ACT5_HP).toEqual([1.15, 1.35]);
-    expect(ACT5_DMG).toEqual([1.1, 1.25]);
+    expect(ACT5_DMG).toEqual([1, 1]); // v1.55: Act V no longer adds damage (it adds life); the hit curve is dmgBend
     expect(curveHp(81)).toBeCloseTo(1.15);
     expect(curveHp(100)).toBeCloseTo(1.35);
-    expect(curveDmg(81)).toBeCloseTo(1.1);
-    expect(curveDmg(100)).toBeCloseTo(1.25);
+    expect(curveDmg(81)).toBeCloseTo(1);
+    expect(curveDmg(100)).toBeCloseTo(1);
     expect(curveHp(SANCTUM_FLOOR)).toBeCloseTo(1.35);
     expect(TOWER_HP_GROWTH).toBe(1.04);
-    expect(TOWER_DMG_GROWTH).toBe(1.025);
+    expect(TOWER_DMG_GROWTH).toBe(1); // v1.55: tower damage is flat (life-only ramp)
     for (const n of [1, 10, 50]) {
       expect(curveHp(towerFloor(n))).toBeCloseTo(1.35 * 1.04 ** n);
-      expect(curveDmg(towerFloor(n))).toBeCloseTo(1.25 * 1.025 ** n);
+      expect(curveDmg(towerFloor(n))).toBeCloseTo(1);
       expect(curveHp(towerFloor(n))).toBeCloseTo(postHp(towerFloor(n)));
       expect(curveDmg(towerFloor(n))).toBeCloseTo(postDmg(towerFloor(n)));
     }
-    expect(bossHitShare(SANCTUM_FLOOR)).toBeCloseTo(0.38 * 1.25 * BIG_BOSS_HIT);
+    expect(bossHitShare(SANCTUM_FLOOR)).toBeCloseTo(0.38 * bossDmgMul(mlvlOf(SANCTUM_FLOOR)) * BIG_BOSS_HIT);
   });
 });
 

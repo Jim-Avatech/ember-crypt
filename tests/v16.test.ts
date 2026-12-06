@@ -1,5 +1,6 @@
 // v1.6: the Diablo II Sorceress: class, three spell trees, spells through the real game loop, items and drops,
 // buffs, Spell DPS, the dummy, saves, respec and crafting.
+import { armorReduction } from "../src/balance";
 import { describe, expect, it } from "vitest";
 import { craftAffix, skillPoolFor } from "../src/data/affixes";
 import { BASE_BY_ID, CLASS_DROP_WEIGHTS, ITEM_BASES, type Item, dropWeight, makeItem } from "../src/data/items";
@@ -320,8 +321,10 @@ describe("v1.6 buffs and defences", () => {
     p.mana = 1000;
     g.hurtPlayer({ ar: 0, mlvl: 1, dmgMin: 100, dmgMax: 100, elem: "phys", big: false }, g.derived(), false, "area");
     const share = (20 + 5 * 4) / 100;
-    expect(1000 - p.hp).toBeCloseTo(Math.round(100 * (1 - share)), -1);
-    expect(p.mana).toBeLessThan(1000 - 100 * share * 1.4);
+    // v1.55: defense absorbs its share of the physical hit first, then the shield takes its share of what is left
+    const left = 100 * (1 - armorReduction(g.derived().def, 1));
+    expect(Math.abs(1000 - p.hp - left * (1 - share))).toBeLessThan(1.5);
+    expect(p.mana).toBeLessThan(1000 - left * share * 1.4);
   });
   it("Frozen Armor freezes a melee attacker", () => {
     const g = sorc(30, { frozen_armor: 5 });

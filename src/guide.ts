@@ -62,7 +62,8 @@ function levelsHtml(): string {
   const head = (bs: ItemBase[]) => `<tr><th>ilvl</th>${bs.map((b) => `<th>${esc(b.name)}</th>`).join("")}</tr>`;
   const wrows = LEVELS.map((L) => `<tr><td>${L}</td>${weapons.map((b) => { const [lo, hi] = baseDamage(b, L); return `<td>${lo}–${hi}</td>`; }).join("")}</tr>`).join("");
   const arows = LEVELS.map((L) => `<tr><td>${L}</td>${armor.map((b) => `<td>${baseDefense(b, L)}${b.kind === "belt" ? ` <small>+${beltSlotsOf(makeItem("belt", L))}♥</small>` : ""}</td>`).join("")}</tr>`).join("");
-  return `<p class="gnote">White (normal) item numbers. Enhanced Damage / Defense and +min/+max affixes add to these. Items drop at the monster's level (boss +2).</p>
+  return `<p class="gnote">Defense absorbs a share of the physical damage of every hit that lands. It never makes enemies miss you. It works on a curve: each extra point helps a little less, the share is higher against weaker (lower-level) enemies, and no amount of defense makes you immune (the most it can absorb is 75%). Fire, cold, lightning and poison are cut by resistances, not defense.</p>
+  <p class="gnote">White (normal) item numbers. Enhanced Damage / Defense and +min/+max affixes add to these. Items drop at the monster's level (boss +2).</p>
     <h4>Weapon damage</h4><div class="gtable"><table>${head(weapons)}${wrows}</table></div>
     <h4>Defense</h4><div class="gtable"><table>${head(armor)}${arows}</table></div>`;
 }

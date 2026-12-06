@@ -442,6 +442,8 @@ describe("v1.39 every Berserker skill works in town and in a dungeon", () => {
 describe("v1.39 the other classes are unchanged", () => {
   it("a fixed-random play-through of Barbarian, Amazon, Sorceress and Wizard matches the v1.50 snapshot", () => {
     const now = snapshot();
+    // v1.55 adds one derived stat (armorPct, the share of physical damage defense absorbs); nothing else about the five heroes moves
+    for (const x of now as { derived?: { armorPct?: number } }[]) if (x.derived) delete x.derived.armorPct;
     expect(now).toEqual(base);
     // v1.50 lower requirements: only the Amazon's defense changes vs v1.44 (23 → 105; she can now wear the chest).
     const vs144 = JSON.parse(JSON.stringify(now));

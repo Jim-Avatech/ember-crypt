@@ -71,7 +71,7 @@ describe("v1.8 Act V: Rimefrost Citadel", () => {
     expect(curveDmg(80)).toBe(1);
     expect(curveHp(81)).toBeCloseTo(ACT5_HP[0]);
     expect(curveHp(100)).toBeCloseTo(ACT5_HP[1]);
-    expect(curveDmg(81)).toBeCloseTo(ACT5_DMG[0]);
+    expect(curveDmg(81)).toBeCloseTo(ACT5_DMG[0]); // v1.55: [1, 1] (Act V adds life; the hit grows through dmgBend)
     expect(curveDmg(100)).toBeCloseTo(ACT5_DMG[1]);
     const iv = survey([61, 65, 70, 75, 79]);
     const v = survey([81, 85, 90, 95, 99]);
@@ -80,11 +80,12 @@ describe("v1.8 Act V: Rimefrost Citadel", () => {
     expect(v.count).toBeGreaterThan(iv.count * 1.15);
     expect(v.life).toBeGreaterThan(iv.life * 2.3);
     expect(v.life).toBeLessThan(iv.life * 4);
-    expect(v.dmg).toBeGreaterThan(iv.dmg * 1.9);
-    expect(v.dmg).toBeLessThan(iv.dmg * 2.8);
+    // v1.55: Act V no longer multiplies damage (x1.1-1.25 is gone) and the curve is bent, so hits climb with monster level only
+    expect(v.dmg).toBeGreaterThan(iv.dmg * 1.05);
+    expect(v.dmg).toBeLessThan(iv.dmg * 2.2);
     const bossHit = (f: number) => bossHitShare(f) * heroLifeRef(f);
-    expect(bossHit(81)).toBeGreaterThan(bossHit(61) * 1.4); // like every act, the share restarts on level 1
-    expect(bossHit(100)).toBeGreaterThan(bossHit(80) * 1.3);
+    expect(bossHit(81)).toBeGreaterThan(bossHit(61) * 1.15); // v1.55: was 1.4 // like every act, the share restarts on level 1
+    expect(bossHit(100)).toBeGreaterThan(bossHit(80) * 1.05); // v1.55: was 1.3 (damage is bent and capped at monster level 89)
   });
   it("boss damage is still fixed per floor (independent of the hero)", () => {
     for (const f of [81, 90, 100]) {

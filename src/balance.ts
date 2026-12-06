@@ -1,0 +1,77 @@
+/**
+ * v1.55 enemy durability (EC-17). One place for the numbers that decide how long enemies live and how hard they hit.
+ *
+ * Design targets (used in the balance sims only, never in the game's code): a well-geared hero's biggest normal hit
+ * and any 1 s burst stay around or below 30% of life, plain monsters die in about a second, uniques and bosses take
+ * noticeably longer. There is NO cap on a hit as a share of life: damage is shaped by the curve, the tiers and armor.
+ */
+export const BAL = {
+  /**
+   * Single-target vs sweep (EC-17): a hero who puts points into hitting one thing hard has to beat the sweeping build
+   * on champions, uniques and bosses, while the sweep keeps its lead on plain packs. Savage Frenzy grows per stack;
+   * Hammer of the Ancients deals `hammerElite` times its damage to champions, uniques and bosses.
+   */
+  savageBase: 6,
+  savageGrow: 0.5,
+  hammerElite: 3,
+  /**
+   * Monster damage curve: a multiplier on every monster's damage by floor (linear between the points, flat after the
+   * last). It bends the old curve so a hit grows about as fast as a hero's life does, instead of ~8x faster.
+   */
+  dmgKnots: [[1, 0.75], [40, 0.75], [60, 0.7], [80, 0.68], [100, 0.66]] as [number, number][],
+  /** damage stops growing with monster level here (a level 99 hero has no more life to give); the tower is life-only past it */
+  dmgMlCap: 89,
+  /** champion / unique life (x a normal monster; was 2.5 / 4) */
+  champHp: 6,
+  uniqueHp: 11,
+  /** level boss / act boss life, on top of the old multipliers, by monster level (a boss of a fresh hero is gentler than one of a geared one) */
+  bossHpKnots: [[1, 1.3], [26, 1.8], [44, 2], [62, 2], [76, 2.3], [89, 2.5]] as [number, number][],
+  /** boss hit size by monster level (they now always land, so this is below 1) */
+  bossDmgKnots: [[1, 1], [26, 1.05], [44, 0.8], [62, 0.85], [76, 0.93], [89, 1]] as [number, number][],
+  /** elite damage multipliers (were champion 1.1-1.3, unique 1.2-1.5, Extra Strong 1.15-1.5) */
+  eliteDmg: { early: { unique: 1.1, champion: 1.0, strong: 1.1 }, late: { unique: 1.25, champion: 1.1, strong: 1.25 } },
+  /** a charger's charge hit (was x1.3) */
+  charge: 1.0,
+  /** seconds after you enter a floor in which nothing can start a charge */
+  graceS: 3.5,
+  /** exploder burst (was the monster's full damage) and each bolt of an act boss's fan (was 0.5-0.9 of a boss hit) */
+  exploder: 0.55,
+  fan: 0.7,
+  /** elite XP (was x3 champion, x5 unique) and drop chances (were 0.25 / 0.5) */
+  champXp: 6,
+  uniqueXp: 11,
+  /** added to the chance that a pack is a champion pack (was 0.06 + 0.004 x level in the act + 0.02 x act): a few more per floor */
+  champPackAdd: 0.05,
+  champDrop: 0.33,
+  uniqueDrop: 0.65,
+  /** armor: a share of physical damage from hits that land is absorbed. DR = armorMax x def / (def + armorK x monster level + armorBase) */
+  armorMax: 0.75,
+  armorK: 12,
+  armorBase: 100,
+};
+
+/** Share of a physical hit that armor absorbs (0 to armorMax, never more: diminishing returns, no immunity). */
+export const armorReduction = (def: number, mlvl: number): number => {
+  const d = Math.max(0, def);
+  return BAL.armorMax * d / (d + BAL.armorK * Math.max(1, mlvl) + BAL.armorBase);
+};
+
+/** Monster level a hero of this level meets on the floor that fits them (a full clear gives about 1.1 x monster level + 1.5). */
+export const matchedMlvl = (heroLevel: number) => Math.max(1, Math.round((heroLevel - 1.5) / 1.1));
+
+/** Damage multiplier of the curve at a floor. */
+const interp = (k: [number, number][], x: number): number => {
+  if (x <= k[0][0]) return k[0][1];
+  for (let i = 1; i < k.length; i++) {
+    if (x <= k[i][0]) {
+      const [x0, v0] = k[i - 1];
+      const [x1, v1] = k[i];
+      return v0 + ((v1 - v0) * (x - x0)) / (x1 - x0);
+    }
+  }
+  return k[k.length - 1][1];
+};
+export const dmgBend = (floor: number): number => interp(BAL.dmgKnots, floor);
+/** boss life multiplier and boss hit multiplier at a monster level */
+export const bossHpMul = (mlvl: number): number => interp(BAL.bossHpKnots, mlvl);
+export const bossDmgMul = (mlvl: number): number => interp(BAL.bossDmgKnots, mlvl);

@@ -39,10 +39,11 @@ it("drop rates (v0.9.2: items quartered vs v0.9, mix kept, gold and potions unch
   expect(nm.items / N).toBeLessThan(0.05);
   expect(nm.gold / N).toBeGreaterThan(0.18);
   expect(nm.potions / N).toBeGreaterThan(0.08);
-  expect(ch.items / (N / 4)).toBeGreaterThan(0.2);
-  expect(ch.items / (N / 4)).toBeLessThan(0.3);
-  expect(un.items / (N / 4)).toBeGreaterThan(0.45);
-  expect(un.items / (N / 4)).toBeLessThan(0.55);
+  // v1.55: champions and uniques are real fights now, so they drop more (0.33 / 0.65 items per kill, was 0.25 / 0.5)
+  expect(ch.items / (N / 4)).toBeGreaterThan(0.29);
+  expect(ch.items / (N / 4)).toBeLessThan(0.37);
+  expect(un.items / (N / 4)).toBeGreaterThan(0.58);
+  expect(un.items / (N / 4)).toBeLessThan(0.72);
   expect(un.normal).toBe(0); // a unique's item is always magic or better
   // the normal/magic/rare mix of a normal monster's drops is unchanged (36/51/13 before)
   expect(Math.abs(nm.normal / nm.items - 0.364)).toBeLessThan(0.04);

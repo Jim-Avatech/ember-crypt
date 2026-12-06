@@ -493,7 +493,7 @@ export const SKILLS: SkillDef[] = [
     id: "taunt", name: "Taunt", tab: "warcries", reqLvl: 6, row: 1, col: 0, glyph: "☄", prereq: ["howl"], implemented: true,
     blurb: "Enrage the nearest monster: it comes straight for you, but hits weaker and less often.",
     mana: () => 3,
-    effect: (l) => `Target deals ${tauntDmg(l)}% less damage and has ${tauntDmg(l)}% less attack rating for ${tauntDur(l)}s`,
+    effect: (l) => `Target deals ${tauntDmg(l)}% less damage for ${tauntDur(l)}s`,
   }),
   S({
     id: "shout", name: "Shout", tab: "warcries", reqLvl: 6, row: 1, col: 1, glyph: "◈", prereq: ["howl"], implemented: true,

@@ -3,6 +3,7 @@
 // the early curve is lower, and everything is back to parity at floor 60.
 import { describe, expect, it } from "vitest";
 import { mlvlOf } from "../src/data/acts";
+import { BAL, bossDmgMul } from "../src/balance";
 import { makeItem } from "../src/data/items";
 import { GAME_VERSION, PATCH_NOTES } from "../src/data/patchNotes";
 import type { HeroClass } from "../src/data/skills";
@@ -122,7 +123,7 @@ describe("v1.7.3 generic rules", () => {
       };
       expect(dmg("barbarian", 1)).toEqual(dmg("sorceress", 40));
     }
-    expect(bossHitShare(60)).toBeCloseTo(0.38);
+    expect(bossHitShare(60)).toBeCloseTo(0.38 * bossDmgMul(mlvlOf(60))); // v1.55: boss hits follow bossDmgKnots (they always land now)
     expect(heroLifeRef(60)).toBeCloseTo(heroLifeOld(60));
     expect(bossEase(60)).toBe(1);
     expect(bossEase(1)).toBe(BOSS_EASE0);
@@ -133,14 +134,17 @@ describe("v1.7.3 generic rules", () => {
     expect(heroLifeTyp(1)).toBeLessThan(heroLifeOld(1));
     expect(bossEase(40) * heroLifeRef(40) / heroLifeOld(40)).toBeGreaterThan(0.45); // v1.12: was 0.5 (a steeper climb from a lower start; 0.47 today)
     expect(bossEase(60) * heroLifeRef(60)).toBeCloseTo(heroLifeOld(60));
-    expect(eliteDmgMul(2, true, 60)).toBeCloseTo(2.25);
-    expect(eliteDmgMul(1, false, 60)).toBeCloseTo(1.3);
-    expect(eliteDmgMul(2, true, 80)).toBeCloseTo(2.25);
+    // v1.55: the late elite multipliers (were 1.5 x 1.5 = 2.25 and 1.3) are BAL.eliteDmg.late
+    const late = BAL.eliteDmg.late;
+    expect(eliteDmgMul(2, true, 60)).toBeCloseTo(late.unique * late.strong);
+    expect(eliteDmgMul(1, false, 60)).toBeCloseTo(late.champion);
+    expect(eliteDmgMul(2, true, 80)).toBeCloseTo(late.unique * late.strong);
+    expect(late.unique * late.strong).toBeLessThan(2.25);
   });
   it("elites start softer: a strong unique is under 1.5x a normal monster on floor 1, and it only goes up", () => {
     expect(eliteDmgMul(2, true, 1)).toBeLessThan(1.5);
-    expect(eliteDmgMul(2, false, 1)).toBeCloseTo(1.2);
-    expect(eliteDmgMul(1, false, 1)).toBeCloseTo(1.1);
+    expect(eliteDmgMul(2, false, 1)).toBeCloseTo(BAL.eliteDmg.early.unique); // v1.55: 1.1 (was 1.2)
+    expect(eliteDmgMul(1, false, 1)).toBeCloseTo(BAL.eliteDmg.early.champion); // v1.55: 1.0 (was 1.1)
     for (let f = 2; f <= 60; f++) expect(eliteDmgMul(2, true, f)).toBeGreaterThan(eliteDmgMul(2, true, f - 1));
   });
   it("telegraphs: slam warning 1.5 s on floor 1 (was ≈1 s) easing to 0.8 s; wind-up +40% early; bolt fan 0.5x early", () => {
@@ -149,8 +153,8 @@ describe("v1.7.3 generic rules", () => {
     for (let f = 1; f <= 20; f++) expect(slamWarn(f)).toBeGreaterThan(1.25);
     expect(bossWindupMul(1)).toBeCloseTo(1.4);
     expect(bossWindupMul(CURVE_END)).toBe(1);
-    expect(finalBoltMul(1)).toBeCloseTo(0.5);
-    expect(finalBoltMul(CURVE_END)).toBeCloseTo(0.9);
+    expect(finalBoltMul(1)).toBeCloseTo(0.5 * BAL.fan); // v1.55: each bolt of the fan is x BAL.fan
+    expect(finalBoltMul(CURVE_END)).toBeCloseTo(0.9 * BAL.fan);
     expect(floorTaper(30, 1, 60)).toBeCloseTo(29 / 59);
   });
   it("the slam warning really uses slamWarn and the shared rules have no class key", () => {

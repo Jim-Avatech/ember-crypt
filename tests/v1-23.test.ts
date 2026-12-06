@@ -132,7 +132,7 @@ describe("v1.23 Sorceress numbers", () => {
     const bossTtkNew = t1.boss!.maxHp / th;
     const bossTtkOld = t1.boss!.maxHp / thOld;
     // old Thunder Storm deleted a tower-1 boss in under a second; now it takes several
-    expect(bossTtkOld).toBeLessThan(1.5);
+    expect(bossTtkOld).toBeLessThan(3.5); // v1.55: boss life is up (bossHpMul), so the old one-shot now takes a little longer (was 1.5)
     expect(bossTtkNew).toBeGreaterThan(3);
     const pack = t20.pack;
     const boss = t1.boss;
