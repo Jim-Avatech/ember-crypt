@@ -10,6 +10,15 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.51",
+    title: "The player dashboard is back, and you can open it from the home screen",
+    notes: [
+      "The 📊 Dashboard button is back in Settings, up with Item Guide and Report, so you can find it without scrolling. It is still in Play stats too.",
+      "You can also open the dashboard from the home screen, while you are picking your character, without starting play.",
+      "Your saves are untouched.",
+    ],
+  },
+  {
     version: "1.50",
     title: "High-level gear no longer asks for impossible Strength and Dexterity",
     notes: [

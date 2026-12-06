@@ -14,11 +14,12 @@ import guideSrc from "../src/guide.ts?raw";
 const events: GameEvents = { sound() {}, toast() {}, changed() {}, died() {}, levelUp() {}, shake() {} };
 
 describe("v1.50 release", () => {
-  it("version, patch note on top, cache v87, save version unchanged (7)", () => {
-    expect(GAME_VERSION).toBe("1.50");
-    expect(PATCH_NOTES[0].version).toBe("1.50");
-    expect(PATCH_NOTES[0].title).toMatch(/strength|dexterity|gear/i);
-    const txt = PATCH_NOTES[0].notes.join(" ");
+  it("version, patch note, cache v87+, save version unchanged (7)", () => {
+    expect(GAME_VERSION >= "1.50").toBe(true);
+    const note = PATCH_NOTES.find((n) => n.version === "1.50")!;
+    expect(note).toBeTruthy();
+    expect(note.title).toMatch(/strength|dexterity|gear/i);
+    const txt = note.notes.join(" ");
     expect(txt).toMatch(/180/);
     expect(txt).toMatch(/95/);
     expect(txt).toMatch(/79/);
