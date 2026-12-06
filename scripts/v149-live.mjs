@@ -106,7 +106,9 @@ for (const [engine, ename] of [[chromium, "chromium"], [webkit, "webkit"]]) {
     const levels = [];
     const reqs = [];
     for (let i = 0; i < Math.min(n, 8); i++) {
-      await items.nth(i).click();
+      const box = await items.nth(i).boundingBox();
+      if (!box) continue;
+      await page.mouse.click(box.x + box.width / 2, box.y + Math.min(8, box.height / 2));
       await page.waitForTimeout(250);
       const txt = await page.locator("#panel").innerText();
       const il = txt.match(/Item level\s+(\d+)/i);
