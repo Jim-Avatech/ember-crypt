@@ -419,6 +419,10 @@ export interface Monster {
   cd: number;
   /** seconds of charge left, and its direction */
   charging: number;
+  /** v1.56: seconds of charge wind-up left; the charge then rushes the tile the hero stood on (cwTx, cwTy) */
+  cw: number;
+  cwTx: number;
+  cwTy: number;
   cdx: number;
   cdy: number;
   /** next special (final bosses) */
@@ -2165,7 +2169,7 @@ export class Game {
       ar: scaleAR(def.ar, mlvl), defense: scaleDef(def.def, mlvl), xp: Math.max(1, Math.round(scaleXp(def.xp, mlvl) * actDef(Math.max(1, this.floor)).reward * XP_RATE)),
       state: "idle", atkT: 0, windT: 0, stunT: 0, fearT: 0, kx: 0, ky: 0, flash: 0, fx: 0, fy: 1,
       walkPhase: Math.random() * 6, pack, homeX: x, homeY: y, wanderT: Math.random() * 3, wx: x, wy: y,
-      deadT: 0, searched: false, lastHurt: -99, cd: rand(0.5, 2), charging: 0, cdx: 0, cdy: 0, spIdx: 0, fuse: -1, minion: false, elite: 0, mods: [],
+      deadT: 0, searched: false, lastHurt: -99, cd: rand(0.5, 2), charging: 0, cw: 0, cwTx: 0, cwTy: 0, cdx: 0, cdy: 0, spIdx: 0, fuse: -1, minion: false, elite: 0, mods: [],
       flee: null, taunt: { t: 0, pct: 0 }, bcry: { t: 0, def: 0, dmg: 0 },
     };
     this.monsters.push(m);
@@ -5750,6 +5754,7 @@ export class Game {
       if (m.stunT > 0) {
         m.stunT -= dt;
         if (m.state === "attack") m.state = "chase";
+        if (m.cw > 0) m.cw = 0; // v1.56: a stun breaks the charge wind-up (the rush itself is unchanged)
         continue;
       }
       const dx = p.x - m.x;
@@ -5789,6 +5794,7 @@ export class Game {
           m.walkPhase += mdt * m.def.speed * 4;
         }
         if (m.state === "attack") m.state = "chase";
+        if (m.cw > 0) m.cw = 0; // v1.56: fear breaks the charge wind-up
         if (m.fearT <= 0) m.flee = null;
         continue;
       }
@@ -5898,6 +5904,12 @@ export class Game {
         m.fuse -= mdt;
         m.flash = 0.6 + 0.4 * Math.sin(this.time * 40);
         if (m.fuse <= 0) this.explode(m);
+        continue;
+      }
+      // v1.56: wind-up before a charge — stand, telegraph, then rush the locked mark (hit is still BAL.charge)
+      if (m.cw > 0) {
+        m.cw -= mdt;
+        if (m.cw <= 0) this.launchCharge(m);
         continue;
       }
       // charging (chargers and some final bosses)
@@ -6220,14 +6232,32 @@ export class Game {
     this.events.sound("explode");
   }
 
+  /** v1.56: every charging monster (chargers and bosses that charge) winds up first, then rushes the locked mark. */
   private startCharge(m: Monster, dx: number, dy: number, dist: number) {
+    const d = Math.max(0.01, dist);
+    m.cdx = dx / d;
+    m.cdy = dy / d;
+    m.fx = m.cdx;
+    m.fy = m.cdy;
+    if (m.cw > 0 || m.charging > 0) return;
+    m.cw = BAL.chargeWindS;
+    m.cwTx = this.player.x;
+    m.cwTy = this.player.y;
+    m.cd = m.def.rank === "final" ? 3 : 4;
+    this.events.sound("charge");
+  }
+
+  /** Rush the tile the hero stood on when the wind-up began. Charge duration and speed are the same as before. */
+  private launchCharge(m: Monster) {
+    const dx = m.cwTx - m.x;
+    const dy = m.cwTy - m.y;
+    const dist = Math.max(0.01, Math.hypot(dx, dy));
     m.cdx = dx / dist;
     m.cdy = dy / dist;
     m.fx = m.cdx;
     m.fy = m.cdy;
     m.charging = Math.min(1.1, dist / (m.def.speed * (m.def.rank === "final" ? 4 : 3.2)) + 0.25);
-    m.cd = m.def.rank === "final" ? 3 : 4;
-    this.events.sound("charge");
+    m.cw = 0;
   }
 
   /**

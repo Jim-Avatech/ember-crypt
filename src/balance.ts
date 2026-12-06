@@ -34,6 +34,8 @@ export const BAL = {
   charge: 1.0,
   /** seconds after you enter a floor in which nothing can start a charge */
   graceS: 3.5,
+  /** v1.56: seconds a charging monster rears up and marks the spot you stood on before it rushes that spot. Damage and grace are unchanged. */
+  chargeWindS: 0.8,
   /** exploder burst (was the monster's full damage) and each bolt of an act boss's fan (was 0.5-0.9 of a boss hit) */
   exploder: 0.55,
   fan: 0.7,
