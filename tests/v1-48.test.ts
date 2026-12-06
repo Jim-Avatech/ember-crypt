@@ -10,10 +10,11 @@ const events: GameEvents = { sound() {}, toast() {}, changed() {}, died() {}, le
 
 describe("v1.48 release", () => {
   it("version, patch note on top, cache v85, save version unchanged (7)", () => {
-    expect(GAME_VERSION).toBe("1.48");
-    expect(PATCH_NOTES[0].version).toBe("1.48");
-    expect(PATCH_NOTES[0].title).toMatch(/respec|confirm/i);
-    const txt = PATCH_NOTES[0].notes.join(" ");
+    expect(GAME_VERSION >= "1.48").toBe(true);
+    const note = PATCH_NOTES.find((n) => n.version === "1.48")!;
+    expect(note).toBeTruthy();
+    expect(note.title).toMatch(/respec|confirm/i);
+    const txt = note.notes.join(" ");
     expect(txt).toMatch(/respec/i);
     expect(txt).toMatch(/confirm|pop-?up|modal|one tap/i);
     expect(txt).toMatch(/saves are untouched/i);

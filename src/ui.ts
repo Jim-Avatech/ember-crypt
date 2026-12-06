@@ -514,6 +514,7 @@ export class Ui {
     this.craftNew = null;
     this.hooks.click();
     this.viewAlt = false;
+    if (tab === "shop") this.game().ensureVendorStock();
     this.openTab = tab;
     this.confirmReset = false;
     this.sel = null;

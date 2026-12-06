@@ -10,6 +10,15 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.49",
+    title: "Hilde's wares stay within five levels of you",
+    notes: [
+      "Items Hilde sells are never more than five levels above you. That cap applies to both required level and item level, so the affixes (including +to skills) stay in the same range.",
+      "Her stock refreshes when you level up. This is the same for every class. Buy-back is still the items you sold.",
+      "Your saves are untouched.",
+    ],
+  },
+  {
     version: "1.48",
     title: "Skill and attribute respecs no longer ask you to confirm",
     notes: [

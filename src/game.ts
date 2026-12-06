@@ -828,6 +828,12 @@ export const BASE_POTS = 4;
 export const SPELL_LEECH_PCT = 20;
 export const VENDOR_W = 10;
 export const VENDOR_H = 10; // v1.0: room for bows, a spear and arrows
+/** v1.49: generated merchant items are never more than this many levels above the hero. */
+export const VENDOR_LEVEL_SLACK = 5;
+/** Highest item level a merchant may generate for this character. Affixes and the v1.44 +skill unlock gate use this ilvl. */
+export const vendorMaxIlvl = (charLevel: number) => Math.max(1, Math.floor(charLevel)) + VENDOR_LEVEL_SLACK;
+/** Highest required level a generated merchant item may have (the same cap as vendorMaxIlvl). */
+export const vendorMaxReq = (charLevel: number) => vendorMaxIlvl(charLevel);
 export const BASE_STATS: Stats = { str: 30, dex: 20, vit: 25, ene: 10 };
 /** v1.0: per-class starting attributes and life/mana growth (D2 numbers) */
 /** mana (and, v1.34, the +mana part of a class resource) fills in this many seconds at 1× regen */
@@ -1379,6 +1385,8 @@ export class Game {
   inTown = true;
   maxFloor = 1;
   vendorStock: BagEntry[] = [];
+  /** character level the current vendorStock was rolled for (v1.49: restock when you level up) */
+  vendorStockLevel = 0;
   private prevAttack = false;
   /** v1.2: ⚔ was pressed and hasn't started an action yet (a press during another action still counts) */
   private atkPressPending = false;
@@ -1815,17 +1823,23 @@ export class Game {
     this.events.changed();
   }
 
-  /** Vendor goods: basics plus a few random pieces near the deepest level reached. */
+  /**
+   * Vendor goods: basics plus a few magic pieces near your character level (v1.49).
+   * Item level and required level are both capped at character level + VENDOR_LEVEL_SLACK, so affixes
+   * (including the v1.44 +skill unlock gate) stay in that range. Buy-back is your own sold items, unchanged.
+   */
   restock() {
     const stock: BagEntry[] = [];
-    const rng = new Rng(this.seed + this.maxFloor * 31 + Math.floor(this.time * 7));
+    const level = Math.max(1, this.player.level);
+    const cap = vendorMaxIlvl(level);
+    const rng = new Rng(this.seed + this.maxFloor * 31 + level * 101 + Math.floor(this.time * 7));
     const r = () => rng.next();
-    const lvl = Math.max(1, Math.round(mlvlOf(this.maxFloor) * 1.4));
+    const ilvl = (lo: number, span: number) => Math.max(1, Math.min(cap, lo + Math.floor(r() * span)));
     const add = (it: Item) => addItem(stock, it, VENDOR_W, VENDOR_H);
     add(makeItem("hp_potion"));
     if (this.usesMana()) add(makeItem("mp_potion"));
     // plain gear of every class near your level
-    for (const id of ["sword", "axe", "mace", "great_sword", "quarterstaff", "throwing_knife", "throwing_axe", "javelin", "spear", "short_bow", "long_bow", "arrows", "armor", "helm", "shield", "gloves", "boots", "belt"]) add(makeItem(id, Math.max(1, lvl - 1 + Math.floor(r() * 3))));
+    for (const id of ["sword", "axe", "mace", "great_sword", "quarterstaff", "throwing_knife", "throwing_axe", "javelin", "spear", "short_bow", "long_bow", "arrows", "armor", "helm", "shield", "gloves", "boots", "belt"]) add(makeItem(id, ilvl(level - 1, 3)));
     // a few magic pieces (Hilde never sells rares)
     const n = 2 + Math.floor(r() * 3);
     const pool = ITEM_BASES.filter((b) => b.weight > 0 && b.slot !== "quiver"); // arrows are never magic
@@ -1835,10 +1849,15 @@ export class Game {
     for (let i = 0, got = 0; i < n * 4 && got < n; i++) {
       const from = got === 0 && classPool.length ? classPool : pool;
       const b = from[Math.floor(r() * from.length)];
-      const it = enchant(makeItem(b.id, lvl + Math.floor(r() * 3)), "magic", r, this.player.cls);
+      const it = enchant(makeItem(b.id, ilvl(level, 3)), "magic", r, this.player.cls);
       if (it.q === "magic" && add(it)) got++;
     }
     this.vendorStock = stock;
+    this.vendorStockLevel = level;
+  }
+  /** v1.49: if the hero has leveled since the last restock, roll a new shop. */
+  ensureVendorStock() {
+    if (this.vendorStockLevel !== Math.max(1, this.player.level) || this.vendorStock.length === 0) this.restock();
   }
 
   /** `arrive: "exit"` (v1.13, coming up a return staircase) puts you on the level's down stairs instead of its entrance. */
@@ -5581,6 +5600,8 @@ export class Game {
       this.events.sound("levelup");
       this.m("level_up", { level: p.level, xp: p.xp, kills: p.kills, max_floor: this.maxFloor });
       this.metricSnapshot("level_up");
+      // v1.49: Hilde's stock follows your new level when you ding in camp
+      if (this.inTown) this.restock();
     }
     this.events.changed();
   }
