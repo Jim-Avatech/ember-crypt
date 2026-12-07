@@ -6,7 +6,7 @@ import {
   isBow, isThrowing, offBlocked, itemDamage, itemDefense, itemName, itemPrice, itemReqs, qualityOf, sellPrice,
 } from "./data/items";
 import type { SaveData } from "./game";
-import { CLASS_NAME, CLASS_SKILL_GATES, CLASS_TABS, MAX_SKILL_LVL, SKILLS, SKILL_BY_ID, skillUnlockLevel, modUnlockLevel, treeUnlockLevel, SKILL_SLOTS, type Tab, TAB_NAMES, isBasic, CLASS_STANCES, openStances } from "./data/skills";
+import { CLASS_NAME, CLASS_SKILL_GATES, CLASS_TABS, MAX_SKILL_LVL, SKILLS, SKILL_BY_ID, skillUnlockLevel, modUnlockLevel, treeUnlockLevel, SKILL_SLOTS, type Tab, TAB_NAMES, isBasic, CLASS_STANCES, openStances, skillBtnName } from "./data/skills";
 import { NO_DUAL_MSG, AMAZON_SPEED, BUYBACK_MAX, CLASS_DEF, fmtDps, RESPEC_FREE, respecCost, resourceRegenPerSec, SPELL_LEECH_PCT, type Game, type Stats, VENDOR_H, VENDOR_W, xpForLevel } from "./game";
 import { Input } from "./input";
 import { GRID_H, GRID_W, POT_STACK, STASH_H, STASH_TABS, STASH_W, overlapping, potQty, sizeOf, stashTabUnlockLevel } from "./inventory";
@@ -443,13 +443,15 @@ export class Ui {
       const id = p.slots[i];
       if (!id) {
         el.innerHTML = `<span class="plus">+</span>`;
+        el.removeAttribute("aria-label");
         el.classList.add("empty");
         el.classList.remove("nomana");
       } else {
         const s = SKILL_BY_ID[id];
         const left = cdLeft(id);
         const total = g.sorcCdLen[id] || s.cool || left || 1;
-        el.innerHTML = `<span class="g">${s.glyph}</span><span class="n">${esc(s.name)}</span>${left > 0 ? `<i class="cdcover" style="height:${Math.min(100, (left / total) * 100).toFixed(0)}%"></i><b class="cdnum">${left < 10 ? left.toFixed(1) : Math.ceil(left)}</b>` : ""}`;
+        el.innerHTML = `<span class="g">${s.glyph}</span><span class="n">${esc(skillBtnName(s))}</span>${left > 0 ? `<i class="cdcover" style="height:${Math.min(100, (left / total) * 100).toFixed(0)}%"></i><b class="cdnum">${left < 10 ? left.toFixed(1) : Math.ceil(left)}</b>` : ""}`;
+        el.setAttribute("aria-label", s.name);
         el.dataset.cd = left > 0 ? left.toFixed(1) : "";
         el.classList.remove("empty");
         el.classList.toggle("nomana", !canPay(id) || cool(id));

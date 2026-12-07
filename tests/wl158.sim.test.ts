@@ -1,5 +1,5 @@
-// v1.58 Wildlance balance (EC-17 rules): AoE trash dies in about a second; the single-target build clearly beats the
-// AoE build on uniques and bosses.
+// v1.59 Wildlance balance (EC-17 rules): AoE trash dies in about a second; 3 champions take ~2.5 s or more at L50/L70;
+// the single-target build clearly beats the AoE build on uniques and bosses.
 import { expect, it } from "vitest";
 import { ENV, type Scen } from "./ec17sim";
 import { WL_AOE, WL_ST, wlKillTime, type WlBuild } from "./wlSim";
@@ -20,7 +20,8 @@ it("Wildlance AoE vs single target", () => {
   for (const L of [50, 70, 99]) {
     const r = rows[L];
     if (!r) continue;
-    expect(r.aoe[0], `L${L} AoE trash about a second`).toBeLessThan(1.5);
+    expect(r.aoe[0], `L${L} AoE trash about a second`).toBeLessThan(1.15);
+    if (L === 50 || L === 70) expect(r.aoe[1], `L${L} AoE champ3 ~2.5 s or more`).toBeGreaterThanOrEqual(2.5);
     expect(r.st[0], `L${L} trash: AoE faster`).toBeGreaterThan(r.aoe[0] * 1.08);
     expect(r.aoe[2], `L${L} unique: single target clearly faster`).toBeGreaterThan(r.st[2] * 1.15);
     expect(r.aoe[3], `L${L} boss: single target clearly faster`).toBeGreaterThan(r.st[3] * 1.3);

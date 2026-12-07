@@ -10,6 +10,15 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.59",
+    title: "Wildlance AoE trim, shorter skill names on the buttons",
+    notes: [
+      "The Wildlance's pack skills (Sweep, Resonant Nova and Tempest) hit champions, uniques and bosses a little less hard, so a group of three champions takes about two and a half seconds. Trash still melts in about a second.",
+      "Long skill names on the three skill buttons are shortened so they fit (Tempest of Spears is Tempest, Hammer of the Ancients is Hammer, and so on). The full name is still in the tooltip and the skill tree.",
+      "Your saves are untouched.",
+    ],
+  },
+  {
     version: "1.58",
     title: "New class: the Wildlance",
     notes: [

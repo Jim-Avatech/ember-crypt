@@ -98,6 +98,8 @@ export const twinPct = (m: number) => Math.min(85, 55 + 2 * (L(m) - 1));
 export const TWIN_DELAY = 0.4;
 
 export const novaDmg = lin(70, 12);
+/** v1.59: Sweep, Resonant Nova / Mega Slam and Tempest deal this many times their damage to champions, uniques and bosses, so a pack of 3 champions takes about 2.5 s. Plain trash is unchanged. */
+export const aoeVsElite = () => BAL.wlAoeElite;
 export const NOVA_R = 3.2;
 export const fieldPct = (m: number) => 40 + 2 * (L(m) - 1);
 export const FIELD_R = 3;

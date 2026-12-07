@@ -74,12 +74,13 @@ function withRandom<T>(v: number, f: () => T): T {
 const lost = (m: Monster) => m.maxHp - m.hp;
 
 describe("v1.58 release", () => {
-  it("version, patch note, cache v95, save version unchanged (8)", () => {
-    expect(GAME_VERSION).toBe("1.58");
+  it("version, patch note, cache v95+, save version unchanged (8)", () => {
+    // v1.59 moved the top note and the cache on; the v1.58 note stays right under it
+    expect(Number(GAME_VERSION)).toBeGreaterThanOrEqual(1.58);
     const note = PATCH_NOTES.find((n) => n.version === "1.58")!;
     expect(note.notes.join(" ")).toMatch(/Wildlance/);
     expect(note.notes.join(" ")).toMatch(/Surge/);
-    expect(swSrc).toMatch(/ember-crypt-shell-v95/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v9[5-9]/);
     expect(SAVE_VERSION).toBe(8);
   });
 });

@@ -454,7 +454,7 @@ export function castWildlance(g: WlHost, id: string, s: SkillDef, lvl: number, d
       const extraT = g.modOn(id, "wl_tempest_linger") ? WL.lingerT(ml) : 0;
       const life = WL.TEMPEST_T + extraT;
       const total = Math.round(n * (life / WL.TEMPEST_T));
-      g.wlFx.push({ k: "tempest", x: p.x, y: p.y, t: 0, life, r: WL.TEMPEST_R * (1 + wide), elem, pct: WL.tempestDmg(lvl), mult: 1, status: 1, left: total, every: life / total, tick: 0 });
+      g.wlFx.push({ k: "tempest", x: p.x, y: p.y, t: 0, life, r: WL.TEMPEST_R * (1 + wide), elem, pct: WL.tempestDmg(lvl), mult: 1, status: 1, vsElite: WL.aoeVsElite(), left: total, every: life / total, tick: 0 });
       p.action = { type: "cry", t: 0, dur: 0.35 };
       g.floatAt(p.x, p.y - 0.5, "Tempest of Spears!", stanceColor(elem), 15);
       g.events.sound("shout");
@@ -516,7 +516,7 @@ function novaAt(g: WlHost, x: number, y: number, r: number, pct: number, mult: n
     g.spark(x + Math.cos(a) * r * 0.8, y + Math.sin(a) * r * 0.8, stanceColor(elem), 3);
   }
   g.events.sound("land");
-  for (const m of around(g, { x, y }, r)) wlHit(g, m, h, { pct, mult, sure: true, knock: 2, big: true, status, elem: elem === "all" ? "all" : undefined });
+  for (const m of around(g, { x, y }, r)) wlHit(g, m, h, { pct, mult, vsElite: WL.aoeVsElite(), sure: true, knock: 2, big: true, status, elem: elem === "all" ? "all" : undefined });
 }
 
 // ------------------------------------------------------------------ Basic swings (resolveMelee)
@@ -574,7 +574,7 @@ export function wlMelee(g: WlHost, skill: string, target: Monster | null, d: Der
       const dist = Math.hypot(dx, dy);
       if (dist > meleeHitDist(reach, m.def.radius, p.r)) continue;
       if (!(full || (dx * p.fx + dy * p.fy) / (dist || 1) > -0.1 || dist < m.def.radius + p.r + 0.1)) continue;
-      wlHit(g, m, h, { pct: WL.sweepDmg(lvl), ar: WL.sweepAR(lvl), mult, knock: 1.4 }, list);
+      wlHit(g, m, h, { pct: WL.sweepDmg(lvl), ar: WL.sweepAR(lvl), mult, vsElite: WL.aoeVsElite(), knock: 1.4 }, list);
     }
     if (g.modOn(skill, "wl_sweep_wake") && g.bzHitIdx === 0) {
       const off = full ? 0 : reach * 0.55;
@@ -709,7 +709,7 @@ export function updateWildlance(g: WlHost, dt: number, d: Derived) {
           x = f.x + Math.cos(a) * rr;
           y = f.y + Math.sin(a) * rr;
         }
-        spawned.push({ k: "storm", x, y, t: 0, life: 0.28, r: WL.TEMPEST_HIT_R, elem: f.elem, pct: f.pct, mult: 1, status: 1 });
+        spawned.push({ k: "storm", x, y, t: 0, life: 0.28, r: WL.TEMPEST_HIT_R, elem: f.elem, pct: f.pct, mult: 1, status: 1, vsElite: f.vsElite });
       }
       continue;
     }

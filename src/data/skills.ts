@@ -773,6 +773,46 @@ SKILLS.splice(SKILLS.findIndex((s) => s.tab === "basic"), 0, ...SORC_SKILLS, ...
 
 export const SKILL_BY_ID: Record<string, SkillDef> = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
 
+/** v1.59: short name on the 60px HUD skill buttons when the full name is cut off at 852x393. Tooltips and the skill tree always use `name`. */
+export const SKILL_BTN_SHORT: Partial<Record<string, string>> = {
+  bzk_hammer: "Hammer",
+  bzk_wrath: "Wrath",
+  bzk_stomp: "Stomp",
+  wl_conv: "Convergence",
+  wl_tempest: "Tempest",
+  wl_ward: "Ward",
+  wl_nova: "Nova",
+  wl_lance: "Lance",
+  wl_skewer: "Skewer",
+  wl_mark: "Mark",
+  immolation_arrow: "Immolation",
+  exploding_arrow: "Exploding",
+  freezing_arrow: "Freezing",
+  guided_arrow: "Guided",
+  lightning_strike: "Lit Strike",
+  lightning_fury: "Lit Fury",
+  lightning_bolt: "Lit Bolt",
+  charged_strike: "Charged",
+  poison_javelin: "Poison Jav",
+  plague_javelin: "Plague Jav",
+  battle_command: "Command",
+  double_throw: "Dbl Throw",
+  double_swing: "Dbl Swing",
+  chain_lightning: "Chain Lit.",
+  wiz_chain: "Chain Lit.",
+  thunder_storm: "Thunder",
+  wiz_storm: "Thunder",
+  chilling_armor: "Chilling",
+  frozen_armor: "Frozen",
+};
+
+export function skillBtnName(s: SkillDef | string): string {
+  const id = typeof s === "string" ? s : s.id;
+  const name = typeof s === "string" ? (SKILL_BY_ID[id]?.name ?? id) : s.name;
+  return SKILL_BTN_SHORT[id] ?? name;
+}
+
+
 /** D2 rule: hard points in a skill are capped at 1 + (character level − the skill's required level), max 20. +skills from gear go on top. */
 export const skillCap = (charLevel: number, reqLvl: number) => Math.max(0, Math.min(MAX_SKILL_LVL, 1 + charLevel - reqLvl));
 

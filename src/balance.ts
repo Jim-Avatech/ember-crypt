@@ -17,6 +17,8 @@ export const BAL = {
   /** v1.58 Wildlance single-target picks: Spearfall and Skypiercer deal this many times their damage to champions, uniques and bosses */
   wlFallElite: 1.5,
   wlSkyElite: 1.15,
+  /** v1.59: the Wildlance AoE skills (Sweep, Resonant Nova / Mega Slam, Tempest) vs champions, uniques and bosses. Trash is unchanged. */
+  wlAoeElite: 0.74,
   /**
    * Monster damage curve: a multiplier on every monster's damage by floor (linear between the points, flat after the
    * last). It bends the old curve so a hit grows about as fast as a hero's life does, instead of ~8x faster.
