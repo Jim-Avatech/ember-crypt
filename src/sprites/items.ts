@@ -98,6 +98,33 @@ function paint(baseId: string, cs: number, cw?: number, ch?: number): HTMLCanvas
       break;
     }
     case "spear": {
+      if (id === "glaive_a" || id === "glaive_b") {
+        // sleek: a thin light shaft and a long single-edge blade (A long curve, B a slim hook)
+        const B = id === "glaive_b";
+        const x0 = W - 3.5 * u, y0 = H - 1.6 * u, x1 = 9 * u, y1 = 11 * u;
+        pb.part(M().capsule(x0, y0, x1, y1, 0.7 * u), hex("#b08a58"), { edge: true, pattern: (_x, y) => (y % 7 === 0 ? 0.9 : 1) });
+        part(M().capsule(W * 0.6, H * 0.6, W * 0.52, H * 0.5, 1.1 * u), hex("#5a3418"));
+        if (!B) {
+          part(M().poly([[1.4 * u, 0.8 * u], [x1 - 0.6 * u, y1 - 6.4 * u], [x1 + 1.6 * u, y1 - 1.8 * u], [x1 - 1.8 * u, y1 - 0.2 * u]]), STEEL);
+        } else {
+          part(M().poly([[2.2 * u, 2.0 * u], [x1 + 0.4 * u, y1 - 5.0 * u], [x1 + 2.8 * u, y1 - 1.6 * u], [x1 - 1.2 * u, y1 + 0.4 * u], [x1 - 0.2 * u, y1 - 4.2 * u]]), STEEL);
+          part(M().poly([[x1 + 2.2 * u, y1 - 2.0 * u], [x1 + 3.6 * u, y1 - 0.6 * u], [x1 + 1.2 * u, y1 - 0.4 * u]]), STEEL_D);
+        }
+        break;
+      }
+      if (id === "halberd_a" || id === "halberd_b") {
+        // heavy: a thick dark shaft, a big side axe and a rear beak (A long spike, B a broader head)
+        const B = id === "halberd_b";
+        const x0 = W - 3.2 * u, y0 = H - 1.4 * u, x1 = 10 * u, y1 = 13 * u;
+        pb.part(M().capsule(x0, y0, x1, y1, B ? 1.35 * u : 1.15 * u), hex("#5a3418"), { edge: true, pattern: (_x, y) => (y % 5 === 0 ? 0.8 : 1) });
+        part(M().capsule(W * 0.62, H * 0.64, W * 0.54, H * 0.54, 1.5 * u), hex("#3a2210"));
+        const sx = B ? 6.0 * u : 1.6 * u, sy = B ? 5.6 * u : 0.8 * u;
+        part(M().poly([[sx, sy], [x1 + 1.0 * u, y1 - 2.6 * u], [x1 - 1.2 * u, y1 - 1.4 * u]]), STEEL);
+        const ax = B ? 6.6 : 4.2;
+        part(M().poly([[x1 + 0.2 * u, y1 - 2.6 * u], [x1 + ax * u, y1 - 5.4 * u], [x1 + (ax + 1.6) * u, y1 - 1.4 * u], [x1 + ax * u, y1 + 2.8 * u], [x1, y1 + 0.8 * u]]), STEEL);
+        part(M().poly([[x1 - 0.4 * u, y1 - 0.8 * u], [x1 - 5.2 * u, y1 + 2.2 * u], [x1 - 0.2 * u, y1 + 1.2 * u]]), STEEL_D);
+        break;
+      }
       if (id !== "javelin") {
         // v1.0 two-handed spear / pike: a long shaft corner to corner with a broad blade
         const pike = id === "pike";

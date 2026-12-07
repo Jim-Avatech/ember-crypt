@@ -378,6 +378,16 @@ export function rollBase(roll = Math.random, cls?: string): ItemBase {
 }
 
 /** Which D2 art to draw for an item (by class and level). */
+
+/** art/polearm-mocks only. "A" or "B" selects the Glaive / Halberd mesh and icon. Not shipped. */
+export function polearmVariant(): "A" | "B" {
+  try {
+    const v = (globalThis as { __polearmVariant?: string }).__polearmVariant;
+    if (v === "A" || v === "B") return v;
+  } catch { /* node */ }
+  return "A";
+}
+
 export function lookOf(it: Item | undefined | null): string | undefined {
   if (!it) return undefined;
   const L = ilvlOf(it);
@@ -398,9 +408,9 @@ export function lookOf(it: Item | undefined | null): string | undefined {
     case "long_bow": return pick([[11, "long_bow"], [99, "long_battle_bow"]]);
     case "short_bow": return pick([[11, "short_bow"], [99, "short_battle_bow"]]);
     case "spear": return pick([[11, "spear"], [99, "pike"]]);
-    // v1.58 placeholder art: the polearms use the pike's look until their own art lands
-    case "glaive":
-    case "halberd": return "pike";
+    // art/polearm-mocks: two looks each (A/B via polearmVariant). Live still uses the pike until this ships.
+    case "glaive": return polearmVariant() === "B" ? "glaive_b" : "glaive_a";
+    case "halberd": return polearmVariant() === "B" ? "halberd_b" : "halberd_a";
     case "arrows":
     case "quarterstaff":
     case "throwing_knife":

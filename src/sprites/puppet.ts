@@ -39,7 +39,7 @@ const SPECIES: Record<Model, SpeciesDef> = {
   // v1.0: slimmer frame, ponytail, light armor (see AMA_DIMS and the "amazon" branches in render)
   amazon: { fam: "barb", pose: "barb", scale: 1, eye: "#1a2a3a", acc: [] },
   // EC-18 mock: a new female spear model (not a reskin of the Amazon)
-  wildlance: { fam: "barb", pose: "barb", scale: 1, eye: "#1a2a3a", acc: [], pad: 1.2 },
+  wildlance: { fam: "barb", pose: "barb", scale: 1, eye: "#1a2a3a", acc: [], pad: 1.55 },
   // v1.6: the Sorceress: slim, long dark hair, a long robe over the same armor items (see SORC_DIMS and sorcArmor)
   sorc: { fam: "barb", pose: "barb", scale: 1, eye: "#2a1a3a", acc: [] },
   // v1.25: the Wizard: same slim robe build, teal/indigo cloth and a hood, so he reads as a different class
@@ -1190,9 +1190,47 @@ function render(model: Model, look: Look, anim: Anim, dir: number, f: number): H
       return;
     }
     if (b.kind === "spear" && two) {
+      const wood = hex("#8a5e34");
+      const leather = hex("#6a3e24");
+      const but = add(hnd, scl(w, -(GRIP + 5)));
+      if (id === "glaive_a" || id === "glaive_b") {
+        // sleek and fast: a thin light shaft and a long single-edge blade that hangs clearly off one side.
+        // A is the longer naginata curve; B is a slightly shorter hooked fauchard, still slim (not an axe).
+        const B = id === "glaive_b";
+        const L = B ? 15.6 : 16.8;
+        cap(but, add(hnd, scl(w, L)), 0.4, hex("#b08a58"), bias);
+        cap(add(hnd, scl(w, L - 2.0)), add(hnd, scl(w, L + 0.2)), 0.62, hex("#5a3418"), bias + 0.04);
+        const base = add(hnd, scl(w, L));
+        const mid = add(hnd, add(scl(w, L + (B ? 2.2 : 3.4)), scl(perp, B ? 2.6 : 2.2)));
+        const tip = add(hnd, scl(w, L + (B ? 6.0 : 7.6)));
+        cap(base, tip, 0.55, C.steel, bias + 0.1);
+        cap(base, mid, B ? 1.35 : 1.05, C.steel, bias + 0.12);
+        cap(mid, tip, B ? 1.15 : 0.9, C.steel, bias + 0.14);
+        cap(add(base, scl(perp, 0.2)), add(mid, scl(perp, 0.4)), B ? 1.0 : 0.75, C.steel, bias + 0.13);
+        if (B) cap(add(hnd, add(scl(w, L + 1.2), scl(perp, 2.4))), add(hnd, add(scl(w, L - 1.0), scl(perp, 1.6))), 0.45, C.steelDark, bias + 0.15);
+        return;
+      }
+      if (id === "halberd_a" || id === "halberd_b") {
+        // heavy: a thick dark shaft, a big side axe and a rear beak. A has the long classic spike; B is a
+        // thicker war-halberd with a shorter spike and a broader head.
+        const B = id === "halberd_b";
+        const L = B ? 15.2 : 16.2;
+        cap(but, add(hnd, scl(w, L)), B ? 0.92 : 0.78, hex("#5a3418"), bias);
+        cap(add(hnd, scl(w, L - 3.8)), add(hnd, scl(w, L + 0.2)), 0.55, C.steelDark, bias + 0.05);
+        const socket = add(hnd, scl(w, L));
+        cap(socket, add(hnd, scl(w, L + (B ? 3.4 : 6.4))), B ? 0.95 : 0.65, C.steel, bias + 0.1);
+        const axe = add(hnd, add(scl(w, L - 0.1), scl(perp, B ? 3.8 : 3.0)));
+        cap(socket, axe, B ? 2.4 : 1.9, C.steel, bias + 0.12);
+        disc(axe, B ? 3.2 : 2.5, C.steel, bias + 0.16, B ? 3.6 : 2.8);
+        disc(add(axe, scl(perp, 0.35)), B ? 1.8 : 1.35, C.steelDark, bias + 0.18);
+        const hook = add(hnd, add(scl(w, L + 0.4), scl(perp, B ? -2.8 : -2.3)));
+        cap(socket, hook, 1.05, C.steelDark, bias + 0.12);
+        cap(hook, add(hnd, add(scl(w, L - (B ? 2.2 : 1.5)), scl(perp, B ? -3.4 : -2.7))), 0.7, C.steelDark, bias + 0.14);
+        return;
+      }
       // two-handed spear / pike: long shaft past both hands, leaf blade
       const L = id === "pike" ? 18 : 15.5;
-      cap(add(hnd, scl(w, -(GRIP + 5))), add(hnd, scl(w, L)), 0.55, hex("#8a5e34"), bias);
+      cap(but, add(hnd, scl(w, L)), 0.55, wood, bias);
       cap(add(hnd, scl(w, L - 0.5)), add(hnd, scl(w, L + 4)), 1.0, C.steel, bias + 0.1);
       cap(add(hnd, add(scl(w, L - 0.4), scl(perp, -1.2))), add(hnd, add(scl(w, L - 0.4), scl(perp, 1.2))), 0.4, C.steelDark, bias + 0.12);
       return;
