@@ -14,7 +14,7 @@ export const BAL_LEVELS = [1, 10, 30, 60] as const;
 export type BalLevel = (typeof BAL_LEVELS)[number];
 
 export interface Build { main: string; skills: Record<string, number>; weapon: string; ranged: boolean; center?: boolean; stats?: (L: number) => { str: number; dex: number; vit: number; ene: number }; off?: string }
-export const BUILDS: Record<Exclude<HeroClass, "wizard" | "berserker">, Record<BalLevel, Build>> = {
+export const BUILDS: Record<Exclude<HeroClass, "wizard" | "berserker" | "wildlance">, Record<BalLevel, Build>> = {
   barbarian: {
     1: { main: "bash", skills: { bash: 1 }, weapon: "axe", ranged: false },
     10: { main: "bash", skills: { bash: 5, axe_mastery: 5 }, weapon: "axe", ranged: false },
@@ -51,7 +51,7 @@ export const WW_BUILDS: Partial<Record<BalLevel, Build>> = {
   60: { main: "whirlwind", skills: { bash: 1, leap: 1, double_swing: 1, stun: 1, leap_attack: 1, concentrate: 1, whirlwind: 20, axe_mastery: 20, shout: 1, howl: 1, battle_orders: 11 }, weapon: "axe", ranged: false, center: true },
 };
 
-export function simClear(cls: Exclude<HeroClass, "wizard" | "berserker">, L: BalLevel, pack = 5, cap = 300, build?: Build): number {
+export function simClear(cls: Exclude<HeroClass, "wizard" | "berserker" | "wildlance">, L: BalLevel, pack = 5, cap = 300, build?: Build): number {
   const b = build ?? BUILDS[cls][L];
   const g = new Game(events, null, 11, { cls, name: "" });
   const p = g.player;

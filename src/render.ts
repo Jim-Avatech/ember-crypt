@@ -21,6 +21,8 @@ import type { Spell } from "./spells";
 import * as T from "./sprites/tiles";
 import { berserkerLookOn, drawBerserkerBehind, drawBerserkerFront } from "./berserkerLook";
 import { drawSpiritHammer } from "./spiritHammer";
+import { type WlElem, stanceColor } from "./wlGame";
+import { drawWildlanceFx } from "./wlFx";
 
 /** v1.4: how Brann the Runesmith looks (a smith's mace as his hammer, mail, gloves and boots) */
 const CRAFTER_LOOK: Look = (() => {
@@ -529,6 +531,8 @@ export class Renderer {
     // v1.45: debris, dust and flashes, then the chain blades (hi-res, above the lighting)
     const air = { cx: (x: number, y: number) => this.cx(x, y), cy: (x: number, y: number, z = 0) => this.cy(x, y, z), S: this.ascale };
     for (const gf of game.gfx) drawGroundAir(f, gf, air);
+    // v1.58 Wildlance: falling spears, the Skypiercer beam, spearfields and wakes
+    if (game.wlFx.length) drawWildlanceFx(f, game.wlFx, air);
     const cz = game.bzZones.find((z) => z.k === "chains");
     if (game.lashes.length || cz) drawChains(f, game.lashes, cz ?? null, game.player, air);
     this.labels = [];
@@ -840,7 +844,11 @@ export class Renderer {
 
   playerLook(game: Game): Look {
     const e = game.player.equip;
-    return { main: lookOf(e.main), off: lookOf(e.off), head: lookOf(e.head), chest: lookOf(e.chest), gloves: lookOf(e.gloves), boots: lookOf(e.boots) };
+    const look: Look = { main: lookOf(e.main), off: lookOf(e.off), head: lookOf(e.head), chest: lookOf(e.chest), gloves: lookOf(e.gloves), boots: lookOf(e.boots) };
+    // v1.58: the Wildlance's sash shows her stance
+    const st = game.stance();
+    if (st) look.sash = stanceColor(st as WlElem);
+    return look;
   }
 
   /** A thrown knife, spinning axe or javelin in flight, with a ground shadow. */

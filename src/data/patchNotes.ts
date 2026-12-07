@@ -10,6 +10,18 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.58",
+    title: "New class: the Wildlance",
+    notes: [
+      "The Wildlance is a new spear fighter, apart from the Amazon (the Amazon is unchanged). Basic attacks build teal Surge when they hit (the ring around her); Combat skills spend 40.",
+      "Spend-all: Skybreak, Mega Slam, Overcharge and Overflow pour your WHOLE Surge bar into one blow. 40 hits normally, 80 twice as hard, a full 150 almost four times.",
+      "Tap the gem where the mana button sits to switch element: Fire burns, Lightning shocks and arcs, Frost chills and freezes, Poison stacks. Lightning opens at 6, Frost at 12, Poison at 18.",
+      "3 Basic, 3 Combat, 3 Utility and 3 Ultimate skills, each with modifiers. The Ultimates share one 6.5 s cooldown.",
+      "New polearms for her: the Glaive and the Halberd (they borrow the pike's look for now). She also uses spears and javelins with a shield.",
+      "No mana for her: no mana potions, mana leech or mana prompts. Your other heroes and saves are untouched.",
+    ],
+  },
+  {
     version: "1.57",
     title: "Chargers no longer telegraph",
     notes: [

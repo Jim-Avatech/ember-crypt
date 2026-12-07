@@ -8,9 +8,9 @@ import { Mask, PB, type RGB, hex, mul, whiteOf } from "../pixel";
 
 import type { Species } from "../data/monsters";
 
-export type Model = "barb" | "amazon" | "sorc" | "wiz" | "vendor" | Species;
+export type Model = "barb" | "amazon" | "sorc" | "wiz" | "wildlance" | "vendor" | Species;
 /** v1.6: which puppet draws a hero class */
-export const heroModel = (cls: string | undefined): Model => (cls === "amazon" ? "amazon" : cls === "sorceress" ? "sorc" : cls === "wizard" ? "wiz" : "barb");
+export const heroModel = (cls: string | undefined): Model => (cls === "wildlance" ? "wildlance" : cls === "amazon" ? "amazon" : cls === "sorceress" ? "sorc" : cls === "wizard" ? "wiz" : "barb");
 /** Body families: each species borrows one family's skeleton, scaled. */
 type Fam = "barb" | "zombie" | "fallen" | "boss" | "vendor";
 type Acc =
@@ -38,6 +38,8 @@ const SPECIES: Record<Model, SpeciesDef> = {
   barb: { fam: "barb", pose: "barb", scale: 1, eye: "#1a0e08", acc: [] },
   // v1.0: slimmer frame, ponytail, light armor (see AMA_DIMS and the "amazon" branches in render)
   amazon: { fam: "barb", pose: "barb", scale: 1, eye: "#1a2a3a", acc: [] },
+  // EC-18 mock: a new female spear model (not a reskin of the Amazon)
+  wildlance: { fam: "barb", pose: "barb", scale: 1, eye: "#1a2a3a", acc: [], pad: 1.2 },
   // v1.6: the Sorceress: slim, long dark hair, a long robe over the same armor items (see SORC_DIMS and sorcArmor)
   sorc: { fam: "barb", pose: "barb", scale: 1, eye: "#2a1a3a", acc: [] },
   // v1.25: the Wizard: same slim robe build, teal/indigo cloth and a hood, so he reads as a different class
@@ -80,6 +82,8 @@ export interface Look {
   chest?: string;
   gloves?: string;
   boots?: string;
+  /** v1.58 Wildlance: the stance colour of her sash (only her puppet reads it) */
+  sash?: string;
 }
 
 interface Arm {
@@ -129,6 +133,9 @@ const DIMS: Record<Fam, Dims> = {
 
 /** v1.0 Amazon: narrower shoulders, slightly wider hips, slimmer limbs, a touch shorter than the Barbarian. */
 const AMA_DIMS: Dims = { hipZ: 12.8, hipW: 2.3, thigh: 6.4, shin: 6.4, torso: 8.1, shW: 3.85, upper: 5.2, fore: 4.9, neck: 2.5, headR: 3.0, limb: 1.18 };
+
+/** EC-18 mock: slightly taller and broader through the shoulders than the Amazon, still clearly a woman. */
+const WL_DIMS: Dims = { hipZ: 13.15, hipW: 2.28, thigh: 6.55, shin: 6.55, torso: 8.35, shW: 4.2, upper: 5.35, fore: 4.95, neck: 2.55, headR: 3.05, limb: 1.28 };
 
 /** v1.6 Sorceress: the slimmest hero, a little shorter than the Amazon */
 const SORC_DIMS: Dims = { hipZ: 12.6, hipW: 2.1, thigh: 6.3, shin: 6.3, torso: 8.0, shW: 3.6, upper: 5.1, fore: 4.8, neck: 2.5, headR: 3.0, limb: 1.08 };
@@ -650,6 +657,18 @@ function amaArmor(id?: string): { c: RGB; pat?: (x: number, y: number) => number
   }
 }
 
+/** EC-18 mock: darker leather with a tight grain, never bronze or light island cloth. */
+function wlArmor(id?: string): { c: RGB; pat?: (x: number, y: number) => number } {
+  switch (id) {
+    case "hard_leather":
+      return { c: hex("#2a1810"), pat: (_x, y) => (y % 3 === 0 ? 0.78 : 1) };
+    case "studded_leather":
+      return { c: hex("#2e1a12"), pat: (x, y) => ((x % 3 === 0 && y % 3 === 0) ? 1.45 : 1) };
+    default:
+      return { c: hex("#2c1a12"), pat: (x, y) => ((x + y) % 5 === 0 ? 0.82 : 1) };
+  }
+}
+
 /** v1.6 Sorceress take on the armor items: silk and velvet robes in violet, blue and crimson, gold and silver trim by tier. */
 function sorcArmor(id?: string): { c: RGB; trim: RGB; pat?: (x: number, y: number) => number } {
   switch (id) {
@@ -712,6 +731,7 @@ function sizeOf(model: Model): [number, number, number, number] {
 }
 function dimsOf(model: Model): Dims {
   if (model === "amazon") return AMA_DIMS;
+  if (model === "wildlance") return WL_DIMS;
   if (model === "sorc" || model === "wiz") return SORC_DIMS;
   const sp = SPECIES[model];
   const b = DIMS[sp.fam];
@@ -739,8 +759,9 @@ function render(model: Model, look: Look, anim: Anim, dir: number, f: number): H
   if (sp.pose === "float") p = { ...p, bob: p.bob + 3 + Math.sin((f / 4) * Math.PI) * 0.8, legL: leg(0.9, 1.6), legR: leg(0.7, 1.5) };
   const fam = sp.fam;
   const sk = solve(d, p);
-  const hero = model === "barb" || model === "amazon" || model === "sorc" || model === "wiz";
+  const hero = model === "barb" || model === "amazon" || model === "sorc" || model === "wiz" || model === "wildlance";
   const ama = model === "amazon";
+  const wl = model === "wildlance";
   const sor = model === "sorc";
   const wiz = model === "wiz";
   const robe = sor || wiz;
@@ -819,6 +840,15 @@ function render(model: Model, look: Look, anim: Anim, dir: number, f: number): H
     legC = mul(ar.c, 0.85);
     bootC = tierColor(look.boots, wiz ? "#1a2830" : "#3a2840", "#8a8aa0", 12) ?? hex(wiz ? "#1a2830" : "#3a2840");
     handC = tierColor(look.gloves, wiz ? "#3a4a50" : "#5a3a5a", "#9a9ab0", 12) ?? skin;
+  } else if (wl) {
+    // EC-18 mock: deeper skin and darker leather than the Amazon
+    skin = hex("#c4926a");
+    legC = skin;
+    const ar = wlArmor(look.chest);
+    torsoC = ar.c;
+    torsoPat = ar.pat;
+    bootC = tierColor(look.boots, "#2a1810", "#5a3a22", 12) ?? hex("#2a1810");
+    handC = tierColor(look.gloves, "#4a3020", "#6a4a30", 12) ?? skin;
   } else if (ama) {
     // v1.0: same armor items, lighter look: leather and bronze scale instead of steel plates
     skin = hex("#d9a274");
@@ -865,6 +895,7 @@ function render(model: Model, look: Look, anim: Anim, dir: number, f: number): H
     cap(sk.feet[i], sk.toes[i], scale * 0.95, bootC, 0.2);
     if (model === "barb") cap(add(sk.knees[i], [0, 0, -1.5]), sk.feet[i], scale * 1.05, bootC, 0.1);
     if (ama) cap(add(sk.knees[i], [0, 0, -0.8]), sk.feet[i], scale * 1.0, bootC, 0.1, (_x, y) => (y % 3 === 0 ? 0.78 : 1));
+    if (wl) cap(add(sk.knees[i], [0, 0, -1.1]), sk.feet[i], scale * 1.05, bootC, 0.1, (_x, y) => (y % 4 === 0 ? 0.75 : 1));
   }
   // torso
   if (robe) {
@@ -887,8 +918,8 @@ function render(model: Model, look: Look, anim: Anim, dir: number, f: number): H
     cap(add(sk.P, [0, -3, 1]), add(sk.P, [0, 3, 1]), 1, hex("#8a6a2a"), 4.4);
   } else {
     const belly = add(sk.P, [0, 0, 1]);
-    const tw = ama ? 2.85 : robe ? 2.6 : (fam === "fallen" ? 2.6 : fam === "boss" ? 5.2 : 3.6) * sp.scale * (sp.thin ? Math.max(0.8, sp.thin) : 1);
-    cap(ama || robe ? add(sk.P, [0, 0, 2.2]) : belly, sk.C, tw, torsoC, 0, torsoPat);
+    const tw = wl ? 3.15 : ama ? 2.85 : robe ? 2.6 : (fam === "fallen" ? 2.6 : fam === "boss" ? 5.2 : 3.6) * sp.scale * (sp.thin ? Math.max(0.8, sp.thin) : 1);
+    cap(ama || wl || robe ? add(sk.P, [0, 0, 2.2]) : belly, sk.C, tw, torsoC, 0, torsoPat);
     if (acc.has("belly")) {
       // swollen gut, drawn as a sphere around the lower torso so it shows from every side
       const c = add(sk.P, add(scl(fwd, tw * 0.35), [0, 0, d.torso * 0.4]));
@@ -901,6 +932,12 @@ function render(model: Model, look: Look, anim: Anim, dir: number, f: number): H
       disc(add(sk.P, [0.2, 0, -0.6]), 3.0, look.chest ? skirt : hex("#8a5a32"), 0.3, 2.6, (x) => (x % 2 === 0 ? 0.78 : 1));
       cap(add(sk.P, add(scl(sk.side, -2.4), [0, 0, 1])), add(sk.P, add(scl(sk.side, 2.4), [0, 0, 1])), 0.8, hex("#5a3a1e"), 2.2);
       if (!look.chest) cap(add(sk.C, scl(sk.side, -2)), add(sk.C, scl(sk.side, 2)), 1.6, hex("#8a3a2a"), 2.4);
+    }
+    if (wl) {
+      // darker wrap and belt, plus a sash in the stance colour (not the Amazon's light skirt)
+      disc(add(sk.P, [0.2, 0, -0.4]), 3.15, mul(torsoC, 0.88), 0.3, 2.55, (x) => (x % 3 === 0 ? 0.8 : 1));
+      cap(add(sk.P, add(scl(sk.side, -2.55), [0, 0, 1])), add(sk.P, add(scl(sk.side, 2.55), [0, 0, 1])), 0.7, hex("#1a100c"), 2.2);
+      cap(add(sk.C, add(scl(sk.side, -2.1), [0, 0, -0.4])), add(sk.C, add(scl(sk.side, 2.1), [0, 0, 0.2])), 0.7, hex(look.sash ?? "#ff6a18"), 2.3);
     }
     if (robe) {
       // a sash at the waist and a trimmed collar
@@ -926,7 +963,11 @@ function render(model: Model, look: Look, anim: Anim, dir: number, f: number): H
     if (robe) cap(sk.sh[i], add(sk.sh[i], scl(sub(sk.el[i], sk.sh[i]), 0.55)), scale * 1.25, torsoC, 0.32, torsoPat); // sleeves
     if (robe && look.chest && BASE_BY_ID[look.chest].qlvl >= 7) disc(sk.sh[i], 1.25, trimC, 0.6, 1.0);
     if (robe && look.gloves) cap(add(sk.el[i], scl(sub(sk.hand[i], sk.el[i]), 0.45)), sk.hand[i], scale * 1.05, handC, 0.45);
-    if (ama && look.gloves) cap(add(sk.el[i], scl(sub(sk.hand[i], sk.el[i]), 0.45)), sk.hand[i], scale * 1.02, handC, 0.45);
+    if ((ama || wl) && look.gloves) cap(add(sk.el[i], scl(sub(sk.hand[i], sk.el[i]), 0.45)), sk.hand[i], scale * 1.02, handC, 0.45);
+    if (wl) {
+      const mid = add(sk.sh[i], scl(sub(sk.el[i], sk.sh[i]), 0.42));
+      cap(add(mid, scl(sk.side, -0.15)), add(mid, scl(sk.side, 0.15)), scale * 1.2, hex("#243c28"), 0.55);
+    }
     if (acc.has("spikes")) cap(sk.sh[i], add(sk.sh[i], [0, i ? 1.5 * sp.scale : -1.5 * sp.scale, 4 * sp.scale]), 1, model === "boss" ? hex("#e2d6b8") : A1, 0.7);
     if (acc.has("flames")) disc(add(sk.hand[i], [0, 0, 1.2]), d.limb * 1.5, A2, 0.7, d.limb * 2);
   }
@@ -939,6 +980,29 @@ function render(model: Model, look: Look, anim: Anim, dir: number, f: number): H
     if (faceVisible) disc(add(hd, scl(fwd, 1.2)), hr * 0.62, skin, 0.4);
   } else {
     disc(hd, hr, skin, 0.1);
+    if (wl) {
+      // dark hair in a thick braid over the right shoulder; leather wrap, no ponytail
+      const hairC = hex("#1c1410");
+      disc(add(hd, add(scl(fwd, -1.0), [0, 0, 0.9])), hr * 0.95, hairC, -0.1);
+      if (faceVisible) disc(add(hd, add(scl(fwd, 0.85), [0, 0, 1.7])), hr * 0.48, hairC, 0.2, hr * 0.26);
+      let a = add(hd, add(scl(sk.side, hr * 0.75), add(scl(fwd, -0.25), [0, 0, 0.15])));
+      const segs: [number, number, number, number][] = [
+        [0.35, 0.7, -1.5, 1.12],
+        [0.28, 0.95, -1.7, 1.02],
+        [0.18, 0.85, -1.65, 0.88],
+        [0.1, 0.65, -1.45, 0.72],
+      ];
+      for (const [sf, ff, z, w] of segs) {
+        const b = add(a, add(scl(sk.side, sf * hr), add(scl(fwd, ff), [0, 0, z])));
+        cap(a, b, w, hairC, -0.15);
+        disc(b, w * 0.5, mul(hairC, 1.18), -0.08);
+        a = b;
+      }
+      const band = add(hd, [0, 0, 1.15]);
+      const hc = hex("#2a1c14");
+      for (const s of [-1, 1]) cap(add(band, scl(fwd, hr * 0.9)), add(band, add(scl(sk.side, s * hr * 0.95), scl(fwd, -hr * 0.2))), 0.5, hc, 0.35);
+      if (faceVisible) disc(add(band, add(scl(sk.side, hr * 0.85), scl(fwd, 0.35))), 0.42, hex("#c8b894"), 0.5);
+    }
     if (ama) {
       // blonde hair with a ponytail; no beard
       const hairC = hex("#d8a84a");
@@ -1260,7 +1324,7 @@ export interface Frame {
 const cache = new Map<string, HTMLCanvasElement>();
 const whiteCache = new Map<string, HTMLCanvasElement>();
 
-export const lookKey = (l: Look) => `${l.main ?? ""},${l.off ?? ""},${l.head ?? ""},${l.chest ?? ""},${l.gloves ?? ""},${l.boots ?? ""}`;
+export const lookKey = (l: Look) => `${l.main ?? ""},${l.off ?? ""},${l.head ?? ""},${l.chest ?? ""},${l.gloves ?? ""},${l.boots ?? ""}${l.sash ? `,${l.sash}` : ""}`;
 
 export function getFrame(model: Model, look: Look, key: string, anim: Anim, dir: number, f: number, white = false): Frame {
   const n = FRAMES[anim];

@@ -20,12 +20,14 @@ const startCharge = (g: Game, m: Monster, dx: number, dy: number, dist: number) 
   (g as unknown as { startCharge(m: Monster, dx: number, dy: number, dist: number): void }).startCharge(m, dx, dy, dist);
 
 describe("v1.57 release", () => {
-  it("version, patch note on top, cache v94", () => {
-    expect(GAME_VERSION).toBe("1.57");
-    expect(PATCH_NOTES[0].version).toBe("1.57");
-    expect(PATCH_NOTES[0].notes.join(" ")).toMatch(/no longer rear up|no longer telegraph|charge the way they did/i);
-    expect(swSrc).toMatch(/ember-crypt-shell-v94/);
-    expect(PATCH_NOTES[1].version).toBe("1.56");
+  it("version, patch note, cache v94+", () => {
+    // v1.58 moved the top note and the cache on; the v1.57 note stays right under it
+    expect(GAME_VERSION >= "1.57").toBe(true);
+    const i = PATCH_NOTES.findIndex((n) => n.version === "1.57");
+    expect(i).toBeGreaterThanOrEqual(0);
+    expect(PATCH_NOTES[i].notes.join(" ")).toMatch(/no longer rear up|no longer telegraph|charge the way they did/i);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(9[4-9])/);
+    expect(PATCH_NOTES[i + 1].version).toBe("1.56");
   });
 });
 

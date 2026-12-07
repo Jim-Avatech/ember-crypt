@@ -12,7 +12,7 @@ import swSrc from "../public/sw.js?raw";
 import gameSrc from "../src/game.ts?raw";
 
 const events: GameEvents = { sound() {}, toast() {}, changed() {}, died() {}, levelUp() {}, shake() {} };
-const CLASSES: Exclude<HeroClass, "wizard" | "berserker">[] = ["barbarian", "amazon", "sorceress"];
+const CLASSES: Exclude<HeroClass, "wizard" | "berserker" | "wildlance">[] = ["barbarian", "amazon", "sorceress"];
 // points spent the way the class sims do; white class weapon, no armor, no life affixes (the conservative case)
 function stats(cls: HeroClass, L: number) {
   const n = L - 1;
@@ -62,7 +62,7 @@ function worst(f: number): Worst {
 const ACT1 = Array.from({ length: 20 }, (_, i) => i + 1);
 const table = new Map(ACT1.map((f) => [f, worst(f)]));
 // the biggest hit as a share of max life: Barbarian at most ~40% (the target), Amazon and Sorceress, who start with less life, about 50%
-const CAP: Record<Exclude<HeroClass, "wizard" | "berserker">, number> = { barbarian: 0.4, amazon: 0.52, sorceress: 0.5 };
+const CAP: Record<Exclude<HeroClass, "wizard" | "berserker" | "wildlance">, number> = { barbarian: 0.4, amazon: 0.52, sorceress: 0.5 };
 
 describe("v1.7.3 release", () => {
   it("version, patch note, cache, free respec kept", () => {

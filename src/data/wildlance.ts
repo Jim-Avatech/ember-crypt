@@ -1,0 +1,298 @@
+/**
+ * v1.58 Wildlance: a new spear class beside the Amazon (the Amazon is unchanged). Basics build Surge on hit, Combat
+ * skills spend 40 (or the whole bar with a spend-all modifier), Utility is free and long, Ultimates share one 6.5 s
+ * cooldown like the Wizard's. Surge follows the shared class resource rules in resources.ts (same code as Fury and
+ * Arcane). The element stance (Fire / Lightning / Frost / Poison) is the shared CLASS_STANCES mechanic in skills.ts;
+ * every Wildlance hit applies the stance's status through shared monster effects (burn, shock = damage taken,
+ * chill / freeze, poison stacks).
+ *
+ * Damage numbers are "+% weapon damage" on top of the hero's normal weapon hit (like Bash and Hammer).
+ */
+import { BAL } from "../balance";
+import { SURGE, resourceHitGain, spendAllInfo } from "./resources";
+import type { SkillDef, SkillModDef } from "./skills";
+import { utilDur } from "./wizard";
+
+export { SURGE };
+export const SURGE_GAIN = SURGE.firstHit;
+export const SURGE_EXTRA = SURGE.extraHit;
+export const SURGE_CAP = SURGE.castCap;
+export const SURGE_COST = SURGE.combatCost;
+export const WL_ULT_CD = SURGE.ultCooldown;
+/** the shared cooldown group of the three Ultimates (casting any starts it on all three) */
+export const WL_ULT_GROUP = SURGE.ultShared ? "wl_ult" : undefined;
+export const surgeHitGain = (n: number, mul = 1) => resourceHitGain(SURGE, n, mul);
+export const WL_BASICS = new Set(["wl_jab", "wl_sweep", "wl_skewer"]);
+
+const L = (l: number) => Math.max(1, l);
+const lin = (a: number, b: number) => (l: number) => a + b * (L(l) - 1);
+const P = (v: number) => `${Math.round(v)}%`;
+const S = (v: number) => `${v.toFixed(1)}s`;
+
+// ---- stance statuses (shared monster effects; numbers only live here) ----
+/** fire: a burn for this share of the hit over BURN_DUR (Basics / Combat and Ultimates) */
+export const WL_BURN = { basic: 0.2, big: 0.35 };
+/** lightning: Shock = +8% damage taken for 3 s, and arcs to nearby enemies */
+export const SHOCK_PCT = 0.08;
+export const SHOCK_T = 3;
+export const WL_ARC = { basic: { n: 1, pct: 0.35 }, big: { n: 2, pct: 0.45 }, r: 3.5 };
+/** frost: chill seconds on every hit; Combat skills and Ultimates freeze normal monsters (elites resist, act bosses never) */
+export const WL_CHILL = 2;
+export const WL_FREEZE = 0.5;
+/** poison: one stack per hit (12 max, shared POISON_STACKS) for this share of the hit over WL_POISON_T */
+export const WL_POISON = { basic: 0.28, big: 0.4 };
+export const WL_POISON_T = 4;
+/** synergies */
+export const CONDUCT = 0.2; // chilled enemies take +20% from lightning hits
+export const TOXIC_BLAZE = 1.25; // burning enemies take poison 25% faster
+export const THERMAL = 0.4; // chilling a burning enemy pops 40% of the burn left
+export const FESTER_STACKS = 8; // 8+ poison stacks: the enemy deals 10% less (shared damage-dealt cut)
+export const FESTER_PCT = 10;
+/** the stance's level gates (Poison at 18, decided Dec 6 2026) */
+export const WL_STANCES = [
+  { elem: "fire", name: "Fire", lvl: 1, color: "#ff6a18" },
+  { elem: "light", name: "Lightning", lvl: 6, color: "#7ec8ff" },
+  { elem: "cold", name: "Frost", lvl: 12, color: "#9ae6ff" },
+  { elem: "poison", name: "Poison", lvl: 18, color: "#6ecb4c" },
+] as const;
+
+// ---- Basic (build Surge) ----
+export const jabDmg = lin(50, 10);
+export const jabAR = lin(20, 5);
+/** every third Jab hits harder and pierces a short line behind the target */
+export const JAB_THIRD = 1.4;
+export const JAB_PIERCE = 2;
+export const lungeRange = (m: number) => 3 + 0.05 * (L(m) - 1);
+export const lungePin = (m: number) => Math.min(1.2, 0.8 + 0.02 * (L(m) - 1));
+export const thirdBeatMul = (m: number) => 1.75 + 0.04 * (L(m) - 1);
+/** Flurry: four quick stabs at this share each; the last plants a spearhead that bursts after FLURRY_DET_T */
+export const FLURRY_STABS = 4;
+export const flurryPct = (m: number) => Math.min(75, 50 + 1.5 * (L(m) - 1));
+export const flurryDet = (m: number) => 120 + 6 * (L(m) - 1);
+export const FLURRY_DET_T = 2;
+
+export const sweepDmg = lin(10, 8);
+export const sweepAR = lin(15, 5);
+export const fullSweepReach = (m: number) => 0.3 + 0.03 * (L(m) - 1);
+export const wakePct = (m: number) => 25 + 2 * (L(m) - 1);
+export const WAKE_T = 1.5;
+export const doubleSweepPct = (m: number) => Math.min(90, 60 + 3 * (L(m) - 1));
+
+export const skewerDmg = lin(80, 9);
+export const SKEWER_RANGE = 8;
+export const pierceCount = (m: number) => Math.min(5, 3 + Math.floor((L(m) - 1) / 10));
+export const returnPct = (m: number) => Math.min(80, 50 + 2 * (L(m) - 1));
+export const splinterPct = (m: number) => Math.min(75, 45 + 2 * (L(m) - 1));
+export const SPLINTER_R = 2.5;
+
+// ---- Combat (40 Surge; spend-all modifiers spend the whole bar) ----
+export const fallDmg = lin(130, 22);
+export const FALL_R = 1.6;
+export const FALL_DELAY = 0.5;
+export const FALL_RANGE = 9;
+/** Spearfall is the single-target pick: this many times its damage to champions, uniques and bosses */
+export const fallVsElite = () => BAL.wlFallElite;
+export const falloutPct = (m: number) => 30 + 2 * (L(m) - 1);
+export const FALLOUT_T = 3;
+export const twinPct = (m: number) => Math.min(85, 55 + 2 * (L(m) - 1));
+export const TWIN_DELAY = 0.4;
+
+export const novaDmg = lin(70, 12);
+export const NOVA_R = 3.2;
+export const fieldPct = (m: number) => 40 + 2 * (L(m) - 1);
+export const FIELD_R = 3;
+export const FIELD_T = 4;
+export const FIELD_TICK = 0.5;
+export const gatherReach = (m: number) => 4 + 0.15 * (L(m) - 1);
+
+export const lanceDmg = lin(100, 18);
+export const LANCE_RANGE = 9;
+export const LANCE_BOLTS = 5;
+export const LANCE_BOLT_PCT = 50;
+export const lanceBurstR = (m = 0) => 5 + (m ? 2 + 0.05 * (L(m) - 1) : 0);
+export const seekingPct = (m: number) => 10 + 1 * (L(m) - 1);
+
+/** spend-all bonuses that grow with the bar (Overcharge: +1 bolt per extra 40) */
+export const overchargeBolts = (spent: number) => Math.floor(Math.max(0, spendAllInfo(spent, SURGE).ratio - 1));
+
+// ---- Utility (free, 30 s + 1.5 s per rank like the Wizard) ----
+export const wlUtilDur = utilDur;
+export const wardDef = lin(30, 4);
+export const wardRes = (l: number) => Math.min(30, 10 + 0.5 * (L(l) - 1));
+export const hardenedDef = (m: number) => 20 + 3 * (L(m) - 1);
+export const thornPct = (m: number) => 30 + 3 * (L(m) - 1);
+/** Ward's base retaliation (stance element) on melee attackers, share of the hit taken */
+export const WARD_THORN = 20;
+export const fleetMove = (m: number) => Math.min(25, 10 + 0.5 * (L(m) - 1));
+
+export const tempoSpeed = lin(20, 1);
+export const TEMPO_SURGE = 1.5;
+export const fleetFeet = (m: number) => Math.min(30, 10 + 1 * (L(m) - 1));
+export const stokePct = (m: number) => 15 + 1.5 * (L(m) - 1);
+export const STOKE_OVER = 100;
+
+export const markPct = (l: number) => 12 + 1.2 * (L(l) - 1);
+export const deepMark = (m: number) => 10 + 1 * (L(m) - 1);
+export const MARK_STATUS = 1.5;
+export const HUNTER_SURGE = 1.5;
+export const MARK_RANGE = 10;
+
+// ---- Ultimates (one shared 6.5 s cooldown) ----
+export const TEMPEST_T = 3;
+export const TEMPEST_N = 10;
+export const TEMPEST_R = 4.5;
+export const TEMPEST_HIT_R = 1.3;
+export const tempestDmg = lin(45, 7);
+export const widerStorm = (m: number) => 1 + 0.05 * (L(m) - 1);
+export const BARRAGE_N = 4;
+export const lingerT = (m: number) => 1.5 + 0.05 * (L(m) - 1);
+
+export const skyDmg = lin(280, 34);
+export const SKY_R = 1.4;
+export const SKY_BEAM_T = 3;
+export const SKY_BEAM_TICK = 0.5;
+export const SKY_BEAM_PCT = 40;
+export const SKY_RANGE = 9;
+export const skyVsElite = () => BAL.wlSkyElite;
+export const heavierPct = (m: number) => 25 + 3 * (L(m) - 1);
+export const longerBeam = (m: number) => 1.5 + 0.05 * (L(m) - 1);
+export const shatterPct = (m: number) => 30 + 2 * (L(m) - 1);
+
+export const CONV_T = 4;
+export const convDmg = lin(20, 2);
+export const overflowPer40 = (m: number) => 15 + 0.5 * (L(m) - 1);
+export const prismDmg = (m: number) => 150 + 8 * (L(m) - 1);
+export const PRISM_R = 3;
+
+const M = (d: SkillModDef): SkillModDef => d;
+type Def = Omit<SkillDef, "cls" | "implemented" | "kind" | "prereq"> & Partial<Pick<SkillDef, "kind" | "prereq" | "implemented">>;
+const D = (d: Def): SkillDef => ({ prereq: [], kind: "active", cls: "wildlance", ...d, implemented: d.implemented ?? true });
+const GAIN_TXT = `Builds Surge on hit: ${SURGE_GAIN} for the first enemy, +${SURGE_EXTRA} for each more enemy (up to ${SURGE_CAP} per attack). Nothing on a miss.`;
+const ELEM_TXT = "Uses your stance element.";
+const SPEND_TXT = `Spend-all: costs ALL your Surge (at least ${SURGE_COST}). ${SURGE_COST} = ×1, 80 = ×2, 150 = ×3.75 damage; Surge past 150 from gear counts half.`;
+const pm = (v: number) => (v >= 0 ? `+${P(v)}` : `${P(v)}`);
+
+export const WL_SKILLS: SkillDef[] = [
+  // ---- Basic: build Surge ----
+  D({ id: "wl_jab", name: "Spear Jab", tab: "lbasic", reqLvl: 1, row: 0, col: 0, glyph: "➶",
+    resGain: () => SURGE_GAIN,
+    blurb: "A quick spear thrust in a three-beat rhythm: every third one hits harder and pierces. Builds Surge.",
+    effect: (l) => `${pm(jabDmg(l))} weapon damage; every 3rd jab ×${JAB_THIRD} and pierces ${JAB_PIERCE} tiles behind. ${ELEM_TXT} ${GAIN_TXT}`,
+    mods: [
+      M({ id: "wl_jab_lunge", name: "Lunge", blurb: "Dash to a target a few tiles away, then jab. The jab pins it. Bosses and elites resist.", effect: (m) => `Dash up to ${lungeRange(m).toFixed(1)} tiles, then jab; pins ${S(lungePin(m))}` }),
+      M({ id: "wl_jab_third", name: "Third Beat", blurb: "The third jab hits much harder.", effect: (m) => `3rd jab ×${thirdBeatMul(m).toFixed(2)} (was ×${JAB_THIRD})` }),
+      M({ id: "wl_jab_flurry", name: "Flurry", blurb: "Four rapid stabs; the last leaves a spearhead that bursts 2 s later. Each stab stacks its status.", effect: (m) => `${FLURRY_STABS} stabs at ${P(flurryPct(m))} each; burst ${pm(flurryDet(m))} weapon damage after ${FLURRY_DET_T}s` }),
+    ],
+  }),
+  D({ id: "wl_sweep", name: "Sweeping Arc", tab: "lbasic", reqLvl: 1, row: 0, col: 1, glyph: "◠",
+    resGain: () => SURGE_GAIN,
+    blurb: "A wide spear sweep that hits every enemy in front. Less damage per enemy. Builds Surge.",
+    effect: (l) => `${pm(sweepDmg(l))} weapon damage to every enemy in front. ${ELEM_TXT} ${GAIN_TXT}`,
+    mods: [
+      M({ id: "wl_sweep_full", name: "Full Sweep", blurb: "Hits all the way around you, a bit further.", effect: (m) => `Hits all around, +${fullSweepReach(m).toFixed(2)} tiles reach` }),
+      M({ id: "wl_sweep_wake", name: "Wake", blurb: "Leaves a trail of your element where you sweep.", effect: (m) => `${P(wakePct(m))} of a sweep per second for ${WAKE_T}s in the arc` }),
+      M({ id: "wl_sweep_double", name: "Double Sweep", blurb: "A second sweep right after the first.", effect: (m) => `Second sweep at ${P(doubleSweepPct(m))}` }),
+    ],
+  }),
+  D({ id: "wl_skewer", name: "Skewer Throw", tab: "lbasic", reqLvl: 1, row: 0, col: 2, glyph: "➹",
+    resGain: () => SURGE_GAIN,
+    blurb: "Throw your spear at a target; it snaps back at once. Fires in place, never walks you in. Builds Surge.",
+    effect: (l) => `${pm(skewerDmg(l))} weapon damage at range ${SKEWER_RANGE}. ${ELEM_TXT} ${GAIN_TXT}`,
+    mods: [
+      M({ id: "wl_skewer_pierce", name: "Piercing", blurb: "Flies through enemies.", effect: (m) => `Pierces up to ${pierceCount(m)} enemies` }),
+      M({ id: "wl_skewer_return", name: "Return Strike", blurb: "Hits again on the way back.", effect: (m) => `Return hit at ${P(returnPct(m))}` }),
+      M({ id: "wl_skewer_splinter", name: "Splinter", blurb: "Splits into two shards on impact.", effect: (m) => `2 shards at ${P(splinterPct(m))} to enemies within ${SPLINTER_R} tiles` }),
+    ],
+  }),
+  // ---- Combat: 40 Surge ----
+  D({ id: "wl_fall", name: "Spearfall", tab: "lcombat", reqLvl: 6, row: 0, col: 0, glyph: "⇓",
+    resCost: () => SURGE_COST,
+    blurb: "Hurl the spear skyward; it lands on the target a moment later. The single-target pick.",
+    effect: (l) => `${pm(fallDmg(l))} weapon damage in ${FALL_R} tiles after ${FALL_DELAY}s · ×${fallVsElite()} to champions, uniques and bosses · ${SURGE_COST} Surge`,
+    mods: [
+      M({ id: "wl_fall_sky", name: "Skybreak", spendAll: true, blurb: "Spend-all: the whole bar goes into one huge spear.", effect: () => `${SPEND_TXT} Landing +0.4 tiles per extra ${SURGE_COST}` }),
+      M({ id: "wl_fall_fallout", name: "Fallout", blurb: "Leaves a patch of your element.", effect: (m) => `${P(falloutPct(m))} of the hit per second for ${FALLOUT_T}s` }),
+      M({ id: "wl_fall_twin", name: "Twin Fall", blurb: "A second spear lands right after.", effect: (m) => `Second spear at ${P(twinPct(m))} after ${TWIN_DELAY}s` }),
+    ],
+  }),
+  D({ id: "wl_nova", name: "Resonant Nova", tab: "lcombat", reqLvl: 6, row: 0, col: 1, glyph: "✺",
+    resCost: () => SURGE_COST,
+    blurb: "Slam the spear butt down: a ring of your element bursts out around you. The pack pick.",
+    effect: (l) => `${pm(novaDmg(l))} weapon damage within ${NOVA_R} tiles · ${SURGE_COST} Surge`,
+    mods: [
+      M({ id: "wl_nova_mega", name: "Mega Slam", spendAll: true, blurb: "Spend-all: dump the whole bar into one huge slam.", effect: () => `${SPEND_TXT} Radius +0.4 tiles per extra ${SURGE_COST}` }),
+      M({ id: "wl_nova_field", name: "Spearfield", blurb: "Spears stay standing in the ground and pulse your element.", effect: (m) => `${P(fieldPct(m))} weapon damage every ${FIELD_TICK}s within ${FIELD_R} tiles for ${FIELD_T}s` }),
+      M({ id: "wl_nova_gather", name: "Gathering", blurb: "Pulls enemies in before the burst. Bosses and elites resist.", effect: (m) => `Pulls enemies within ${gatherReach(m).toFixed(1)} tiles` }),
+    ],
+  }),
+  D({ id: "wl_lance", name: "Splitting Lance", tab: "lcombat", reqLvl: 6, row: 0, col: 2, glyph: "⟴",
+    resCost: () => SURGE_COST,
+    blurb: "Throw a lance that bursts on impact into bolts at the enemies around it. Fires in place.",
+    effect: (l) => `${pm(lanceDmg(l))} weapon damage, then up to ${LANCE_BOLTS} bolts at ${LANCE_BOLT_PCT}% to enemies within ${lanceBurstR()} tiles · ${SURGE_COST} Surge`,
+    mods: [
+      M({ id: "wl_lance_over", name: "Overcharge", spendAll: true, blurb: "Spend-all: more damage and one more bolt per extra 40 Surge.", effect: () => `${SPEND_TXT} +1 bolt per extra ${SURGE_COST}` }),
+      M({ id: "wl_lance_seek", name: "Seeking Bolts", blurb: "Bolts go for the weakest enemies first and hit harder.", effect: (m) => `Bolts aim at the lowest-life enemies, +${P(seekingPct(m))} damage` }),
+      M({ id: "wl_lance_long", name: "Long Burst", blurb: "The bolts reach further.", effect: (m) => `Bolts reach ${lanceBurstR(m).toFixed(1)} tiles` }),
+    ],
+  }),
+  // ---- Utility: free, long ----
+  D({ id: "wl_ward", name: "Elemental Ward", tab: "lutility", reqLvl: 12, row: 0, col: 0, glyph: "🛡",
+    blurb: "More defense and resistances; melee attackers take your stance element back. No Surge cost.",
+    effect: (l) => `+${P(wardDef(l))} defense, +${wardRes(l).toFixed(1).replace(/\.0$/, "")}% all resistances, attackers take ${WARD_THORN}% back, for ${wlUtilDur(l).toFixed(1).replace(/\.0$/, "")}s · free`,
+    mods: [
+      M({ id: "wl_ward_hard", name: "Hardened", blurb: "Even more defense.", effect: (m) => `+${P(hardenedDef(m))} defense` }),
+      M({ id: "wl_ward_thorn", name: "Thorned", blurb: "Attackers take much more back.", effect: (m) => `Attackers take ${P(WARD_THORN + thornPct(m))} back` }),
+      M({ id: "wl_ward_fleet", name: "Fleet", blurb: "Move faster while it lasts.", effect: (m) => `+${P(fleetMove(m))} move speed` }),
+    ],
+  }),
+  D({ id: "wl_tempo", name: "Wild Tempo", tab: "lutility", reqLvl: 12, row: 0, col: 1, glyph: "⚡",
+    blurb: "Faster attacks and movement, so more Surge per second. No Surge cost.",
+    effect: (l) => `+${P(tempoSpeed(l))} attack and move speed for ${wlUtilDur(l).toFixed(1).replace(/\.0$/, "")}s · free`,
+    mods: [
+      M({ id: "wl_tempo_surge", name: "Surge", blurb: "Basic hits build 50% more Surge.", effect: () => `Surge on hit ×${TEMPO_SURGE}: ${SURGE_GAIN * TEMPO_SURGE} first, +${SURGE_EXTRA * TEMPO_SURGE} per extra enemy, ${SURGE_CAP * TEMPO_SURGE} max` }),
+      M({ id: "wl_tempo_feet", name: "Fleet Feet", blurb: "Even faster movement.", effect: (m) => `+${P(fleetFeet(m))} move speed` }),
+      M({ id: "wl_tempo_stoke", name: "Stoke", blurb: "More damage while your bar is above 100.", effect: (m) => `+${P(stokePct(m))} damage above ${STOKE_OVER} Surge` }),
+    ],
+  }),
+  D({ id: "wl_mark", name: "Mark the Prey", tab: "lutility", reqLvl: 12, row: 0, col: 2, glyph: "◎",
+    blurb: "Mark the nearest elite (or nearest enemy): it takes more damage and your statuses on it last 50% longer. Works on bosses.",
+    effect: (l) => `Marked enemy takes +${P(markPct(l))} damage for ${wlUtilDur(l).toFixed(1).replace(/\.0$/, "")}s · free`,
+    mods: [
+      M({ id: "wl_mark_deep", name: "Deep Mark", blurb: "The mark is stronger.", effect: (m) => `+${P(deepMark(m))} more damage taken` }),
+      M({ id: "wl_mark_spread", name: "Spreading Mark", blurb: "When the marked enemy dies, the mark jumps to the next.", effect: () => `On death, marks the nearest enemy within ${MARK_RANGE} tiles` }),
+      M({ id: "wl_mark_focus", name: "Hunter's Focus", blurb: "Hits on the marked enemy build 50% more Surge.", effect: () => `Surge on hit ×${HUNTER_SURGE} on the mark` }),
+    ],
+  }),
+  // ---- Ultimates: one shared 6.5 s cooldown ----
+  D({ id: "wl_tempest", name: "Tempest of Spears", tab: "lultimate", reqLvl: 18, row: 0, col: 0, glyph: "☄", cool: WL_ULT_CD, cdGroup: WL_ULT_GROUP,
+    blurb: "Spears of your element rain across a big area for a few seconds. The pack melter.",
+    effect: (l) => `${TEMPEST_N} spears over ${TEMPEST_T}s within ${TEMPEST_R} tiles, ${pm(tempestDmg(l))} weapon damage each · ${WL_ULT_CD}s shared cooldown`,
+    mods: [
+      M({ id: "wl_tempest_wide", name: "Wider Storm", blurb: "A bigger storm.", effect: (m) => `${P((widerStorm(m) - 1) * 100 + 20)} wider` }),
+      M({ id: "wl_tempest_barrage", name: "Barrage", blurb: "More spears.", effect: () => `+${BARRAGE_N} spears` }),
+      M({ id: "wl_tempest_linger", name: "Lingering", blurb: "The storm lasts longer.", effect: (m) => `+${S(lingerT(m))}, same spears per second` }),
+    ],
+  }),
+  D({ id: "wl_sky", name: "Skypiercer", tab: "lultimate", reqLvl: 18, row: 0, col: 1, glyph: "⇣", cool: WL_ULT_CD, cdGroup: WL_ULT_GROUP,
+    blurb: "A giant spear lands on the target for one huge hit, then a beam pulses on the spot. The boss pick.",
+    effect: (l) => `${pm(skyDmg(l))} weapon damage, ×${skyVsElite()} to champions, uniques and bosses, then ${SKY_BEAM_PCT}% every ${SKY_BEAM_TICK}s for ${SKY_BEAM_T}s · ${WL_ULT_CD}s shared cooldown`,
+    mods: [
+      M({ id: "wl_sky_heavy", name: "Heavier", blurb: "A harder impact.", effect: (m) => `+${P(heavierPct(m))} impact damage` }),
+      M({ id: "wl_sky_beam", name: "Longer Beam", blurb: "The beam lasts longer.", effect: (m) => `+${S(longerBeam(m))} beam` }),
+      M({ id: "wl_sky_shatter", name: "Shatterpoint", blurb: "Much more damage on a Marked enemy.", effect: (m) => `+${P(shatterPct(m))} damage on the marked enemy` }),
+    ],
+  }),
+  D({ id: "wl_conv", name: "Primal Convergence", tab: "lultimate", reqLvl: 18, row: 0, col: 2, glyph: "✦", cool: WL_ULT_CD, cdGroup: WL_ULT_GROUP,
+    blurb: "For 4 s the spear carries all four elements: every hit applies every status.",
+    effect: (l) => `${CONV_T}s: +${P(convDmg(l))} damage, every hit burns, shocks, chills and poisons · ${WL_ULT_CD}s shared cooldown · free`,
+    mods: [
+      M({ id: "wl_conv_over", name: "Overflow", spendAll: true, blurb: "Spend-all: pour the whole bar in for more damage during it.", effect: (m) => `Spends ALL Surge (at least ${SURGE_COST}): +${P(overflowPer40(m))} damage per ${SURGE_COST} spent` }),
+      M({ id: "wl_conv_prism", name: "Prism Nova", blurb: "A nova of every element when it ends.", effect: (m) => `${pm(prismDmg(m))} weapon damage within ${PRISM_R} tiles at the end` }),
+      M({ id: "wl_conv_storm", name: "Stormfront", blurb: "Lightning arcs off every hit.", effect: () => `Every hit arcs to ${WL_ARC.big.n} more enemies` }),
+    ],
+  }),
+];
+
+export const WL_IDS = new Set(WL_SKILLS.map((s) => s.id));
+/** skills that fire in place (no melee walk-in): throws, slams around you, buffs, Ultimates */
+export const WL_RANGED = new Set(["wl_skewer", "wl_fall", "wl_lance", "wl_sky"]);

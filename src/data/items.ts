@@ -95,6 +95,10 @@ export const ITEM_BASES: ItemBase[] = [
   { ...W("javelin", "Javelin", "spear", 1, 4, 0.54, [0.6, 1.4], 1.05, [8, 1], [14, 1.6]), thrown: { max: 200, range: 10 }, reach: 1.15, price: 40, weight: 0.35 },
   // v1.0: Amazon weapons (they drop for every class)
   { ...W("spear", "Spear", "spear", 2, 4, 0.56, [0.45, 1.55], 1.8, [14, 1.8], [12, 1.6], 2), reach: 1.50, price: 65, weight: 0.45 },
+  // v1.58 Wildlance polearms (two-handed spears). Weight 0 here: they drop only through the Wildlance's class lean
+  // (CLASS_DROP_WEIGHTS.wildlance), so every other class's drops stay exactly as they were. Art: the pike's for now.
+  { ...W("glaive", "Glaive", "spear", 2, 4, 0.52, [0.55, 1.45], 1.65, [16, 2.0], [12, 1.5], 2), reach: 1.55, price: 70, weight: 0 },
+  { ...W("halberd", "Halberd", "spear", 2, 4, 0.6, [0.45, 1.55], 2.0, [22, 2.4], [8, 1.0], 2), reach: 1.6, price: 75, weight: 0 },
   { ...W("short_bow", "Short Bow", "bow", 2, 3, 0.42, [0.55, 1.45], 1.05, [0, 0.6], [14, 1.9], 2), range: 11, reach: 0.80, price: 55, weight: 0.45 },
   { ...W("long_bow", "Long Bow", "bow", 2, 4, 0.56, [0.5, 1.5], 1.55, [12, 1.2], [16, 2.1], 2), range: 12, reach: 0.80, price: 70, weight: 0.4 },
   // v1.6 Sorceress weapons: a two-handed battle staff and a one-handed wand (+Sorceress skills only)
@@ -125,6 +129,8 @@ export const CLASS_USE: Record<string, string> = {
   throwing_axe: "Thrown (stack of 30). Swingy damage. Throwing Mastery when thrown, Axe Mastery in melee. Refilled free in camp.",
   javelin: "Thrown (stack of 100) or used to stab in melee: pick Throw or Stab as your basic attack. Throwing Mastery when thrown, Spear Mastery in melee. Amazon javelin skills use it.",
   spear: "Two-handed reach weapon: the longest melee reach in the game. Spear Mastery; Amazon spear skills use it.",
+  glaive: "Two-handed polearm: a little faster than a Spear with a tighter damage spread, and a touch more reach. Wildlance skills use it; Amazon spear skills too.",
+  halberd: "Two-handed polearm: slow and heavy, the biggest spear hit and the longest reach. Wildlance skills use it; Amazon spear skills too.",
   short_bow: "Two-handed bow, the faster of the two. Shoots arrows from a quiver in the off-hand (Shoot basic attack). Damage grows with Dexterity.",
   long_bow: "Two-handed bow: slower, more damage and range than the Short Bow. Needs a quiver of arrows. Damage grows with Dexterity.",
   battle_staff: "Two-handed Sorceress staff: steady damage, low Strength. Rolls +Sorceress skills (fire, cold, lightning). Staff reach.",
@@ -296,7 +302,7 @@ export const QUALITY_LABEL: Record<Quality, string> = { normal: "Normal", magic:
  * v1.6: three classes (the Sorceress's battle staff and wand join), built by the same rule; v1.25 adds the Wizard
  * with the same caster weapons, and the orb leans to caster classes against the shield (the shield slot keeps its total weight).
  */
-export const CLASS_WEAPON_BASES: Record<"barbarian" | "amazon" | "sorceress" | "wizard" | "berserker", string[]> = {
+export const CLASS_WEAPON_BASES: Record<"barbarian" | "amazon" | "sorceress" | "wizard" | "berserker" | "wildlance", string[]> = {
   barbarian: ["sword", "axe", "mace", "great_sword"],
   amazon: ["javelin", "spear", "short_bow", "long_bow"],
   sorceress: ["battle_staff", "wand"],
@@ -304,6 +310,9 @@ export const CLASS_WEAPON_BASES: Record<"barbarian" | "amazon" | "sorceress" | "
   // v1.39: the Berserker leans to the Barbarian's melee weapons (and the shield); listed once per base, so no other
   // class's weights change
   berserker: ["sword", "axe", "mace", "great_sword"],
+  // v1.58: the Wildlance leans to javelins and spears (already the Amazon's, so no other class's weights move) and her
+  // polearms, which have no weight of their own (see wlWeights)
+  wildlance: ["javelin", "spear", "glaive", "halberd"],
 };
 export const CLASS_LEAN = 0.4;
 function leanWeights(cls: keyof typeof CLASS_WEAPON_BASES): Record<string, number> {
@@ -318,6 +327,7 @@ function leanWeights(cls: keyof typeof CLASS_WEAPON_BASES): Record<string, numbe
       // each foreign base once: two caster classes sharing staves must not double-move that weight
       if (seen.has(id)) continue;
       seen.add(id);
+      if (w(id) === 0) continue; // v1.58: a weightless base (the Wildlance polearms) stays out of everyone else's table
       out[id] = w(id) * (1 - CLASS_LEAN);
       moved += w(id) * CLASS_LEAN;
     }
@@ -335,17 +345,29 @@ function leanWeights(cls: keyof typeof CLASS_WEAPON_BASES): Record<string, numbe
   }
   return out;
 }
-export const CLASS_DROP_WEIGHTS: Record<"barbarian" | "amazon" | "sorceress" | "wizard" | "berserker", Record<string, number>> = {
+/** v1.58: the Wildlance's spear weight is shared with the two polearms (0 weight for everyone else) */
+export const WL_POLEARM_SHARE = 0.3;
+function wlWeights(): Record<string, number> {
+  const out = leanWeights("wildlance");
+  const sp = out.spear;
+  out.glaive = sp * WL_POLEARM_SHARE;
+  out.halberd = sp * WL_POLEARM_SHARE;
+  out.spear = sp * (1 - 2 * WL_POLEARM_SHARE);
+  return out;
+}
+export const CLASS_DROP_WEIGHTS: Record<"barbarian" | "amazon" | "sorceress" | "wizard" | "berserker" | "wildlance", Record<string, number>> = {
   barbarian: leanWeights("barbarian"),
   amazon: leanWeights("amazon"),
   sorceress: leanWeights("sorceress"),
   wizard: leanWeights("wizard"),
   berserker: leanWeights("berserker"),
+  wildlance: wlWeights(),
 };
 export const dropWeight = (b: ItemBase, cls?: string): number => (cls ? CLASS_DROP_WEIGHTS[cls as "amazon"]?.[b.id] : undefined) ?? b.weight;
 
 export function rollBase(roll = Math.random, cls?: string): ItemBase {
-  const pool = ITEM_BASES.filter((b) => b.weight > 0);
+  // v1.58: a base with no weight of its own (the Wildlance polearms) can still drop through a class lean
+  const pool = ITEM_BASES.filter((b) => b.weight > 0 || dropWeight(b, cls) > 0);
   const total = pool.reduce((a, b) => a + dropWeight(b, cls), 0);
   let r = roll() * total;
   for (const b of pool) {
@@ -376,6 +398,9 @@ export function lookOf(it: Item | undefined | null): string | undefined {
     case "long_bow": return pick([[11, "long_bow"], [99, "long_battle_bow"]]);
     case "short_bow": return pick([[11, "short_bow"], [99, "short_battle_bow"]]);
     case "spear": return pick([[11, "spear"], [99, "pike"]]);
+    // v1.58 placeholder art: the polearms use the pike's look until their own art lands
+    case "glaive":
+    case "halberd": return "pike";
     case "arrows":
     case "quarterstaff":
     case "throwing_knife":

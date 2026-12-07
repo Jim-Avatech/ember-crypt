@@ -56,7 +56,7 @@ describe("v1.32 release", () => {
 
 describe("v1.32 gating is a class-data option, Wizard only", () => {
   it("only the Wizard has skill gates; other classes have no tree or modifier gates and the same required levels", () => {
-    expect(Object.keys(CLASS_SKILL_GATES).sort()).toEqual(["berserker", "wizard"]); // v1.39: the Berserker opens like the Wizard
+    expect(Object.keys(CLASS_SKILL_GATES).sort()).toEqual(["berserker", "wildlance", "wizard"]); // v1.39: the Berserker opens like the Wizard; v1.58: the Wildlance too
     expect(CLASS_SKILL_GATES.barbarian).toBeUndefined();
     expect(CLASS_SKILL_GATES.amazon).toBeUndefined();
     expect(CLASS_SKILL_GATES.sorceress).toBeUndefined();

@@ -6,7 +6,7 @@ import {
   isBow, isThrowing, offBlocked, itemDamage, itemDefense, itemName, itemPrice, itemReqs, qualityOf, sellPrice,
 } from "./data/items";
 import type { SaveData } from "./game";
-import { CLASS_NAME, CLASS_SKILL_GATES, CLASS_TABS, MAX_SKILL_LVL, SKILLS, SKILL_BY_ID, skillUnlockLevel, modUnlockLevel, treeUnlockLevel, SKILL_SLOTS, type Tab, TAB_NAMES, isBasic } from "./data/skills";
+import { CLASS_NAME, CLASS_SKILL_GATES, CLASS_TABS, MAX_SKILL_LVL, SKILLS, SKILL_BY_ID, skillUnlockLevel, modUnlockLevel, treeUnlockLevel, SKILL_SLOTS, type Tab, TAB_NAMES, isBasic, CLASS_STANCES, openStances } from "./data/skills";
 import { NO_DUAL_MSG, AMAZON_SPEED, BUYBACK_MAX, CLASS_DEF, fmtDps, RESPEC_FREE, respecCost, resourceRegenPerSec, SPELL_LEECH_PCT, type Game, type Stats, VENDOR_H, VENDOR_W, xpForLevel } from "./game";
 import { Input } from "./input";
 import { GRID_H, GRID_W, POT_STACK, STASH_H, STASH_TABS, STASH_W, overlapping, potQty, sizeOf, stashTabUnlockLevel } from "./inventory";
@@ -214,6 +214,7 @@ export class Ui {
         <button id="btn-swap" class="pbtn swap" aria-label="Swap weapons (W)"><span>⇄</span><b>I</b></button>
         <button id="btn-hp" class="pbtn hp" aria-label="Healing potion"><b></b></button>
         <button id="btn-mp" class="pbtn mp" aria-label="Mana potion"><b></b></button>
+        <button id="btn-elem" class="ebtn" hidden aria-label="Swap element"><span class="egem"></span><b>Fire</b></button>
         <button id="btn-ctx" hidden></button>
         <div id="tutorial" hidden>
           <div class="tut-left">Put your thumb anywhere here<br/>and drag to move</div>
@@ -257,6 +258,11 @@ export class Ui {
     Input.tapButton($(root, "#btn-swap"), () => this.swapTap());
     Input.tapButton($(root, "#btn-hp"), () => this.game().usePotion("hp"));
     Input.tapButton($(root, "#btn-mp"), () => this.game().usePotion("mp"));
+    // v1.58: the stance gem (in the mana button's spot; classes with stances have no mana)
+    Input.tapButton($(root, "#btn-elem"), () => {
+      this.game().cycleStance();
+      this.refresh();
+    });
     Input.tapButton($(root, "#btn-ctx"), () => this.contextTap());
     Input.tapButton($(root, "#btn-town"), () => this.recallTap());
     Input.tapButton($(root, "#btn-respawn"), () => {
@@ -408,6 +414,20 @@ export class Ui {
     $(r, "#btn-mp").classList.toggle("empty", p.mpPots === 0);
     $(r, "#btn-mp").classList.toggle("hidden", !g.usesMana());
     $(r, "#btn-mp").style.display = g.usesMana() ? "" : "none";
+    {
+      const st = g.stance();
+      const eb = $(r, "#btn-elem") as HTMLButtonElement;
+      eb.hidden = !st;
+      if (st) {
+        const def = CLASS_STANCES[p.cls]?.find((s) => s.elem === st);
+        const open = openStances(p.cls, p.level).length;
+        eb.style.setProperty("--elem-color", def?.color ?? "#ff6a18");
+        const lab = eb.querySelector("b");
+        if (lab && lab.textContent !== def?.name) lab.textContent = def?.name ?? "";
+        eb.setAttribute("aria-label", `Element: ${def?.name ?? ""}${open > 1 ? " (tap to switch)" : ""}`);
+        eb.classList.toggle("locked", open <= 1);
+      }
+    }
     $(r, "#btn-swap b").textContent = p.weaponSet === 1 ? "II" : "I";
     $(r, "#btn-swap").classList.toggle("cool", g.swapWait() > 0);
     $(r, "#btn-swap").classList.toggle("empty", !g.hasAltSet());
@@ -1346,7 +1366,7 @@ export class Ui {
         ${fz}
         <div class="kv"><span>Defense <small>absorbs ${d.armorPct}% of physical damage</small></span><b>${d.def}</b></div>
         <div class="kv"><span>Life</span><b>${Math.ceil(p.hp)} / ${d.maxHp}</b></div>
-        <div class="kv"><span>${g.hasResourceBar() ? g.resourceName() : "Mana"}</span><b${p.cls === "berserker" ? ` style="color:${g.resourceColor()}"` : ""}>${g.hasResourceBar() ? `${Math.round(p.resource ?? 0)} / ${g.resourceMax()}` : `${Math.ceil(p.mana)} / ${d.maxMana}`}</b></div>
+        <div class="kv"><span>${g.hasResourceBar() ? g.resourceName() : "Mana"}</span><b${p.cls === "berserker" || p.cls === "wildlance" ? ` style="color:${g.resourceColor()}"` : ""}>${g.hasResourceBar() ? `${Math.round(p.resource ?? 0)} / ${g.resourceMax()}` : `${Math.ceil(p.mana)} / ${d.maxMana}`}</b></div>
         ${g.hasResourceBar() && d.resRegen > 0 ? `<div class="kv"><span>${g.resourceName()} regen</span><b>${d.resRegen.toFixed(2)} / s</b></div>` : ""}
         <div class="kv"><span>Critical strike</span><b>${d.crit}%</b></div>
         <div class="kv resrow"><span>Resistances</span><b>${RES_ORDER.map((k) => `<i class="r-${k}" title="${RES_LABEL[k]}" aria-label="${RES_LABEL[k]} ${d.res[k]}%">${d.res[k]}%</i>`).join(" ")}</b></div>

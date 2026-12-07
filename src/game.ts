@@ -33,7 +33,9 @@ import { type ChainBite, spawnBite, updateBites } from "./vfxChain";
 import type { MetricCtx } from "./telemetry";
 import { FCR_CAP, SORC_IDS, type SpellBaseParts, castTimeFor, spellBaseParts, warmthRegen } from "./data/sorc";
 import { WIZ_IDS, WIZ_MOD_REMAP } from "./data/wizard";
-import { ARCANE, FURY, type ClassResourceDef, resourceHitGain } from "./data/resources";
+import { ARCANE, FURY, SURGE, type ClassResourceDef, resourceHitGain } from "./data/resources";
+import { WL_IDS } from "./data/wildlance";
+import * as WLG from "./wlGame";
 import * as BZ from "./data/berserker";
 import { BAL, armorReduction, bossDmgMul, bossHpMul, dmgBend, matchedMlvl } from "./balance";
 import { DAMAGE_SPELLS, TIMED_SB_BUFFS, type SorcBuffs, type SorcHost, type Spell, castSorc, startCooldown, spellDps, enchantBonus, sorcBlock, sorcDefPct, sorcOnHurt, updateSorc } from "./spells";
@@ -54,6 +56,7 @@ export const CLASS_WEAPONS: Record<HeroClass, string[]> = {
   sorceress: ["battle_staff", "wand"],
   wizard: ["battle_staff", "wand"],
   berserker: ["sword", "axe", "mace", "great_sword"],
+  wildlance: ["spear", "glaive", "halberd", "javelin"],
 };
 /** v1.1: every equipment slot, in a fixed order (for the usable-gear cache) */
 const EQUIP_ORDER: EquipSlot[] = ["main", "off", "head", "chest", "gloves", "boots", "belt", "ring1", "ring2", "amulet"];
@@ -231,6 +234,8 @@ export interface Projectile {
   /** v1.39 Throwing Frenzy: the cast's hit list (Fury on hit) and its damage share */
   bz?: number[];
   bzMul?: number;
+  /** v1.58 Wildlance thrown spears (Skewer Throw, Splitting Lance): damage, spend-all scaling, pierces left, element */
+  wl?: { pct: number; mult: number; status: number; pierce: number; elem: string; ret?: boolean; bolts?: number };
   t: number;
   /** v1.0: what flies (thrown weapon by default), its element color, monsters already hit (piercing) */
   kind?: "weapon" | "arrow" | "bolt" | "cbolt";
@@ -359,6 +364,8 @@ export interface Player {
   sb?: SorcBuffs;
   /** v1.39 Berserker timers (seconds left): War Shout, Iron Skin, Unbridled Wrath, the Second Leap window */
   bz?: BzBuffs;
+  /** v1.58 Wildlance: stance element, Jab beat, buff timers (seconds left), the mark */
+  wl?: WLG.WlState;
   flash: number;
   z: number;
   moveTarget: GroundItem | null;
@@ -860,6 +867,8 @@ export const CLASS_DEF: Record<HeroClass, { stats: Stats; life: number; lifePerV
   wizard: { stats: { str: 10, dex: 25, vit: 10, ene: 35 }, life: 40, lifePerVit: 2, mana: 10, manaPerEne: 0, lifePerLvl: 1, manaPerLvl: 0, resource: ARCANE },
   // v1.39: the Berserker starts like the Barbarian (same stats and life growth) but fights with Fury, not mana
   berserker: { stats: BASE_STATS, life: 55, lifePerVit: 4, mana: 10, manaPerEne: 0, manaPerLvl: 0, resource: FURY },
+  // v1.58: the Wildlance is a nimble reach fighter: Amazon-like Dex, a bit more Strength and life; Surge, not mana
+  wildlance: { stats: { str: 25, dex: 25, vit: 20, ene: 10 }, life: 52, lifePerVit: 3, mana: 10, manaPerEne: 0, manaPerLvl: 0, resource: SURGE },
 };
 export const isHeroClass = (c: unknown): c is HeroClass => (HERO_CLASSES as string[]).includes(c as string);
 
@@ -884,6 +893,8 @@ export interface SaveData {
   floor: number;
   maxFloor: number;
   player: Pick<Player, "level" | "xp" | "base" | "statPoints" | "skillPoints" | "skills" | "slots" | "bag" | "equip" | "gold" | "hpPots" | "mpPots" | "kills"> & {
+    /** v1.58 Wildlance stance element (absent = fire) */
+    stance?: string;
     stashGold?: number; stash?: BagEntry[]; unclaimed?: Item[]; artifacts?: FoundArtifact[]; towerOpen?: boolean; towerBest?: number; hid?: string; life?: HeroLife; altSet?: { main?: Item; off?: Item }; weaponSet?: 0 | 1; cls?: HeroClass; name?: string; mainAtk?: string | null; resource?: number; skillMods?: Record<string, string>; modPts?: Record<string, number>;
   };
   /** v1.0: when the (shared) stash last changed; the newest copy of the stash wins across heroes */
@@ -1059,7 +1070,9 @@ export function mainAtkOk(id: unknown, cls: HeroClass): id is string {
 export const ONCE_PER_PRESS = new Set(["leap", "howl", "find_potion", "taunt", "shout", "find_item", "battle_cry", "battle_orders", "grim_ward", "war_cry", "battle_command", "inner_sight", "slow_missiles", "decoy", "valkyrie",
   "blaze", "enchant", "frozen_armor", "shiver_armor", "chilling_armor", "thunder_storm", "energy_shield", "teleport",
   // v1.39 Berserker: free buffs and the leap fire once per press
-  "bzk_war_shout", "bzk_iron_skin", "bzk_leap"]);
+  "bzk_war_shout", "bzk_iron_skin", "bzk_leap",
+  // v1.58 Wildlance: the free Utility buffs fire once per press
+  "wl_ward", "wl_tempo", "wl_mark"]);
 /**
  * v1.3 freeze resistance by monster tier: base share of a freeze (and half of it for chill) shaved off, plus
  * FREEZE_RES_PER_FLOOR per floor past the first for everything but normal monsters, capped at FREEZE_RES_CAP; and how
@@ -1526,6 +1539,13 @@ export class Game {
     };
     if (save) {
       Object.assign(this.player, JSON.parse(JSON.stringify(save.player)));
+      // v1.58: the Wildlance's stance is saved as a plain field (additive; the save version stays the same)
+      {
+        const pl = this.player as Player & { stance?: unknown };
+        const st = pl.stance;
+        delete pl.stance;
+        if (pl.cls === "wildlance") pl.wl = { elem: st === "light" || st === "cold" || st === "poison" ? st : "fire", beat: 0, ward: 0, tempo: 0, mark: 0, markId: -1, conv: 0, convMul: 1 };
+      }
       this.player.bag = this.player.bag ?? [];
       this.player.stash = this.player.stash ?? [];
       this.player.artifacts = this.player.artifacts ?? [];
@@ -1583,6 +1603,12 @@ export class Game {
       this.player.equip.chest = makeItem("armor", 1);
       this.player.equip.belt = makeItem("belt", 1);
       this.player.mpPots = 0;
+    } else if (cls === "wildlance") {
+      // v1.58: a spear and light armor; no mana potions (Surge is not mana)
+      this.player.equip.main = makeItem("spear", 1);
+      this.player.equip.chest = makeItem("armor", 1);
+      this.player.equip.belt = makeItem("belt", 1);
+      this.player.mpPots = 0;
     } else if (cls === "amazon") {
       // D2 Amazon: javelins and a buckler; a short bow and a quiver wait in the bag
       this.player.equip.main = makeItem("javelin", 1);
@@ -1636,6 +1662,7 @@ export class Game {
         ...(this.hasAltSet() ? { altSet: this.savedAlt() } : {}), ...(p.weaponSet === 1 ? { weaponSet: 1 as const } : {}),
         ...(p.unclaimed?.length ? { unclaimed: p.unclaimed } : {}),
         ...(this.hasResourceBar() ? { resource: Math.round(p.resource ?? 0) } : {}),
+        ...(p.wl && p.wl.elem !== "fire" ? { stance: p.wl.elem } : {}),
         ...(p.skillMods && Object.keys(p.skillMods).length ? { skillMods: p.skillMods } : {}),
         ...(p.modPts && Object.keys(p.modPts).length ? { modPts: p.modPts } : {}),
       },
@@ -1841,7 +1868,9 @@ export class Game {
     this.castLvl.clear();
     p.sb = {};
     if (p.bz) p.bz = { shout: 0, iron: 0, wrath: 0, leap2: 0 };
+    if (p.wl) p.wl = { ...p.wl, beat: 0, ward: 0, tempo: 0, mark: 0, markId: -1, conv: 0, convMul: 1, pin: false };
     this.bzZones = [];
+    this.wlFx = [];
     this.spells = [];
     p.frenzy = { stacks: 0, t: 0, decay: 0 };
     this.patches = [];
@@ -2292,6 +2321,10 @@ export class Game {
     if (p.sb) defPct += sorcDefPct(this as unknown as SorcHost);
     const bzd = this.bzDefense();
     defPct += bzd.def;
+    // v1.58 Wildlance: Elemental Ward (defense, resists) and Wild Tempo / Fleet (speed); zeros for everyone else
+    const wld = p.wl ? WLG.wlDefense(this as unknown as WLG.WlHost) : { def: 0, res: 0 };
+    const wls = p.wl ? WLG.wlSpeed(this as unknown as WLG.WlHost) : { ias: 0, move: 0 };
+    defPct += wld.def;
     const stam = stamLife(this.skillLevel("increased_stamina"));
     const boMul = p.buffs.bo > 0 ? 1 + boPct(this.buffLevel("battle_orders") || 1) / 100 : 1;
     const cd = CLASS_DEF[p.cls] ?? CLASS_DEF.barbarian;
@@ -2306,11 +2339,11 @@ export class Game {
     const perStack = fl ? frenzyIas(fl) : bfl ? BZ.bzFrenzyIas(bfl) : 0;
     const perMove = fl ? frenzyMove(fl) : bfl ? BZ.bzFrenzyIas(bfl) : 0;
     const gearIas = Math.min(60, g("ias"));
-    const ias = (p.frenzy.stacks * perStack) / 100 + gearIas / 100 + (p.bz && p.bz.wrath > 0 ? BZ.WRATH_IAS / 100 : 0);
-    const move = (p.frenzy.stacks * perMove) / 100;
+    const ias = (p.frenzy.stacks * perStack) / 100 + gearIas / 100 + (p.bz && p.bz.wrath > 0 ? BZ.WRATH_IAS / 100 : 0) + wls.ias;
+    const move = (p.frenzy.stacks * perMove) / 100 + wls.move;
     const frw = g("frw");
     const m = hands[0];
-    const all = g("ares") + natRes(this.skillLevel("natural_resistance")) + bzd.res;
+    const all = g("ares") + natRes(this.skillLevel("natural_resistance")) + bzd.res + wld.res;
     const cap = (v: number) => Math.min(75, v);
     const bd = this.basicDps(hands, ias);
     const def = p.buffs.bers > 0 ? 0 : Math.round((armor + s.dex / 4) * (1 + defPct / 100));
@@ -2394,6 +2427,8 @@ export class Game {
       add("bzk_wrath", "Unbridled Wrath", p.bz.wrath, "buff");
       add("bzk_leap", "Second Leap", p.bz.leap2, "buff");
     }
+    // v1.58 Wildlance
+    if (p.wl) for (const b of WLG.wlBuffs(this as unknown as WLG.WlHost)) add(b.id, b.name, b.t, b.id === "wl_mark" ? "debuff" : "buff");
     add("decoy", "Decoy", this.allies.reduce((a, al) => (al.kind === "decoy" ? Math.max(a, al.life - al.t) : a), 0), "buff");
     add("grim_ward", "Grim Ward", this.wards.reduce((a, w) => Math.max(a, w.life - w.t), 0), "buff");
     add("inner_sight", "Inner Sight", most((m) => m.sight?.t ?? 0), "debuff");
@@ -2663,6 +2698,7 @@ export class Game {
     this.updateBurn(dt);
     this.updateBleed(dt);
     if (this.player.bz || this.bzZones.length) this.updateBerserker(dt, d);
+    if (this.player.wl || this.wlFx.length) WLG.updateWildlance(this as unknown as WLG.WlHost, dt, d);
     if (this.allies.length) this.updateAllies(dt);
     this.updateShots(dt, d);
     this.updateNovas(dt, d);
@@ -3667,7 +3703,7 @@ export class Game {
       this.noteCast(skill, this.skillLevel(skill));
       p.buffs.bers = BERSERK_DEF_T;
     }
-    if ((skill === "bzk_bash" || skill === "bzk_cleave" || skill === "bzk_frenzy") && sw && sw.type === "swing") {
+    if ((skill === "bzk_bash" || skill === "bzk_cleave" || skill === "bzk_frenzy" || skill === "wl_jab" || skill === "wl_sweep") && sw && sw.type === "swing") {
       sw.bz = [];
     }
     const ranged = skill ? this.rangedDeliveryRange(skill) : null;
@@ -3741,6 +3777,20 @@ export class Game {
       hands = [0];
       dur = d.hands[0].speed * 1.35;
       hitAt = [0.6];
+    } else if (skill === "wl_jab" && this.modOn(skill, "wl_jab_flurry")) {
+      // v1.58 Wildlance Flurry: four quick stabs
+      hands = [0, 0, 0, 0];
+      dur = d.hands[0].speed * 1.3;
+      hitAt = [0.18, 0.38, 0.58, 0.8];
+    } else if (skill === "wl_jab") {
+      // a quick thrust
+      hands = [0];
+      dur = d.hands[0].speed * 0.85;
+      hitAt = [0.45];
+    } else if (skill === "wl_sweep" && this.modOn(skill, "wl_sweep_double")) {
+      hands = [0, 0];
+      dur = d.hands[0].speed * 1.2;
+      hitAt = [0.35, 0.75];
     } else if (skill && (TWO_HIT.has(skill) || skill === "bzk_frenzy" || (skill === "bzk_cleave" && this.modOn(skill, "bzk_cleave_double")))) {
       // one hit with each weapon when dual wielding, otherwise two with the main hand (two-handers included)
       hands = d.dual ? [0, 1] : [0, 0];
@@ -4100,7 +4150,8 @@ export class Game {
   /** v1.39: everything that scales resource gains (Fury Surge ×1.5 while War Shout is up) */
   resourceGainMul(): number {
     const b = this.player.bz;
-    return b && b.shout > 0 && this.modOn("bzk_war_shout", "bzk_shout_surge") ? BZ.FURY_SURGE_MUL : 1;
+    const wl = this.player.wl ? WLG.wlGainMul(this as unknown as WLG.WlHost) : 1;
+    return (b && b.shout > 0 && this.modOn("bzk_war_shout", "bzk_shout_surge") ? BZ.FURY_SURGE_MUL : 1) * wl;
   }
   /** v1.39: a Basic cast hit `m`: the n-th distinct enemy of that cast adds its share of the class resource */
   resourceOnHit(list: number[] | undefined, m: Monster) {
@@ -4120,6 +4171,16 @@ export class Game {
   private bzHitIdx = 0;
   /** Berserker ground effects (Earthquake, Chain Blades) */
   bzZones: BzZone[] = [];
+  /** v1.58 Wildlance strikes and ground effects (see wlGame.ts) */
+  wlFx: WLG.WlFx[] = [];
+  /** v1.58: tap the element gem (any class with stances; only the Wildlance today) */
+  cycleStance(): string {
+    return WLG.cycleStance(this as unknown as WLG.WlHost);
+  }
+  /** v1.58: the stance in use, or null for a class without stances */
+  stance(): string | null {
+    return this.player.cls === "wildlance" ? WLG.stanceOf(this as unknown as WLG.WlHost) : null;
+  }
   /** damage multiplier from the Berserker's own buffs (War Shout, Unbridled Wrath); 1 for every other class */
   bzOutMul(): number {
     const b = this.player.bz;
@@ -4674,6 +4735,7 @@ export class Game {
       this.bzProjHit(q, m);
       return false;
     }
+    if (q.wl && sk && WL_IDS.has(sk)) return WLG.wlProjHit(this as unknown as WLG.WlHost, q, m);
     const lvl = sk ? this.skillLevel(sk) : 0;
     const avg = this.avgHit(q.hand);
     const pierce = () => chance(pierceChance(this.skillLevel("pierce")) / 100);
@@ -4903,6 +4965,8 @@ export class Game {
     if (!s || !lvl || !s.implemented || s.kind !== "active") return false;
     // v1.39: the Berserker's skills (Fury, not mana)
     if (BZ.BZK_IDS.has(id)) return this.castBerserker(id, s, lvl, d);
+    // v1.58: the Wildlance's skills (Surge, stances)
+    if (WL_IDS.has(id)) return WLG.castWildlance(this as unknown as WLG.WlHost, id, s, lvl, d);
     // v1.6 Sorceress: cooldowns (Meteor, Blizzard, Fire Wall, Frozen Orb, Hydra) and room to Teleport
     if (SORC_IDS.has(id) || WIZ_IDS.has(id)) {
       const why = sorcBlock(this as unknown as SorcHost, id);
@@ -5300,8 +5364,13 @@ export class Game {
       const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
       p.x = a.fx + (a.tx - a.fx) * e;
       p.y = a.fy + (a.ty - a.fy) * e;
-      p.z = Math.sin(k * Math.PI) * 1.4;
-      if (k >= 1) {
+      p.z = Math.sin(k * Math.PI) * (WL_IDS.has(a.skill) ? 0.3 : 1.4);
+      if (k >= 1 && WL_IDS.has(a.skill)) {
+        // v1.58 Lunge: a low dash, then the jab
+        p.z = 0;
+        p.action = null;
+        WLG.wlLand(this as unknown as WLG.WlHost, d);
+      } else if (k >= 1) {
         p.z = 0;
         p.action = null;
         this.events.shake(6);
@@ -5433,6 +5502,7 @@ export class Game {
     this.hitLog.push({ hand, skill, t: this.time });
     if (this.hitLog.length > 40) this.hitLog.shift();
     if (skill && BZ.BZK_IDS.has(skill)) return this.bzMelee(skill, target, d, hand);
+    if (skill && WL_IDS.has(skill)) return WLG.wlMelee(this as unknown as WLG.WlHost, skill, target, d, hand);
     const lvl = skill ? this.skillLevel(skill) : 0;
     const h = d.hands[hand] ?? d.hands[0];
     if (skill === "fend") {
@@ -5501,7 +5571,7 @@ export class Game {
     // v1.39: Berserker buffs (War Shout, Unbridled Wrath; 1 for every other class) and the shared "damage taken" debuff
     // (only Crushing Tremor sets its `all` channel, so other classes' hits are unchanged)
     const elite = m.elite > 0 || m.def.rank === "boss" || m.def.rank === "final";
-    const k = (o.mult ?? 1) * (elite ? o.vsElite ?? 1 : 1) * this.bzOutMul() * this.takenMul(m, "phys");
+    const k = (o.mult ?? 1) * (elite ? o.vsElite ?? 1 : 1) * this.bzOutMul() * this.takenMul(m, "phys") * (p.wl ? WLG.wlOutMul(this as unknown as WLG.WlHost, m) : 1);
     dmg = Math.max(1, Math.round(dmg * k)) + (extra ? Math.max(1, Math.round(extra * k)) : 0);
     // v1.6 Enchant: fire added to each attack
     if (p.sb?.ench) dmg += Math.round(enchantBonus(this as unknown as SorcHost) * k);
@@ -6130,6 +6200,7 @@ export class Game {
     // v1.6 Sorceress: cold armors strike back, Energy Shield takes its share from mana
     if (p.sb) dmg = Math.round(sorcOnHurt(this as unknown as SorcHost, dmg, how, from));
     if (p.bz) dmg = this.bzOnHurt(dmg, how, from, d);
+    if (p.wl) WLG.wlOnHurt(this as unknown as WLG.WlHost, dmg, how, from);
     this.mHurt(dmg, src, from);
     this.lastHitPct = dmg / Math.max(1, d.maxHp);
     p.hp -= dmg;

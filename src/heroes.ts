@@ -35,6 +35,7 @@ const CLASS_BLURB: Record<HeroClass, string> = {
   sorceress: "A mage of the Zann Esu. Fire, cold and lightning spells from a staff, wand or orb; frail, but with deep mana.",
   wizard: "A new caster, apart from the Sorceress. Basic bolts build Arcane when they hit; spend it on bursts. Shares staves, wands and orbs.",
   berserker: "A new warrior, apart from the Barbarian. Basic swings build Fury when they hit; spend it on slams, spins and leaps. Shares the Barbarian's weapons.",
+  wildlance: "A new spear fighter, apart from the Amazon. Basics build Surge when they hit; spend it, or pour the whole bar into one blow. Tap the gem to switch element.",
 };
 const START_LOOK: Record<HeroClass, Look> = {
   barbarian: { main: "short_sword", off: "buckler", chest: "quilted_armor" },
@@ -42,6 +43,7 @@ const START_LOOK: Record<HeroClass, Look> = {
   sorceress: { main: "battle_staff", chest: "quilted_armor" },
   wizard: { main: "battle_staff", chest: "quilted_armor" },
   berserker: { main: "axe", chest: "quilted_armor" },
+  wildlance: { main: "spear", chest: "leather_armor" },
 };
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -157,7 +159,7 @@ export class HeroSelect {
       <div class="hbox">
         <div class="htitle">Choose your hero <small class="hcount">${heroes.length}/${MAX_HEROES}</small></div>
         <div class="hlist">${list}
-          <button class="hcard new" data-hact="new" ${canNew ? "" : "disabled"}><span class="plus">+</span><span class="hinfo"><b>New hero</b><small>${canNew ? "Barbarian, Amazon, Sorceress, Wizard or Berserker" : `All ${MAX_HEROES} hero slots are used: delete one (🗑) to make room`}</small></span></button>
+          <button class="hcard new" data-hact="new" ${canNew ? "" : "disabled"}><span class="plus">+</span><span class="hinfo"><b>New hero</b><small>${canNew ? "Barbarian, Amazon, Sorceress, Wizard, Berserker or Wildlance" : `All ${MAX_HEROES} hero slots are used: delete one (🗑) to make room`}</small></span></button>
         </div>
         <div class="hnote">The stash chest in camp is shared by all your heroes.</div>
         <div class="hbtns"><button class="gbtn hot" data-hact="dash">📊 Dashboard</button>${this.closable ? `<button class="gbtn dim" data-hact="close">Cancel</button>` : ""}</div>

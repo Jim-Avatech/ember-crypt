@@ -1,17 +1,18 @@
 import { SORC_SKILLS } from "./sorc";
 import { WIZ_SKILLS } from "./wizard";
 import { BZK_SKILLS } from "./berserker";
+import { WL_SKILLS, WL_STANCES } from "./wildlance";
 
 /** Barbarian and Amazon skill trees modeled on Diablo II: Lord of Destruction (names, tabs, level gates, prerequisites). */
-export type Tab = "combat" | "masteries" | "warcries" | "bow" | "passive" | "javelin" | "fire" | "cold" | "lightning" | "basic" | "wbasic" | "wcombat" | "wutility" | "wultimate" | "bbasic" | "bcombat" | "butility" | "bultimate";
+export type Tab = "combat" | "masteries" | "warcries" | "bow" | "passive" | "javelin" | "fire" | "cold" | "lightning" | "basic" | "wbasic" | "wcombat" | "wutility" | "wultimate" | "bbasic" | "bcombat" | "butility" | "bultimate" | "lbasic" | "lcombat" | "lutility" | "lultimate";
 /** v1.0 hero classes (v1.6: the Sorceress; v1.25: the Wizard, a new class, not a Sorceress replacement; v1.39: the Berserker, a new class, not a Barbarian replacement) */
-export type HeroClass = "barbarian" | "amazon" | "sorceress" | "wizard" | "berserker";
+export type HeroClass = "barbarian" | "amazon" | "sorceress" | "wizard" | "berserker" | "wildlance";
 /** Fire / lightning / cold, used by skill modifiers (and a skill's own element). */
 export type SkillElem = "fire" | "light" | "cold";
 /** Cycle used when a class staggers modifier unlocks by element. */
 export const SKILL_ELEM_CYCLE: SkillElem[] = ["fire", "light", "cold"];
-export const CLASS_NAME: Record<HeroClass, string> = { barbarian: "Barbarian", amazon: "Amazon", sorceress: "Sorceress", wizard: "Wizard", berserker: "Berserker" };
-export const HERO_CLASSES: HeroClass[] = ["barbarian", "amazon", "sorceress", "wizard", "berserker"];
+export const CLASS_NAME: Record<HeroClass, string> = { barbarian: "Barbarian", amazon: "Amazon", sorceress: "Sorceress", wizard: "Wizard", berserker: "Berserker", wildlance: "Wildlance" };
+export const HERO_CLASSES: HeroClass[] = ["barbarian", "amazon", "sorceress", "wizard", "berserker", "wildlance"];
 /** Data-driven: whether this class spends mana. A class with a replacement resource (Wizard / Arcane) is false. */
 export const CLASS_USES_MANA: Record<HeroClass, boolean> = {
   barbarian: true,
@@ -19,13 +20,14 @@ export const CLASS_USES_MANA: Record<HeroClass, boolean> = {
   sorceress: true,
   wizard: false,
   berserker: false,
+  wildlance: false,
 };
 export const classUsesMana = (cls: HeroClass) => CLASS_USES_MANA[cls] !== false;
 /**
  * v1.39: classes whose "+skill" rolls only appear on items their own heroes find (or craft). The Berserker shares the
  * Barbarian's weapons, helms and amulets; this keeps every other class's loot exactly as it was before the Berserker.
  */
-export const FINDER_ONLY_CLASSES: ReadonlySet<HeroClass> = new Set<HeroClass>(["berserker"]);
+export const FINDER_ONLY_CLASSES: ReadonlySet<HeroClass> = new Set<HeroClass>(["berserker", "wildlance"]);
 /** v1.39: the classes a "+skill" roll may belong to on an item found by `finder` */
 export const rollClasses = (finder?: string): HeroClass[] => HERO_CLASSES.filter((c) => !FINDER_ONLY_CLASSES.has(c) || c === finder);
 
@@ -51,7 +53,24 @@ export const CLASS_SKILL_GATES: Partial<Record<HeroClass, ClassSkillGates>> = {
     trees: { bbasic: 1, bcombat: 6, butility: 12, bultimate: 18 },
     modExtra: { after: 6, step: 6 },
   },
+  // v1.58: the Wildlance opens the same way (trees at 1/6/12/18, modifiers +6/+12/+18 in list order)
+  wildlance: {
+    trees: { lbasic: 1, lcombat: 6, lutility: 12, lultimate: 18 },
+    modExtra: { after: 6, step: 6 },
+  },
 };
+
+/**
+ * v1.58: a shared "imbue stance" mechanic. A class that lists stances gets a tap-to-cycle element button (in the
+ * potion slot mana would use; such a class has no mana). Each stance opens at a character level. Only the Wildlance
+ * lists stances today; any class could.
+ */
+export interface StanceDef { elem: "fire" | "light" | "cold" | "poison"; name: string; lvl: number; color: string }
+export const CLASS_STANCES: Partial<Record<HeroClass, readonly StanceDef[]>> = {
+  wildlance: WL_STANCES,
+};
+/** the stances this class has open at this level, in cycle order */
+export const openStances = (cls: HeroClass, level: number): StanceDef[] => (CLASS_STANCES[cls] ?? []).filter((s) => level >= s.lvl);
 
 /** Character level required to open this tree, or 0 if the class has no tree gate. */
 export function treeUnlockLevel(cls: HeroClass, tab: Tab): number {
@@ -132,6 +151,11 @@ export interface SkillModDef {
   delivery?: "ranged";
   /** tile range used when delivery is "ranged" */
   range?: number;
+  /**
+   * v1.58: spend-all. When this is the picked, trained modifier, the skill costs ALL of the class resource (at least the
+   * Combat cost) instead of the fixed cost, and scales with what was spent (see spendAllInfo in resources.ts). Shared.
+   */
+  spendAll?: true;
 }
 
 /** The modifier definition on a skill, or undefined. */
@@ -162,6 +186,10 @@ export const TAB_NAMES: Record<Tab, string> = {
   bcombat: "Combat",
   butility: "Utility",
   bultimate: "Ultimate",
+  lbasic: "Basic",
+  lcombat: "Combat",
+  lutility: "Utility",
+  lultimate: "Ultimate",
 };
 /**
  * v1.9: the ONE rule for "+to skills" rolls. Every skill tree declares which items it can roll on: weapon bases (by id)
@@ -178,12 +206,13 @@ export interface TreeFit {
 }
 const BARB_BASES = ["sword", "axe", "mace", "great_sword", "quarterstaff", "throwing_knife", "throwing_axe"];
 const SORC_BASES = ["battle_staff", "wand", "orb"];
+const WL_BASES = ["spear", "glaive", "halberd", "javelin", "quarterstaff"];
 export const TREE_FIT: Record<Tab, TreeFit> = {
   combat: { bases: BARB_BASES, slots: ["helm", "amulet"] },
   masteries: { bases: BARB_BASES, slots: ["helm", "amulet"] },
   warcries: { bases: BARB_BASES, slots: ["helm", "amulet"] },
   bow: { bases: ["short_bow", "long_bow"], slots: ["helm", "amulet"] },
-  javelin: { bases: ["javelin", "spear"], slots: ["helm", "amulet"] },
+  javelin: { bases: ["javelin", "spear", "glaive", "halberd"], slots: ["helm", "amulet"] },
   passive: { bases: [], slots: ["helm", "amulet"] }, // Passive & Magic: helms and amulets only (no weapon is its tree)
   fire: { bases: SORC_BASES, slots: ["helm", "amulet"] },
   cold: { bases: SORC_BASES, slots: ["helm", "amulet"] },
@@ -198,6 +227,11 @@ export const TREE_FIT: Record<Tab, TreeFit> = {
   bcombat: { bases: BARB_BASES, slots: ["helm", "amulet"] },
   butility: { bases: BARB_BASES, slots: ["helm", "amulet"] },
   bultimate: { bases: BARB_BASES, slots: ["helm", "amulet"] },
+  // v1.58: Wildlance trees roll on spears, polearms, javelins and quarterstaves, plus helms and amulets
+  lbasic: { bases: WL_BASES, slots: ["helm", "amulet"] },
+  lcombat: { bases: WL_BASES, slots: ["helm", "amulet"] },
+  lutility: { bases: WL_BASES, slots: ["helm", "amulet"] },
+  lultimate: { bases: WL_BASES, slots: ["helm", "amulet"] },
   basic: { bases: [], slots: [] },
 };
 /** v1.9: can a skill tree roll on this item base? (`slot` is the base's slot: "helm", "amulet", ...) */
@@ -211,6 +245,7 @@ export const CLASS_TABS: Record<HeroClass, Tab[]> = {
   sorceress: ["fire", "cold", "lightning", "basic"],
   wizard: ["wbasic", "wcombat", "wutility", "wultimate"],
   berserker: ["bbasic", "bcombat", "butility", "bultimate"],
+  wildlance: ["lbasic", "lcombat", "lutility", "lultimate"],
 };
 /** v1.0: basic attacks (no points needed) that can go on a skill button or the main attack button */
 export const BASIC_IDS = ["basic_attack", "basic_throw", "basic_shoot"] as const;
@@ -734,7 +769,7 @@ export const SKILLS: SkillDef[] = [
   }),
 ];
 
-SKILLS.splice(SKILLS.findIndex((s) => s.tab === "basic"), 0, ...SORC_SKILLS, ...WIZ_SKILLS, ...BZK_SKILLS);
+SKILLS.splice(SKILLS.findIndex((s) => s.tab === "basic"), 0, ...SORC_SKILLS, ...WIZ_SKILLS, ...BZK_SKILLS, ...WL_SKILLS);
 
 export const SKILL_BY_ID: Record<string, SkillDef> = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
 

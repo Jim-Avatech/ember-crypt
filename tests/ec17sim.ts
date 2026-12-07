@@ -15,7 +15,7 @@ export const BAL = BALMOD?.BAL as Record<string, any> | undefined;
 if (BAL && ENV.EC_BAL) Object.assign(BAL, JSON.parse(ENV.EC_BAL));
 
 type SnapItem = { b: string; l: number; q: "rare" | "magic"; n: string; m: (string | number)[][] };
-const REAL: Record<string, SnapItem> = {
+export const REAL: Record<string, SnapItem> = {
   main: { b: "sword", l: 77, q: "rare", n: "Death Gnash", m: [["edmg", 65], ["ar", 94], ["clsk", 2, "berserker"], ["ias", 10], ["ll", 9]] },
   off: { b: "sword", l: 85, q: "rare", n: "Death Mangler", m: [["edmg", 77], ["dex", 2], ["ias", 30], ["maxdmg", 5]] },
   belt: { b: "belt", l: 85, q: "rare", n: "Hailstone Lock", m: [["lres", 29], ["life", 39], ["edef", 45], ["fres", 12]] },
@@ -28,9 +28,9 @@ const REAL: Record<string, SnapItem> = {
   gloves: { b: "gloves", l: 82, q: "rare", n: "Havoc Clutch", m: [["ias", 30], ["edef", 31], ["ll", 8]] },
 };
 let uid = 5000;
-const fromSnap = (s: SnapItem): Item => ({ uid: uid++, baseId: s.b, ilvl: s.l, q: s.q, name: s.n, mods: s.m.map((x) => (x.length === 3 ? { s: x[0], v: x[1], sk: x[2] } : { s: x[0], v: x[1] })) as Mod[], aff: [] });
+export const fromSnap = (s: SnapItem): Item => ({ uid: uid++, baseId: s.b, ilvl: s.l, q: s.q, name: s.n, mods: s.m.map((x) => (x.length === 3 ? { s: x[0], v: x[1], sk: x[2] } : { s: x[0], v: x[1] })) as Mod[], aff: [] });
 
-function seeded(seed: number) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+export function seeded(seed: number) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 export interface Build { name: string; frenzyMod?: string; hammer?: boolean; hammerMod?: string; extra?: (g: Game) => void }
 export const SWEEP: Build = { name: "Sweep Frenzy (Wide)", frenzyMod: "bzk_frenzy_wide" };
@@ -93,7 +93,7 @@ function kindsOf(floor: number): MonsterKind[] { return actDef(floor).monsters; 
 const sp = (g: Game, k: MonsterKind, ml: number, x: number, y: number) => (g as any).spawn(k, ml, x, y, 1) as Monster;
 
 /** build the monsters of a scenario around (cx, cy) */
-function buildMonsters(g: Game, floor: number, scen: Scen, cx: number, cy: number, rng: () => number): Monster[] {
+export function buildMonsters(g: Game, floor: number, scen: Scen, cx: number, cy: number, rng: () => number): Monster[] {
   const ml = mlvlOf(floor);
   const ks = kindsOf(floor).filter((k) => MONSTERS[k].behavior !== "exploder");
   const melee = ks.filter((k) => MONSTERS[k].behavior === "melee" || MONSTERS[k].behavior === "charger");

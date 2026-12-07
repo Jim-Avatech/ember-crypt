@@ -265,6 +265,44 @@ button {
   right: calc(var(--sar) + 108px);
   bottom: calc(var(--sab) + 136px);
 }
+
+/* v1.58: the stance gem (tap to cycle Fire / Lightning / Frost / Poison) sits where the mana potion button is for
+   mana classes; a class with stances has no mana, so the two never show together */
+.ebtn {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  z-index: 8;
+  right: calc(var(--sar) + 16px);
+  bottom: calc(var(--sab) + 138px);
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 2px solid #0a0806;
+  background: radial-gradient(circle at 50% 35%, var(--elem-color, #ff6a18), #1a100c 78%);
+  box-shadow: 0 0 0 2px #000, 0 3px 8px rgba(0, 0, 0, 0.7), 0 0 10px var(--elem-color, #ff6a18);
+  color: #fff4d0;
+}
+.ebtn .egem {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--elem-color, #ff6a18);
+  box-shadow: inset 0 1px 2px rgba(255,255,255,.45), 0 0 6px var(--elem-color, #ff6a18);
+  margin-top: -4px;
+}
+.ebtn b {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 3px;
+  font: 700 8px/1 system-ui, sans-serif;
+  text-align: center;
+  text-shadow: 0 1px 2px #000;
+  pointer-events: none;
+}
+.ebtn[hidden] { display: none; }
 .sbtn .g {
   font-size: 24px;
   color: #f0dca0;
@@ -1472,8 +1510,8 @@ body.portrait #rotate {
 }
 .hclasses {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(6, 1fr); /* v1.58: six classes in one row */
+  gap: 5px;
 }
 .hcls {
   flex-direction: column;
@@ -1496,10 +1534,13 @@ body.portrait #rotate {
   font-size: 10px;
   line-height: 1.2;
 }
-/* v1.39: five classes in one row on a landscape phone */
+/* v1.39: five classes in one row on a landscape phone (v1.58: six) */
 .hclasses .hcls {
-  padding: 4px 4px 6px;
+  padding: 4px 3px 6px;
   gap: 4px;
+}
+.hclasses .hcls small {
+  font-size: 9.5px;
 }
 .hclasses .hcls b {
   font-size: 15px;

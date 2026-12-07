@@ -41,7 +41,7 @@ const ago = (iso: unknown) => {
   const m = Math.max(0, Math.round((Date.now() - t) / 60000));
   return m < 2 ? "now" : m < 90 ? `${m}m ago` : m < 2880 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`;
 };
-const CLS: Record<string, string> = { barbarian: "Barbarian", amazon: "Amazon", sorceress: "Sorceress", wizard: "Wizard", berserker: "Berserker" };
+const CLS: Record<string, string> = { barbarian: "Barbarian", amazon: "Amazon", sorceress: "Sorceress", wizard: "Wizard", berserker: "Berserker", wildlance: "Wildlance" };
 const clsName = (c: unknown) => CLS[String(c)] ?? String(c ?? "–");
 
 const CSS = `
@@ -206,7 +206,7 @@ function renderBalance(b: any) {
     }
     const fl = [...floors.entries()].sort((a, b) => a[0] - b[0]);
     const maxRate = Math.max(0.01, ...fl.map(([, f]) => f.deaths / Math.max(1, f.entries)));
-    const classes = ["barbarian", "amazon", "sorceress", "wizard", "berserker"];
+    const classes = ["barbarian", "amazon", "sorceress", "wizard", "berserker", "wildlance"];
     const deathRows = fl.map(([f, x]) => `<tr><td>${f}</td><td>${fmt(x.entries)}</td><td>${fmt(x.deaths)}</td><td>${bars(x.deaths / Math.max(1, x.entries), maxRate)} ${pct(x.deaths, x.entries)}</td>${classes.map((c) => `<td>${x.cls[c] ? pct(x.cls[c].d, x.cls[c].e) : "–"}</td>`).join("")}</tr>`).join("");
     const clear: any[] = b.clear_times ?? [];
     const maxClear = Math.max(1, ...clear.map((r) => num(r.p90_s)));
