@@ -721,12 +721,14 @@ const tierColor = (id: string | undefined, leather: string, metal: string, metal
   id ? hex(BASE_BY_ID[id].qlvl >= metalFrom ? metal : leather) : null;
 
 /** Sprite size [w, h, anchorX, anchorY] for any model. */
-function sizeOf(model: Model): [number, number, number, number] {
+function sizeOf(model: Model, look?: Look): [number, number, number, number] {
   const sp = SPECIES[model];
   const [bw, bh, , bay] = SIZE[sp.fam];
-  if (sp.scale === 1 && !sp.pad) return SIZE[sp.fam];
-  const W = Math.ceil(bw * sp.scale * (sp.pad ?? 1));
-  const H = Math.ceil(bh * sp.scale * (sp.pad ?? 1));
+  const polearm = look?.main === "glaive" || look?.main === "halberd";
+  const pad = Math.max(sp.pad ?? 1, polearm ? 1.55 : 1);
+  if (sp.scale === 1 && pad === 1) return SIZE[sp.fam];
+  const W = Math.ceil(bw * sp.scale * pad);
+  const H = Math.ceil(bh * sp.scale * pad);
   return [W, H, Math.floor(W / 2), H - Math.ceil((bh - bay) * sp.scale)];
 }
 function dimsOf(model: Model): Dims {
@@ -749,7 +751,7 @@ export function spriteTop(model: Model): number {
 }
 
 function render(model: Model, look: Look, anim: Anim, dir: number, f: number): HTMLCanvasElement {
-  const [W, H, AX, AY] = sizeOf(model);
+  const [W, H, AX, AY] = sizeOf(model, look);
   const sp = SPECIES[model];
   const acc = new Set(sp.acc);
   const d = dimsOf(model);
@@ -1190,9 +1192,40 @@ function render(model: Model, look: Look, anim: Anim, dir: number, f: number): H
       return;
     }
     if (b.kind === "spear" && two) {
+      const but = add(hnd, scl(w, -(GRIP + 5)));
+      if (id === "glaive") {
+        // v1.60 Glaive A: sleek long naginata, thin light shaft, long curved single-edge blade
+        const L = 16.8;
+        cap(but, add(hnd, scl(w, L)), 0.4, hex("#b08a58"), bias);
+        cap(add(hnd, scl(w, L - 2.0)), add(hnd, scl(w, L + 0.2)), 0.62, hex("#5a3418"), bias + 0.04);
+        const base = add(hnd, scl(w, L));
+        const mid = add(hnd, add(scl(w, L + 3.4), scl(perp, 2.2)));
+        const tip = add(hnd, scl(w, L + 7.6));
+        cap(base, tip, 0.55, C.steel, bias + 0.1);
+        cap(base, mid, 1.05, C.steel, bias + 0.12);
+        cap(mid, tip, 0.9, C.steel, bias + 0.14);
+        cap(add(base, scl(perp, 0.2)), add(mid, scl(perp, 0.4)), 0.75, C.steel, bias + 0.13);
+        return;
+      }
+      if (id === "halberd") {
+        // v1.60 Halberd B: heavy war-halberd, thick dark shaft, shorter spike, broader axe, deeper hook
+        const L = 15.2;
+        cap(but, add(hnd, scl(w, L)), 0.92, hex("#5a3418"), bias);
+        cap(add(hnd, scl(w, L - 3.8)), add(hnd, scl(w, L + 0.2)), 0.55, C.steelDark, bias + 0.05);
+        const socket = add(hnd, scl(w, L));
+        cap(socket, add(hnd, scl(w, L + 3.4)), 0.95, C.steel, bias + 0.1);
+        const axe = add(hnd, add(scl(w, L - 0.1), scl(perp, 3.8)));
+        cap(socket, axe, 2.4, C.steel, bias + 0.12);
+        disc(axe, 3.2, C.steel, bias + 0.16, 3.6);
+        disc(add(axe, scl(perp, 0.35)), 1.8, C.steelDark, bias + 0.18);
+        const hook = add(hnd, add(scl(w, L + 0.4), scl(perp, -2.8)));
+        cap(socket, hook, 1.05, C.steelDark, bias + 0.12);
+        cap(hook, add(hnd, add(scl(w, L - 2.2), scl(perp, -3.4))), 0.7, C.steelDark, bias + 0.14);
+        return;
+      }
       // two-handed spear / pike: long shaft past both hands, leaf blade
       const L = id === "pike" ? 18 : 15.5;
-      cap(add(hnd, scl(w, -(GRIP + 5))), add(hnd, scl(w, L)), 0.55, hex("#8a5e34"), bias);
+      cap(but, add(hnd, scl(w, L)), 0.55, hex("#8a5e34"), bias);
       cap(add(hnd, scl(w, L - 0.5)), add(hnd, scl(w, L + 4)), 1.0, C.steel, bias + 0.1);
       cap(add(hnd, add(scl(w, L - 0.4), scl(perp, -1.2))), add(hnd, add(scl(w, L - 0.4), scl(perp, 1.2))), 0.4, C.steelDark, bias + 0.12);
       return;
@@ -1343,7 +1376,7 @@ export function getFrame(model: Model, look: Look, key: string, anim: Anim, dir:
     }
     c = w;
   }
-  const [, , ax, ay] = sizeOf(model);
+  const [, , ax, ay] = sizeOf(model, look);
   return { c, ax, ay };
 }
 

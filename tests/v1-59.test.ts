@@ -10,15 +10,16 @@ import swSrc from "../public/sw.js?raw";
 import uiSrc from "../src/ui.ts?raw";
 
 describe("v1.59 release", () => {
-  it("version, patch note, cache v96, save version unchanged (8)", () => {
-    expect(GAME_VERSION).toBe("1.59");
+  it("version, patch note, cache v96+, save version unchanged (8)", () => {
+    // v1.60 moved the top note and the cache on; the v1.59 note stays in the list
+    expect(Number(GAME_VERSION)).toBeGreaterThanOrEqual(1.59);
     const note = PATCH_NOTES.find((n) => n.version === "1.59")!;
     expect(note.title.toLowerCase()).toMatch(/wildlance|skill/);
     expect(note.notes.join(" ")).toMatch(/Tempest/);
     expect(note.notes.join(" ")).toMatch(/tooltip|skill tree/i);
-    expect(swSrc).toMatch(/ember-crypt-shell-v96/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v9[6-9]/);
     expect(SAVE_VERSION).toBe(8);
-    expect(PATCH_NOTES[0].version).toBe("1.59");
+    expect(PATCH_NOTES.some((n) => n.version === "1.59")).toBe(true);
     expect(PATCH_NOTES.some((n) => n.version === "1.58")).toBe(true);
   });
 });

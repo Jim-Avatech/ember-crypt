@@ -96,7 +96,7 @@ export const ITEM_BASES: ItemBase[] = [
   // v1.0: Amazon weapons (they drop for every class)
   { ...W("spear", "Spear", "spear", 2, 4, 0.56, [0.45, 1.55], 1.8, [14, 1.8], [12, 1.6], 2), reach: 1.50, price: 65, weight: 0.45 },
   // v1.58 Wildlance polearms (two-handed spears). Weight 0 here: they drop only through the Wildlance's class lean
-  // (CLASS_DROP_WEIGHTS.wildlance), so every other class's drops stay exactly as they were. Art: the pike's for now.
+  // (CLASS_DROP_WEIGHTS.wildlance), so every other class's drops stay exactly as they were. v1.60: own Glaive and Halberd art.
   { ...W("glaive", "Glaive", "spear", 2, 4, 0.52, [0.55, 1.45], 1.65, [16, 2.0], [12, 1.5], 2), reach: 1.55, price: 70, weight: 0 },
   { ...W("halberd", "Halberd", "spear", 2, 4, 0.6, [0.45, 1.55], 2.0, [22, 2.4], [8, 1.0], 2), reach: 1.6, price: 75, weight: 0 },
   { ...W("short_bow", "Short Bow", "bow", 2, 3, 0.42, [0.55, 1.45], 1.05, [0, 0.6], [14, 1.9], 2), range: 11, reach: 0.80, price: 55, weight: 0.45 },
@@ -398,9 +398,9 @@ export function lookOf(it: Item | undefined | null): string | undefined {
     case "long_bow": return pick([[11, "long_bow"], [99, "long_battle_bow"]]);
     case "short_bow": return pick([[11, "short_bow"], [99, "short_battle_bow"]]);
     case "spear": return pick([[11, "spear"], [99, "pike"]]);
-    // v1.58 placeholder art: the polearms use the pike's look until their own art lands
-    case "glaive":
-    case "halberd": return "pike";
+    // v1.60: James picked Glaive A (long curved naginata) and Halberd B (heavy war-halberd)
+    case "glaive": return "glaive";
+    case "halberd": return "halberd";
     case "arrows":
     case "quarterstaff":
     case "throwing_knife":

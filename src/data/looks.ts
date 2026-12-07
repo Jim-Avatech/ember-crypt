@@ -65,6 +65,9 @@ export const LOOK_BASES: LookBase[] = [
   // v1.0 classes (art only)
   W("spear", "Spear", "spear", 1, 3, 15, 38, 25, 0.56, 2, 4, 2),
   W("pike", "Pike", "spear", 12, 14, 63, 60, 45, 0.6, 2, 4, 2),
+  // v1.60: own art for the Wildlance polearms (stats stay on the item bases)
+  W("glaive", "Glaive", "spear", 12, 14, 63, 60, 45, 0.6, 2, 4, 2),
+  W("halberd", "Halberd", "spear", 12, 14, 63, 60, 45, 0.6, 2, 4, 2),
   W("short_bow", "Short Bow", "bow", 1, 1, 4, 0, 15, 0.42, 2, 3, 2),
   W("short_battle_bow", "Short Battle Bow", "bow", 12, 5, 11, 40, 50, 0.44, 2, 3, 2),
   W("long_bow", "Long Bow", "bow", 1, 3, 10, 22, 19, 0.56, 2, 4, 2),

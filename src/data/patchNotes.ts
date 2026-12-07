@@ -10,6 +10,14 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.60",
+    title: "Glaive and Halberd art",
+    notes: [
+      "The Glaive and the Halberd have their own looks now: the Glaive is a long curved naginata, and the Halberd is a heavy war-halberd with a broader axe. They no longer share the pike's art.",
+      "Your saves are untouched.",
+    ],
+  },
+  {
     version: "1.59",
     title: "Wildlance AoE trim, shorter skill names on the buttons",
     notes: [
