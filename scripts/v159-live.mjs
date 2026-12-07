@@ -165,10 +165,18 @@ for (const [engine, ename] of [[chromium, "chromium"], [webkit, "webkit"]].filte
 
   // her skill tree
   await page.locator('.mbtn[data-tab="skills"]').click();
-  await page.waitForTimeout(500);
-  const tree = await page.locator("#panel").innerText();
-  C("skill tree still uses full names (Tempest of Spears, Resonant Nova)", /Tempest of Spears/.test(tree) && /Resonant Nova/.test(tree) && /Spear Jab/.test(tree), tree.replace(/\s+/g, " ").slice(0, 200));
+  await page.waitForTimeout(400);
+  const basic = await page.locator("#panel").innerText();
+  C("skill tree Basic tab uses full names (Sweeping Arc, not Sweep)", /Sweeping Arc/.test(basic) && /Spear Jab/.test(basic), basic.replace(/\s+/g, " ").slice(0, 160));
+  await page.locator('#panel [data-tree="lcombat"]').click();
+  await page.waitForTimeout(250);
+  const combat = await page.locator("#panel").innerText();
+  await page.locator('#panel [data-tree="lultimate"]').click();
+  await page.waitForTimeout(250);
+  const ultTab = await page.locator("#panel").innerText();
+  C("skill tree still uses full names (Resonant Nova, Tempest of Spears)", /Resonant Nova/.test(combat) && /Tempest of Spears/.test(ultTab), JSON.stringify({ combat: combat.replace(/\s+/g, " ").slice(0, 140), ult: ultTab.replace(/\s+/g, " ").slice(0, 140) }));
   await shot("09-skill-tree");
+
   await page.locator(".pclose").click().catch(() => {});
   await page.waitForTimeout(200);
   // character sheet: Surge in teal, no mana or mana leech rows
@@ -178,8 +186,11 @@ for (const [engine, ename] of [[chromium, "chromium"], [webkit, "webkit"]].filte
   C("character sheet shows Surge, no mana", /Surge/.test(sheet) && !/\bMana\b/.test(sheet) && !/mana leech/i.test(sheet), (sheet.match(/[^\n]*Surge[^\n]*/) ?? [""])[0]);
   await shot("10-character-sheet");
   await page.locator(".pclose").click().catch(() => {});
-  const liveVer = await page.evaluate(() => window.__ec?.game ? document.body.innerText : "");
-  C("version label is 1.59", /1\.59/.test(liveVer) || /1\.59/.test(ver), JSON.stringify({ ver, snippet: liveVer.match(/v?1\.\d+/g) }));
+  await page.locator('.mbtn[data-tab="settings"]').click().catch(() => {});
+  await page.waitForTimeout(400);
+  const settings = (await page.locator("#panel").innerText().catch(() => "")) || "";
+  C("version label is 1.59", /v?1\.59/.test(settings), settings.replace(/\s+/g, " ").slice(0, 180));
+  await shot("11-settings-version");
   C("no page errors", errs.length === 0, errs.join(" | "));
   await ctx.close();
   await br.close();
