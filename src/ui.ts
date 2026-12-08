@@ -2026,7 +2026,8 @@ export class Ui {
       const sl1 = Math.max(1, g.skillLevel(s.id));
       const now = modNow(selMod.id, Math.max(1, ml), g.skillLevel(s.id)) || (selMod.effect?.(Math.max(1, ml), sl1) ?? "");
       const nextTxt = ml > 0 ? selMod.effect?.(ml + 1, sl1) : undefined;
-      const next = modNext(selMod.id, ml, g.skillLevel(s.id)) || (nextTxt && nextTxt !== now ? `Next rank: ${nextTxt}` : "");
+      // v1.61: when the next rank changes nothing you can see, say so (a flat modifier) instead of showing no line at all
+      const next = modNext(selMod.id, ml, g.skillLevel(s.id)) || (nextTxt && nextTxt !== now ? `Next rank: ${nextTxt}` : ml > 0 && ml < MAX_SKILL_LVL ? "Next rank: no change to this modifier's effect yet" : "");
       const elem = selMod.elem ?? "fire";
       detail = `
         <div class="dscroll">

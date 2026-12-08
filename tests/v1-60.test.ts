@@ -21,16 +21,16 @@ const glaiveStats = {
 
 describe("v1.60 release", () => {
   it("version, patch note, cache v97, save version unchanged (8)", () => {
-    expect(GAME_VERSION).toBe("1.60");
+    expect(Number(GAME_VERSION)).toBeGreaterThanOrEqual(1.60);
     const note = PATCH_NOTES.find((n) => n.version === "1.60")!;
     expect(note.title.toLowerCase()).toMatch(/glaive|halberd/);
     expect(note.notes.join(" ")).toMatch(/naginata|glaive/i);
     expect(note.notes.join(" ")).toMatch(/halberd|war-halberd/i);
     expect(note.notes.join(" ")).toMatch(/pike/);
     expect(note.notes.join(" ")).toMatch(/saves are untouched/);
-    expect(swSrc).toMatch(/ember-crypt-shell-v97/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(97|98)/);
     expect(SAVE_VERSION).toBe(8);
-    expect(PATCH_NOTES[0].version).toBe("1.60");
+    expect(PATCH_NOTES.some((n) => n.version === "1.60")).toBe(true);
     expect(PATCH_NOTES.some((n) => n.version === "1.59")).toBe(true);
   });
 });

@@ -10,6 +10,17 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.61",
+    title: "Lunge lands, Heavy Skewer, Hilde's stock",
+    notes: [
+      "Wildlance Lunge: the first jab now connects the moment she arrives, so it hits a target that is running away. The next two jabs are normal swings and can still miss a runner. Lunge also reaches further with every rank (+0.25 tiles per rank, up to 5).",
+      "Modifier ranks: the second point did add a little, but the text rounded it away, so it looked like nothing. Small gains now show to two decimals (3 to 3.25 tiles, 0.8 to 0.82s), and a modifier that is flat at the next rank says so.",
+      "Skewer Throw: Return Strike is gone, along with its flight back. The new Heavy Skewer is one heavier hit (+45% damage, +2% per rank, up to +70%, more knockback). Points you put in Return Strike moved to it.",
+      "Hilde always has a plain base for every slot, ring and amulet included, and your class's own weapons. Her magic pieces reroll every time you come back to camp and when you reach a new act.",
+      "Your saves are safe.",
+    ],
+  },
+  {
     version: "1.60",
     title: "Glaive and Halberd art",
     notes: [

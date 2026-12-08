@@ -30,6 +30,11 @@ export interface WlState {
   convMul: number;
   /** a Lunge just landed: the next Jab pins */
   pin?: boolean;
+  /** v1.61: the next Jab cannot miss (the Lunge's arrival jab) */
+  sure?: boolean;
+  /** v1.61: follow-up Jabs left in this Lunge's three-beat (they do not Lunge again; they can miss a runner) and when the window ends */
+  combo?: number;
+  comboT?: number;
 }
 /** delayed strikes (Spearfall, Twin Fall, Skypiercer, Tempest spears, Flurry's spearhead) and ground effects */
 export interface WlFx {
@@ -97,6 +102,8 @@ export interface WlHost {
   meleeHitRange(m: Monster, d?: Derived): number;
   handReach(d: Derived, hand?: number): number;
   requestMelee(skill: string | null, d: Derived, opts?: { melee?: boolean; mana?: number; resource?: number }): unknown;
+  /** v1.61: start the Jab swing and land its first hit on `t` right away (the Lunge's arrival jab) */
+  lungeStrike(t: Monster, d: Derived): boolean;
   modOn(skillId: string, modId: string): boolean;
   modLevel(skillId: string, modId?: string): number;
   chosenMod(skillId: string): string | undefined;
@@ -353,7 +360,11 @@ export function castWildlance(g: WlHost, id: string, s: SkillDef, lvl: number, d
     case "wl_jab": {
       if (g.modOn(id, "wl_jab_lunge")) {
         const t = g.nearestMonster(WL.lungeRange(ml) + g.handReach(d) + 0.6);
-        if (t && !g.inMeleeHit(t, d) && lineOfSight(g.level, p.x, p.y, t.x, t.y)) {
+        const w = wlState(p);
+        if (t && !g.inMeleeHit(t, d) && lineOfSight(g.level, p.x, p.y, t.x, t.y) && (w.combo ?? 0) > 0 && g.time < (w.comboT ?? 0)) {
+          // v1.61: beats two and three of a Lunge swing normally, so a runner can still get away from them
+          w.combo = (w.combo ?? 0) - 1;
+        } else if (t && !g.inMeleeHit(t, d) && lineOfSight(g.level, p.x, p.y, t.x, t.y)) {
           const dx = t.x - p.x;
           const dy = t.y - p.y;
           const l = Math.hypot(dx, dy) || 1;
@@ -384,7 +395,8 @@ export function castWildlance(g: WlHost, id: string, s: SkillDef, lvl: number, d
     case "wl_skewer": {
       const t = inPlace(g, id, WL.SKEWER_RANGE, d, 0.9);
       const pierce = g.modOn(id, "wl_skewer_pierce") ? WL.pierceCount(ml) : 0;
-      throwSpear(g, id, d, t, WL.SKEWER_RANGE, { pct: WL.skewerDmg(lvl), mult: 1, status: 1, pierce, elem }, []);
+      const heavy = g.modOn(id, "wl_skewer_heavy") ? 1 + WL.heavyPct(ml) / 100 : 1;
+      throwSpear(g, id, d, t, WL.SKEWER_RANGE, { pct: WL.skewerDmg(lvl), mult: heavy, status: 1, pierce, elem, heavy: heavy > 1 }, []);
       return true;
     }
     case "wl_fall": {
@@ -534,12 +546,14 @@ export function wlMelee(g: WlHost, skill: string, target: Monster | null, d: Der
       if (g.bzHitIdx === WL.FLURRY_STABS - 1) g.wlFx.push({ k: "det", x: target.x, y: target.y, t: 0, life: WL.FLURRY_DET_T, r: 1.3, elem: stanceOf(g), pct: WL.flurryDet(ml), mult: 1, status: 1, target });
       return;
     }
+    const sure = !!w.sure;
+    w.sure = false;
     w.beat = (w.beat + 1) % 3;
     const third = w.beat === 0;
     const mult = third ? (g.modOn(skill, "wl_jab_third") ? WL.thirdBeatMul(ml) : WL.JAB_THIRD) : 1;
     const pinned = w.pin;
     w.pin = false;
-    if (!wlHit(g, target, h, { pct: WL.jabDmg(lvl), ar: WL.jabAR(lvl), mult, knock: third ? 1.5 : 0.8 }, list)) return;
+    if (!wlHit(g, target, h, { pct: WL.jabDmg(lvl), ar: WL.jabAR(lvl), mult, sure, knock: third ? 1.5 : 0.8 }, list)) return;
     if (pinned && alive(target)) g.applyStun(target, WL.lungePin(ml));
     if (third) {
       // the third beat pierces a short line behind the target
@@ -583,9 +597,17 @@ export function wlMelee(g: WlHost, skill: string, target: Monster | null, d: Der
   }
 }
 /** a Lunge landed next to its target: jab it (the jab pins) */
-export function wlLand(g: WlHost, d: Derived) {
-  const w = wlState(g.player);
+export function wlLand(g: WlHost, d: Derived, target: Monster | null) {
+  const p = g.player;
+  const w = wlState(p);
   w.pin = true;
+  // v1.61: the first jab of the three-beat connects as she arrives (it cannot miss a runner); the next two are normal jabs
+  w.beat = 0;
+  w.combo = 2;
+  w.comboT = g.time + 2.2;
+  w.sure = true;
+  if (target && alive(target) && Math.hypot(target.x - p.x, target.y - p.y) < g.handReach(d) + target.def.radius + p.r + 1.6 && g.lungeStrike(target, d)) return;
+  w.sure = false;
   g.requestMelee("wl_jab", d, { melee: true });
 }
 
@@ -597,8 +619,8 @@ export function wlProjHit(g: WlHost, q: Projectile, m: Monster): boolean {
   const h = q.hand;
   if (sk === "wl_skewer") {
     const ml = g.modLevel(sk);
-    const hit = wlHit(g, m, h, { pct: o.pct, mult: o.mult, knock: 1.2, elem: o.elem as WlElem }, q.bz);
-    if (hit && !o.ret && g.modOn(sk, "wl_skewer_splinter")) {
+    const hit = wlHit(g, m, h, { pct: o.pct, mult: o.mult, knock: o.heavy ? 2 : 1.2, elem: o.elem as WlElem }, q.bz);
+    if (hit && g.modOn(sk, "wl_skewer_splinter")) {
       const others = g.monsters.filter((x) => alive(x) && x !== m && Math.hypot(x.x - m.x, x.y - m.y) < WL.SPLINTER_R + x.def.radius).sort((a, b) => Math.hypot(a.x - m.x, a.y - m.y) - Math.hypot(b.x - m.x, b.y - m.y)).slice(0, 2);
       for (const x of others) {
         g.zap(m.x, m.y, x.x, x.y);
@@ -608,12 +630,6 @@ export function wlProjHit(g: WlHost, q: Projectile, m: Monster): boolean {
     if (o.pierce > 0) {
       o.pierce--;
       return true;
-    }
-    if (!o.ret && g.modOn(sk, "wl_skewer_return")) {
-      // the spear snaps back through the enemies on the way home and hits again
-      const p = g.player;
-      const l = Math.hypot(p.x - q.x, p.y - q.y) || 1;
-      g.projectiles.push({ ...q, vx: ((p.x - q.x) / l) * 15, vy: ((p.y - q.y) / l) * 15, dist: 0, range: l, hits: [m.id], wl: { ...o, ret: true, pierce: 99, mult: (o.mult * WL.returnPct(ml)) / 100 } });
     }
     return false;
   }

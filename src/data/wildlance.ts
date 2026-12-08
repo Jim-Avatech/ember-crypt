@@ -8,6 +8,7 @@
  *
  * Damage numbers are "+% weapon damage" on top of the hero's normal weapon hit (like Bash and Hammer).
  */
+import { fmtN } from "./fmt";
 import { BAL } from "../balance";
 import { SURGE, resourceHitGain, spendAllInfo } from "./resources";
 import type { SkillDef, SkillModDef } from "./skills";
@@ -26,8 +27,8 @@ export const WL_BASICS = new Set(["wl_jab", "wl_sweep", "wl_skewer"]);
 
 const L = (l: number) => Math.max(1, l);
 const lin = (a: number, b: number) => (l: number) => a + b * (L(l) - 1);
-const P = (v: number) => `${Math.round(v)}%`;
-const S = (v: number) => `${v.toFixed(1)}s`;
+const P = (v: number) => `${fmtN(v)}%`;
+const S = (v: number) => `${fmtN(v)}s`;
 
 // ---- stance statuses (shared monster effects; numbers only live here) ----
 /** fire: a burn for this share of the hit over BURN_DUR (Basics / Combat and Ultimates) */
@@ -62,7 +63,8 @@ export const jabAR = lin(20, 5);
 /** every third Jab hits harder and pierces a short line behind the target */
 export const JAB_THIRD = 1.4;
 export const JAB_PIERCE = 2;
-export const lungeRange = (m: number) => 3 + 0.05 * (L(m) - 1);
+/** v1.61: +0.25 tiles per rank (was +0.05, which the old one-decimal text hid), capped at 5 */
+export const lungeRange = (m: number) => Math.min(5, 3 + 0.25 * (L(m) - 1));
 export const lungePin = (m: number) => Math.min(1.2, 0.8 + 0.02 * (L(m) - 1));
 export const thirdBeatMul = (m: number) => 1.75 + 0.04 * (L(m) - 1);
 /** Flurry: four quick stabs at this share each; the last plants a spearhead that bursts after FLURRY_DET_T */
@@ -81,7 +83,10 @@ export const doubleSweepPct = (m: number) => Math.min(90, 60 + 3 * (L(m) - 1));
 export const skewerDmg = lin(80, 9);
 export const SKEWER_RANGE = 8;
 export const pierceCount = (m: number) => Math.min(5, 3 + Math.floor((L(m) - 1) / 10));
-export const returnPct = (m: number) => Math.min(80, 50 + 2 * (L(m) - 1));
+/** v1.61 Heavy Skewer (replaces Return Strike): one hit for more damage, +45% at rank 1, +2% per rank, capped at +70% */
+export const heavyPct = (m: number) => Math.min(70, 45 + 2 * (L(m) - 1));
+/** saved Return Strike picks and points move to Heavy Skewer */
+export const WL_MOD_REMAP: Record<string, string> = { wl_skewer_return: "wl_skewer_heavy" };
 export const splinterPct = (m: number) => Math.min(75, 45 + 2 * (L(m) - 1));
 export const SPLINTER_R = 2.5;
 
@@ -181,7 +186,7 @@ export const WL_SKILLS: SkillDef[] = [
     blurb: "A quick spear thrust in a three-beat rhythm: every third one hits harder and pierces. Builds Surge.",
     effect: (l) => `${pm(jabDmg(l))} weapon damage; every 3rd jab ×${JAB_THIRD} and pierces ${JAB_PIERCE} tiles behind. ${ELEM_TXT} ${GAIN_TXT}`,
     mods: [
-      M({ id: "wl_jab_lunge", name: "Lunge", blurb: "Dash to a target a few tiles away, then jab. The jab pins it. Bosses and elites resist.", effect: (m) => `Dash up to ${lungeRange(m).toFixed(1)} tiles, then jab; pins ${S(lungePin(m))}` }),
+      M({ id: "wl_jab_lunge", name: "Lunge", blurb: "Dash to a target a few tiles away, then jab. The jab pins it. Bosses and elites resist.", effect: (m) => `Dash up to ${fmtN(lungeRange(m))} tiles, then jab; the first jab always lands; pins ${S(lungePin(m))}` }),
       M({ id: "wl_jab_third", name: "Third Beat", blurb: "The third jab hits much harder.", effect: (m) => `3rd jab ×${thirdBeatMul(m).toFixed(2)} (was ×${JAB_THIRD})` }),
       M({ id: "wl_jab_flurry", name: "Flurry", blurb: "Four rapid stabs; the last leaves a spearhead that bursts 2 s later. Each stab stacks its status.", effect: (m) => `${FLURRY_STABS} stabs at ${P(flurryPct(m))} each; burst ${pm(flurryDet(m))} weapon damage after ${FLURRY_DET_T}s` }),
     ],
@@ -202,7 +207,7 @@ export const WL_SKILLS: SkillDef[] = [
     effect: (l) => `${pm(skewerDmg(l))} weapon damage at range ${SKEWER_RANGE}. ${ELEM_TXT} ${GAIN_TXT}`,
     mods: [
       M({ id: "wl_skewer_pierce", name: "Piercing", blurb: "Flies through enemies.", effect: (m) => `Pierces up to ${pierceCount(m)} enemies` }),
-      M({ id: "wl_skewer_return", name: "Return Strike", blurb: "Hits again on the way back.", effect: (m) => `Return hit at ${P(returnPct(m))}` }),
+      M({ id: "wl_skewer_heavy", name: "Heavy Skewer", blurb: "A heavier throw: one hit that lands harder.", effect: (m) => `One hit for +${P(heavyPct(m))} damage, more knockback` }),
       M({ id: "wl_skewer_splinter", name: "Splinter", blurb: "Splits into two shards on impact.", effect: (m) => `2 shards at ${P(splinterPct(m))} to enemies within ${SPLINTER_R} tiles` }),
     ],
   }),
@@ -224,7 +229,7 @@ export const WL_SKILLS: SkillDef[] = [
     mods: [
       M({ id: "wl_nova_mega", name: "Mega Slam", spendAll: true, blurb: "Spend-all: dump the whole bar into one huge slam.", effect: () => `${SPEND_TXT} Radius +0.4 tiles per extra ${SURGE_COST}` }),
       M({ id: "wl_nova_field", name: "Spearfield", blurb: "Spears stay standing in the ground and pulse your element.", effect: (m) => `${P(fieldPct(m))} weapon damage every ${FIELD_TICK}s within ${FIELD_R} tiles for ${FIELD_T}s` }),
-      M({ id: "wl_nova_gather", name: "Gathering", blurb: "Pulls enemies in before the burst. Bosses and elites resist.", effect: (m) => `Pulls enemies within ${gatherReach(m).toFixed(1)} tiles` }),
+      M({ id: "wl_nova_gather", name: "Gathering", blurb: "Pulls enemies in before the burst. Bosses and elites resist.", effect: (m) => `Pulls enemies within ${fmtN(gatherReach(m))} tiles` }),
     ],
   }),
   D({ id: "wl_lance", name: "Splitting Lance", tab: "lcombat", reqLvl: 6, row: 0, col: 2, glyph: "⟴",
@@ -234,13 +239,13 @@ export const WL_SKILLS: SkillDef[] = [
     mods: [
       M({ id: "wl_lance_over", name: "Overcharge", spendAll: true, blurb: "Spend-all: more damage and one more bolt per extra 40 Surge.", effect: () => `${SPEND_TXT} +1 bolt per extra ${SURGE_COST}` }),
       M({ id: "wl_lance_seek", name: "Seeking Bolts", blurb: "Bolts go for the weakest enemies first and hit harder.", effect: (m) => `Bolts aim at the lowest-life enemies, +${P(seekingPct(m))} damage` }),
-      M({ id: "wl_lance_long", name: "Long Burst", blurb: "The bolts reach further.", effect: (m) => `Bolts reach ${lanceBurstR(m).toFixed(1)} tiles` }),
+      M({ id: "wl_lance_long", name: "Long Burst", blurb: "The bolts reach further.", effect: (m) => `Bolts reach ${fmtN(lanceBurstR(m))} tiles` }),
     ],
   }),
   // ---- Utility: free, long ----
   D({ id: "wl_ward", name: "Elemental Ward", tab: "lutility", reqLvl: 12, row: 0, col: 0, glyph: "🛡",
     blurb: "More defense and resistances; melee attackers take your stance element back. No Surge cost.",
-    effect: (l) => `+${P(wardDef(l))} defense, +${wardRes(l).toFixed(1).replace(/\.0$/, "")}% all resistances, attackers take ${WARD_THORN}% back, for ${wlUtilDur(l).toFixed(1).replace(/\.0$/, "")}s · free`,
+    effect: (l) => `+${P(wardDef(l))} defense, +${fmtN(wardRes(l))}% all resistances, attackers take ${WARD_THORN}% back, for ${fmtN(wlUtilDur(l))}s · free`,
     mods: [
       M({ id: "wl_ward_hard", name: "Hardened", blurb: "Even more defense.", effect: (m) => `+${P(hardenedDef(m))} defense` }),
       M({ id: "wl_ward_thorn", name: "Thorned", blurb: "Attackers take much more back.", effect: (m) => `Attackers take ${P(WARD_THORN + thornPct(m))} back` }),
@@ -249,7 +254,7 @@ export const WL_SKILLS: SkillDef[] = [
   }),
   D({ id: "wl_tempo", name: "Wild Tempo", tab: "lutility", reqLvl: 12, row: 0, col: 1, glyph: "⚡",
     blurb: "Faster attacks and movement, so more Surge per second. No Surge cost.",
-    effect: (l) => `+${P(tempoSpeed(l))} attack and move speed for ${wlUtilDur(l).toFixed(1).replace(/\.0$/, "")}s · free`,
+    effect: (l) => `+${P(tempoSpeed(l))} attack and move speed for ${fmtN(wlUtilDur(l))}s · free`,
     mods: [
       M({ id: "wl_tempo_surge", name: "Surge", blurb: "Basic hits build 50% more Surge.", effect: () => `Surge on hit ×${TEMPO_SURGE}: ${SURGE_GAIN * TEMPO_SURGE} first, +${SURGE_EXTRA * TEMPO_SURGE} per extra enemy, ${SURGE_CAP * TEMPO_SURGE} max` }),
       M({ id: "wl_tempo_feet", name: "Fleet Feet", blurb: "Even faster movement.", effect: (m) => `+${P(fleetFeet(m))} move speed` }),
@@ -258,7 +263,7 @@ export const WL_SKILLS: SkillDef[] = [
   }),
   D({ id: "wl_mark", name: "Mark the Prey", tab: "lutility", reqLvl: 12, row: 0, col: 2, glyph: "◎",
     blurb: "Mark the nearest elite (or nearest enemy): it takes more damage and your statuses on it last 50% longer. Works on bosses.",
-    effect: (l) => `Marked enemy takes +${P(markPct(l))} damage for ${wlUtilDur(l).toFixed(1).replace(/\.0$/, "")}s · free`,
+    effect: (l) => `Marked enemy takes +${P(markPct(l))} damage for ${fmtN(wlUtilDur(l))}s · free`,
     mods: [
       M({ id: "wl_mark_deep", name: "Deep Mark", blurb: "The mark is stronger.", effect: (m) => `+${P(deepMark(m))} more damage taken` }),
       M({ id: "wl_mark_spread", name: "Spreading Mark", blurb: "When the marked enemy dies, the mark jumps to the next.", effect: () => `On death, marks the nearest enemy within ${MARK_RANGE} tiles` }),

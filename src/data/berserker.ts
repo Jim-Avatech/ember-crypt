@@ -7,6 +7,7 @@
  *
  * Damage numbers are "+% weapon damage" on top of the hero's normal weapon hit (like Bash and Whirlwind).
  */
+import { fmtN } from "./fmt";
 import { BAL } from "../balance";
 import { FURY, resourceHitGain } from "./resources";
 import type { SkillDef, SkillModDef } from "./skills";
@@ -27,8 +28,8 @@ export const FURY_BASICS = new Set(["bzk_bash", "bzk_frenzy", "bzk_cleave"]);
 
 const L = (l: number) => Math.max(1, l);
 const lin = (a: number, b: number) => (l: number) => a + b * (L(l) - 1);
-const P = (v: number) => `${Math.round(v)}%`;
-const S = (v: number) => `${v.toFixed(1)}s`;
+const P = (v: number) => `${fmtN(v)}%`;
+const S = (v: number) => `${fmtN(v)}s`;
 
 // ---- Basic ----
 export const bzBashDmg = lin(60, 12);
@@ -207,7 +208,7 @@ export const BZK_SKILLS: SkillDef[] = [
     mods: [
       M({ id: "bzk_ww_endless", name: "Endless Spin", blurb: "Spin longer and harder.", effect: (m) => `+${endlessDur(m).toFixed(2)}s, ${P((endlessMul(m) - 1) * 100)} more damage` }),
       M({ id: "bzk_ww_dust", name: "Dust Devils", blurb: "The spin throws dust devils at nearby enemies.", effect: (m) => `Each tick a dust devil hits an enemy within ${DUST_R} tiles for ${P(dustPct(m))}` }),
-      M({ id: "bzk_ww_vortex", name: "Vortex", blurb: "Pulls enemies in while you spin. Bosses and elites resist.", effect: (m) => `Pulls enemies within ${vortexReach(m).toFixed(1)} tiles toward you` }),
+      M({ id: "bzk_ww_vortex", name: "Vortex", blurb: "Pulls enemies in while you spin. Bosses and elites resist.", effect: (m) => `Pulls enemies within ${fmtN(vortexReach(m))} tiles toward you` }),
     ],
   }),
   D({ id: "bzk_leap", name: "Leap Attack", tab: "bcombat", reqLvl: 6, row: 0, col: 2, glyph: "⤴",
@@ -216,7 +217,7 @@ export const BZK_SKILLS: SkillDef[] = [
     effect: (l) => `${pm(bzLeapDmg(l))} weapon damage within ${LEAP_R} tiles of where you land · ${FURY_COST} Fury`,
     mods: [
       M({ id: "bzk_leap_heavy", name: "Heavy Landing", blurb: "More damage and a wider landing.", effect: (m) => `${P((heavyMul(m) - 1) * 100)} more damage, +${heavyR(m).toFixed(2)} radius` }),
-      M({ id: "bzk_leap_pull", name: "Pull", blurb: "Landing drags nearby enemies to you. Bosses and elites resist.", effect: (m) => `Pulls enemies within ${pullReach(m).toFixed(1)} tiles to the landing spot` }),
+      M({ id: "bzk_leap_pull", name: "Pull", blurb: "Landing drags nearby enemies to you. Bosses and elites resist.", effect: (m) => `Pulls enemies within ${fmtN(pullReach(m))} tiles to the landing spot` }),
       M({ id: "bzk_leap_second", name: "Second Leap", blurb: "After you land, one free follow-up leap.", effect: (m) => `A free leap (no Fury) within ${S(secondLeapWindow(m))} of landing` }),
     ],
   }),
@@ -227,14 +228,14 @@ export const BZK_SKILLS: SkillDef[] = [
     mods: [
       M({ id: "bzk_shout_rally", name: "Rallying Roar", blurb: "A bigger damage bonus.", effect: (m) => `+${P(rallyPct(m))} more damage` }),
       M({ id: "bzk_shout_surge", name: "Fury Surge", blurb: "While the shout is up, Basic hits build 50% more Fury.", effect: (m) => `Fury on hit ×${FURY_SURGE_MUL}: ${FURY_GAIN * FURY_SURGE_MUL} first, +${FURY_EXTRA * FURY_SURGE_MUL} per extra enemy, ${FURY_CAP * FURY_SURGE_MUL} max per swing${surgeExtra(m) ? `; shout lasts +${surgeExtra(m)}s` : ""}` }),
-      M({ id: "bzk_shout_demor", name: "Demoralizing Roar", blurb: "Nearby enemies deal less damage while the shout is up.", effect: (m) => `Enemies within ${DEMORALIZE_R} tiles deal ${demoralizePct(m).toFixed(1).replace(/\.0$/, "")}% less` }),
+      M({ id: "bzk_shout_demor", name: "Demoralizing Roar", blurb: "Nearby enemies deal less damage while the shout is up.", effect: (m) => `Enemies within ${DEMORALIZE_R} tiles deal ${fmtN(demoralizePct(m))}% less` }),
     ],
   }),
   D({ id: "bzk_iron_skin", name: "Iron Skin", tab: "butility", reqLvl: 12, row: 0, col: 1, glyph: "🛡",
     blurb: "Harden your skin: more defense and resistances. No Fury cost.",
     effect: (l) => `+${P(ironDef(l))} defense, +${ironRes(l)}% all resistances for ${ironDur(l).toFixed(0)}s · free`,
     mods: [
-      M({ id: "bzk_iron_hard", name: "Hardened", blurb: "Even more defense and resistances.", effect: (m) => `+${P(hardenedDef(m))} defense, +${hardenedRes(m).toFixed(1).replace(/\.0$/, "")}% resistances` }),
+      M({ id: "bzk_iron_hard", name: "Hardened", blurb: "Even more defense and resistances.", effect: (m) => `+${P(hardenedDef(m))} defense, +${fmtN(hardenedRes(m))}% resistances` }),
       M({ id: "bzk_iron_spiked", name: "Spiked Skin", blurb: "Melee attackers take part of their hit back.", effect: (m) => `Reflects ${P(spikedPct(m))} of melee damage taken` }),
       M({ id: "bzk_iron_unyield", name: "Unyielding", blurb: "The biggest hits are cut down.", effect: (m) => `Hits over ${Math.round(UNYIELDING_OVER * 100)}% of your life deal ${P(unyieldingPct(m))} less` }),
     ],
@@ -244,7 +245,7 @@ export const BZK_SKILLS: SkillDef[] = [
     effect: (l) => `Stuns ${S(stompStun(l))} within ${STOMP_R} tiles, ${pm(stompDmg(l))} weapon damage · ${STOMP_CD}s cooldown · free`,
     mods: [
       M({ id: "bzk_stomp_quake", name: "Quake Stomp", blurb: "A longer stun.", effect: (m) => `+${S(quakeStunExtra(m))} stun` }),
-      M({ id: "bzk_stomp_pull", name: "Pull", blurb: "Drags nearby enemies in toward you. Bosses and elites resist.", effect: (m) => `Pulls enemies within ${stompPullReach(m).toFixed(1)} tiles in toward you` }),
+      M({ id: "bzk_stomp_pull", name: "Pull", blurb: "Drags nearby enemies in toward you. Bosses and elites resist.", effect: (m) => `Pulls enemies within ${fmtN(stompPullReach(m))} tiles in toward you` }),
       M({ id: "bzk_stomp_shock", name: "Shockwave", blurb: "Knocks enemies outward.", effect: () => `Knocks enemies away from you` }),
     ],
   }),
@@ -263,7 +264,7 @@ export const BZK_SKILLS: SkillDef[] = [
     effect: (l) => `+${P(wrathDmg(l))} damage, +${WRATH_IAS}% attack speed for ${S(wrathDur(l))} · ${BZK_ULT_CD}s cooldown`,
     mods: [
       M({ id: "bzk_wrath_rage", name: "Rage", blurb: "Even more damage.", effect: (m) => `+${P(ragePct(m))} more damage` }),
-      M({ id: "bzk_wrath_blood", name: "Bloodthirst", blurb: "Heal for part of the damage you deal.", effect: (m) => `Heal ${bloodthirstPct(m).toFixed(1).replace(/\.0$/, "")}% of damage dealt` }),
+      M({ id: "bzk_wrath_blood", name: "Bloodthirst", blurb: "Heal for part of the damage you deal.", effect: (m) => `Heal ${fmtN(bloodthirstPct(m))}% of damage dealt` }),
       M({ id: "bzk_wrath_unstop", name: "Unstoppable", blurb: "Nothing slows you down and hits land softer.", effect: (m) => `Can't be chilled; take ${P(unstoppablePct(m))} less damage` }),
     ],
   }),
@@ -272,7 +273,7 @@ export const BZK_SKILLS: SkillDef[] = [
     effect: (l) => `${CHAINS_DUR}s, ${CHAINS_BLADES} blades spin out and sweep around you out to ${CHAINS_R} tiles. Enemies they pass through take ${pm(chainsDmg(l))} weapon damage · ${BZK_ULT_CD}s cooldown`,
     mods: [
       M({ id: "bzk_chains_more", name: "More Blades", blurb: "One more spinning blade and more damage.", effect: (m) => `+1 blade, +${P(moreBladesDmg(m))} damage` }),
-      M({ id: "bzk_chains_long", name: "Long Chains", blurb: "The chains reach further.", effect: (m) => `+${longChainsR(m).toFixed(1)} tiles reach` }),
+      M({ id: "bzk_chains_long", name: "Long Chains", blurb: "The chains reach further.", effect: (m) => `+${fmtN(longChainsR(m))} tiles reach` }),
       M({ id: "bzk_chains_barbed", name: "Barbed Chains", blurb: "Blades leave enemies bleeding.", effect: (m) => `Bleed ${P(barbedPct(m))} of the hit over ${BLEED_T}s` }),
     ],
   }),

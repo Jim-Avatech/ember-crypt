@@ -34,7 +34,7 @@ import type { MetricCtx } from "./telemetry";
 import { FCR_CAP, SORC_IDS, type SpellBaseParts, castTimeFor, spellBaseParts, warmthRegen } from "./data/sorc";
 import { WIZ_IDS, WIZ_MOD_REMAP } from "./data/wizard";
 import { ARCANE, FURY, SURGE, type ClassResourceDef, resourceHitGain } from "./data/resources";
-import { WL_IDS } from "./data/wildlance";
+import { WL_IDS, WL_MOD_REMAP } from "./data/wildlance";
 import * as WLG from "./wlGame";
 import * as BZ from "./data/berserker";
 import { BAL, armorReduction, bossDmgMul, bossHpMul, dmgBend, matchedMlvl } from "./balance";
@@ -235,7 +235,7 @@ export interface Projectile {
   bz?: number[];
   bzMul?: number;
   /** v1.58 Wildlance thrown spears (Skewer Throw, Splitting Lance): damage, spend-all scaling, pierces left, element */
-  wl?: { pct: number; mult: number; status: number; pierce: number; elem: string; ret?: boolean; bolts?: number };
+  wl?: { pct: number; mult: number; status: number; pierce: number; elem: string; heavy?: boolean; bolts?: number };
   t: number;
   /** v1.0: what flies (thrown weapon by default), its element color, monsters already hit (piercing) */
   kind?: "weapon" | "arrow" | "bolt" | "cbolt";
@@ -1249,6 +1249,7 @@ function sanitizeV7(d: SaveData): SaveData {
   remapWizardBurst(p);
   remapWizardMods(p);
   remapNamedMods(p, BZ.BZK_MOD_REMAP);
+  remapNamedMods(p, WL_MOD_REMAP);
   if (!isHeroClass(p.cls)) p.cls = "barbarian";
   if (typeof p.name !== "string" || !p.name.trim()) p.name = CLASS_NAME[p.cls];
   p.name = p.name.slice(0, 16);
@@ -1445,6 +1446,8 @@ export class Game {
   vendorStock: BagEntry[] = [];
   /** character level the current vendorStock was rolled for (v1.49: restock when you level up) */
   vendorStockLevel = 0;
+  /** v1.61: counts restocks so each town visit rerolls the magic pieces */
+  private restockSeq = 0;
   private prevAttack = false;
   /** v1.2: ⚔ was pressed and hasn't started an action yet (a press during another action still counts) */
   private atkPressPending = false;
@@ -1929,14 +1932,17 @@ export class Game {
     const stock: BagEntry[] = [];
     const level = Math.max(1, this.player.level);
     const cap = vendorMaxIlvl(level);
-    const rng = new Rng(this.seed + this.maxFloor * 31 + level * 101 + Math.floor(this.time * 7));
+    // v1.61: every restock mixes in a counter, so each town visit (and act change) is a fresh roll even at the same clock time
+    this.restockSeq++;
+    const rng = new Rng(this.seed + this.maxFloor * 31 + level * 101 + Math.floor(this.time * 7) + this.restockSeq * 977);
     const r = () => rng.next();
     const ilvl = (lo: number, span: number) => Math.max(1, Math.min(cap, lo + Math.floor(r() * span)));
     const add = (it: Item) => addItem(stock, it, VENDOR_W, VENDOR_H);
     add(makeItem("hp_potion"));
     if (this.usesMana()) add(makeItem("mp_potion"));
-    // plain gear of every class near your level
-    for (const id of ["sword", "axe", "mace", "great_sword", "quarterstaff", "throwing_knife", "throwing_axe", "javelin", "spear", "short_bow", "long_bow", "arrows", "armor", "helm", "shield", "gloves", "boots", "belt"]) add(makeItem(id, ilvl(level - 1, 3)));
+    // v1.61: at least one plain base for every equipment slot (weapon: your class's own bases; ring and amulet were missing), always, before anything else
+    const sure = [...(CLASS_WEAPONS[this.player.cls] ?? []), "armor", "helm", "shield", "gloves", "boots", "belt", "ring", "amulet", "arrows", ...(this.player.cls === "sorceress" || this.player.cls === "wizard" ? ["orb"] : [])];
+    for (const id of sure) add(makeItem(id, ilvl(level - 1, 3)));
     // a few magic pieces (Hilde never sells rares)
     const n = 2 + Math.floor(r() * 3);
     const pool = ITEM_BASES.filter((b) => b.weight > 0 && b.slot !== "quiver"); // arrows are never magic
@@ -1948,6 +1954,10 @@ export class Game {
       const b = from[Math.floor(r() * from.length)];
       const it = enchant(makeItem(b.id, ilvl(level, 3)), "magic", r, this.player.cls);
       if (it.q === "magic" && add(it)) got++;
+    }
+    // the other classes' plain gear fills whatever room is left
+    for (const id of ["sword", "axe", "mace", "great_sword", "quarterstaff", "throwing_knife", "throwing_axe", "javelin", "spear", "short_bow", "long_bow"]) {
+      if (!sure.includes(id)) add(makeItem(id, ilvl(level - 1, 3)));
     }
     this.vendorStock = stock;
     this.vendorStockLevel = level;
@@ -1967,6 +1977,8 @@ export class Game {
     const kept = this.takeKeptFloor(floor);
     this.inTown = false;
     this.floor = floor;
+    // v1.61: a new act, a new shop
+    if (prev > 0 && actOf(prev) !== actOf(floor)) this.restock();
     // v1.8.1: tower floors never count as the deepest level (the waypoint stops at the Sanctum); they set the tower best
     if (floor <= SANCTUM_FLOOR) this.maxFloor = Math.max(this.maxFloor, floor);
     else this.player.towerBest = Math.max(this.player.towerBest ?? 0, towerLevel(floor));
@@ -3681,6 +3693,24 @@ export class Game {
     this.commitMelee(skill, d, melee, mana, resource);
     return "swing";
   }
+  /** v1.61 Lunge: she has landed. Start the Jab swing and land its first hit on the lunge target this instant. */
+  lungeStrike(t: Monster, d: Derived): boolean {
+    const p = this.player;
+    const dx = t.x - p.x, dy = t.y - p.y, l = Math.hypot(dx, dy) || 1;
+    p.fx = dx / l;
+    p.fy = dy / l;
+    this.commitMelee("wl_jab", d, true, 0, 0);
+    const sw = p.action;
+    if (!sw || sw.type !== "swing" || sw.hitsDone > 0) return false;
+    sw.target = t;
+    sw.hitsDone = 1;
+    this.bzCast = sw.bz;
+    this.bzHitIdx = 0;
+    this.hitLog.push({ hand: 0, skill: "wl_jab", t: this.time });
+    WLG.wlMelee(this as unknown as WLG.WlHost, "wl_jab", t, d, 0);
+    this.bzCast = undefined;
+    return true;
+  }
   /** Pay and start the swing (already in range, or just arrived). Does not re-enter approach. */
   private commitMelee(skill: string | null, d: Derived, melee: boolean, mana: number, resource: number) {
     const p = this.player;
@@ -5369,7 +5399,7 @@ export class Game {
         // v1.58 Lunge: a low dash, then the jab
         p.z = 0;
         p.action = null;
-        WLG.wlLand(this as unknown as WLG.WlHost, d);
+        WLG.wlLand(this as unknown as WLG.WlHost, d, a.target);
       } else if (k >= 1) {
         p.z = 0;
         p.action = null;
