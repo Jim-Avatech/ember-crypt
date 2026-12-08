@@ -1,6 +1,9 @@
 // v1.63 Season 2: Classic (v1.62) frozen at /classic/, Season 2 save keys and the one-time copy, only the Wizard, Berserker and
 // Wildlance, +tier skills instead of +skills (old lines inert), no bows, life leech retuned in src/balance.ts, season in telemetry.
 import { beforeEach, describe, expect, it } from "vitest";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore node types are not in tsconfig
+import { readFileSync } from "node:fs";
 
 class MemStorage {
   m = new Map<string, string>();
@@ -29,6 +32,9 @@ const { modLine } = await import("../src/tints");
 const { Telemetry } = await import("../src/telemetry");
 const { GAME_VERSION, PATCH_NOTES } = await import("../src/data/patchNotes");
 const { patchClassicSw, patchClassicVite } = await import("../scripts/classic-patch.mjs");
+const classicHeroesSrc = (await import("./fixtures/classic-v162-heroes.txt?raw")).default as string;
+const classicCssSrc = readFileSync(new URL("./fixtures/classic-v162-styles.css", import.meta.url), "utf8");
+const viteCssSrc = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
 const swSrc = (await import("../public/sw.js?raw")).default as string;
 const viteSrc = (await import("../vite.config.ts?raw")).default as string;
 const indexSrc = (await import("../index.html?raw")).default as string;
@@ -363,12 +369,35 @@ describe("service workers: Season 2 never touches /classic/, Classic never touch
     // the v1.62 worker had no Season 2 rules: rebuild its activate line as it was
     const old = v162.replace(/for \(const k of await caches\.keys\(\)\) if \(mine\(k\) && !KEEP\.includes\(k\)\) await caches\.delete\(k\);/, "for (const k of await caches.keys()) if (!KEEP.includes(k)) await caches.delete(k);");
     const classic = patchClassicSw(old);
-    expect(classic).toMatch(/ember-crypt-classic-shell-v1/);
+    expect(classic).toMatch(/ember-crypt-classic-shell-v(?:1|2)/);
     expect(classic).toMatch(/ember-crypt-classic-assets/);
     const sw = fakeSw(classic, `${S}classic/`);
     for (const n of ["ember-crypt-shell-v100", "ember-crypt-assets", "ember-crypt-classic-shell-v0"]) sw.cacheOf(n);
     await sw.fire("activate", {});
     expect([...sw.store.keys()].sort()).toEqual(["ember-crypt-assets", "ember-crypt-shell-v100"]);
     expect(patchClassicVite(viteSrc)).toMatch(/base: "\/ember-crypt\/classic\/"/);
+  });
+});
+
+describe("Classic back-button (Dec 7): \"Season 2 ›\" on Classic's hero select", () => {
+  it("Classic's cache is bumped to classic-shell-v2 so installed copies update", async () => {
+    const { CLASSIC_SHELL } = await import("../scripts/classic-patch.mjs");
+    expect(CLASSIC_SHELL).toBe("ember-crypt-classic-shell-v2");
+  });
+  it("the patch adds the button beside Dashboard (hero list and empty New hero screen), with Season 2's Classic-button look, and goes to Season 2 after a save", async () => {
+    const { patchClassicHeroes, patchClassicCss } = await import("../scripts/classic-patch.mjs");
+    const h = patchClassicHeroes(classicHeroesSrc);
+    expect(h.match(/data-hact="season2">Season 2 <small>›<\/small><\/button>/g)?.length).toBe(1); // the one const
+    expect(h.match(/\$\{SEASON2_BTN\}/g)?.length).toBe(2); // hero list + empty New hero screen
+    expect(h).toMatch(/data-hact="dash">📊 Dashboard<\/button>\$\{SEASON2_BTN\}\$\{this\.closable/);
+    expect(h).toMatch(/data-hact="dash">📊 Dashboard<\/button>\$\{SEASON2_BTN\}`\}/);
+    expect(h).toMatch(/a === "season2"\) \{[\s\S]*window\.dispatchEvent\(new Event\("pagehide"\)\);[\s\S]*new URL\("\.\.\/", location\.origin \+ import\.meta\.env\.BASE_URL\)/);
+    const s2Look = viteCssSrc.match(/\.sp-classicbtn \{([^}]*)\}/)![1];
+    expect(patchClassicCss(classicCssSrc).match(/\.sp-s2btn \{([^}]*)\}/)![1]).toBe(s2Look);
+    expect(() => patchClassicHeroes(h)).toThrow(); // applied once only
+  });
+  it("Season 2 itself is unchanged: still v1.63, its own cache still v100", () => {
+    expect(GAME_VERSION).toBe("1.63");
+    expect(swSrc).toMatch(/ember-crypt-shell-v100/);
   });
 });
