@@ -4,7 +4,7 @@
    - Hashed build files (assets/) live in their own cache that survives SW updates, and the files a
      page needs are cached at install, before the new worker takes over. A cached page can never
      point at a bundle that was thrown away (the cause of a black screen after an update offline). */
-const SHELL = "ember-crypt-classic-shell-v1";
+const SHELL = "ember-crypt-classic-shell-v2";
 const ASSETS = "ember-crypt-classic-assets";
 const KEEP = [SHELL, ASSETS];
 const scopeUrl = (p) => new URL(p, self.registration.scope).href;
