@@ -9,7 +9,7 @@ import type { SaveData } from "./game";
 import { CLASS_NAME, CLASS_SKILL_GATES, CLASS_TABS, MAX_SKILL_LVL, SKILLS, SKILL_BY_ID, skillUnlockLevel, modUnlockLevel, treeUnlockLevel, SKILL_SLOTS, type Tab, TAB_NAMES, isBasic, CLASS_STANCES, openStances, skillBtnName } from "./data/skills";
 import { NO_DUAL_MSG, AMAZON_SPEED, BUYBACK_MAX, CLASS_DEF, fmtDps, RESPEC_FREE, respecCost, resourceRegenPerSec, SPELL_LEECH_PCT, type Game, type Stats, VENDOR_H, VENDOR_W, xpForLevel } from "./game";
 import { Input } from "./input";
-import { GRID_H, GRID_W, POT_STACK, STASH_H, STASH_TABS, STASH_W, overlapping, potQty, sizeOf, stashTabUnlockLevel } from "./inventory";
+import { GRID_H, GRID_W, POT_STACK, STASH_H, STASH_TABS, STASH_W, addItem, overlapping, potQty, sizeOf, stashTabUnlockLevel } from "./inventory";
 import type { Settings } from "./save";
 import { type GuideSec, guideHtml } from "./guide";
 import { itemIconUrl } from "./sprites/items";
@@ -772,6 +772,9 @@ export class Ui {
         this.craftAt = null;
         this.craftNew = null;
         this.confirmReset = false;
+        break;
+      case "shop-tab":
+        this.shopTab = Number(el.dataset.tabn) || 0;
         break;
       case "stash-tab": {
         const err = g.setStashTab(Number(el.dataset.tabn));
@@ -1644,19 +1647,36 @@ export class Ui {
     return `${total.toLocaleString()} gold${g.inTown && p.stashGold ? ` <small>(${p.gold.toLocaleString()} carried + ${p.stashGold.toLocaleString()} stash)</small>` : ""}`;
   }
 
+  /** MOCK ONLY (art/shop-tab-mocks): which Hilde tab shows, and which layout variant (A rail, B pills) */
+  shopTab = 0;
+  shopVariant: "A" | "B" = "A";
   private shopHtml() {
     const g = this.game();
     const VC = this.VC;
-    const stock = g.vendorStock
-      .map((e) => {
-        return this.itemBox(e.item, "vendor", e.x, e.y, VC, `data-price="${itemPrice(e.item)}"`);
-      })
-      .join("");
+    const magic = g.vendorStock.filter((e) => e.item.q === "magic");
+    const gear = g.vendorStock.filter((e) => e.item.q !== "magic");
+    // each tab is its own 10x10 grid: repack the tab's items so none overlap
+    const repack = (list: typeof g.vendorStock) => {
+      const out: typeof g.vendorStock = [];
+      for (const e of list) addItem(out, e.item, VENDOR_W, VENDOR_H);
+      return out;
+    };
+    const shown = repack(this.shopTab === 0 ? gear : magic);
+    const stock = shown.map((e) => this.itemBox(e.item, "vendor", e.x, e.y, VC, `data-price="${itemPrice(e.item)}"`)).join("");
+    const tabs = [["Gear", gear.length], ["Magic", magic.length]] as const;
+    const grid = `<div class="dnd"><div class="grid vgrid" data-grid="vendor" style="--c:${VC}px;width:${VENDOR_W * VC}px;height:${VENDOR_H * VC}px">${stock}</div></div>`;
+    let wares: string;
+    if (this.shopVariant === "A") {
+      // A: a vertical rail down the left like the stash, two labeled tabs
+      const rail = `<div class="stabstrip shoprail" role="tablist" aria-label="Hilde's tabs">${tabs.map(([n, c], i) => `<button type="button" class="stabn ${i === this.shopTab ? "on" : ""}" data-act="shop-tab" data-tabn="${i}" role="tab" aria-selected="${i === this.shopTab}"><span class="shopvt">${n}</span><span class="shopcnt">${c}</span></button>`).join("")}</div>`;
+      wares = `<div class="vendwrap"><div class="bagtop"><span>Hilde's wares</span><span class="muted">tap to inspect</span></div><div class="stashrow">${rail}${grid}</div></div>`;
+    } else {
+      // B: two pill tabs in the header row, the grid keeps its place
+      const pills = `<span class="shoppills">${tabs.map(([n, c], i) => `<button type="button" class="shoppill ${i === this.shopTab ? "on" : ""} ${n === "Magic" ? "mg" : ""}" data-act="shop-tab" data-tabn="${i}">${n} <b>${c}</b></button>`).join("")}</span>`;
+      wares = `<div class="vendwrap"><div class="bagtop"><span>Hilde's wares</span>${pills}</div>${grid}</div>`;
+    }
     return `
-      <div class="vendwrap">
-        <div class="bagtop"><span>Hilde's wares</span><span class="muted">tap to inspect</span></div>
-        <div class="dnd"><div class="grid vgrid" data-grid="vendor" style="--c:${VC}px;width:${VENDOR_W * VC}px;height:${VENDOR_H * VC}px">${stock}</div></div>
-      </div>
+      ${wares}
       <div class="bagwrap">
         <div class="bagtop"><span>Your backpack</span><span class="gold shopgold" data-total="${g.respecFunds()}">${this.goldTotalHtml()}</span></div>
         <div class="dnd">${this.bagGrid()}</div>
