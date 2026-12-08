@@ -66,7 +66,7 @@ describe("v1.6 version and cache", () => {
     expect(GAME_VERSION).toMatch(/^1\.(9|[12][0-9]|[3-9]\d)/);
     expect(PATCH_NOTES.find((n) => n.version === "1.6")?.title).toMatch(/Sorceress/);
     expect(PATCH_NOTES.findIndex((n) => n.version === "1.5.1")).toBe(PATCH_NOTES.findIndex((n) => n.version === "1.6") + 1);
-    expect(swSrc).toMatch(/ember-crypt-shell-v\d+/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:\d+))/);
   });
 });
 

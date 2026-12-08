@@ -80,7 +80,7 @@ describe("v1.58 release", () => {
     const note = PATCH_NOTES.find((n) => n.version === "1.58")!;
     expect(note.notes.join(" ")).toMatch(/Wildlance/);
     expect(note.notes.join(" ")).toMatch(/Surge/);
-    expect(swSrc).toMatch(/ember-crypt-shell-v9[5-9]/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:9[5-9]))/);
     expect(SAVE_VERSION).toBe(8);
   });
 });

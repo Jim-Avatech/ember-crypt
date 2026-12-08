@@ -50,7 +50,7 @@ describe("v1.17 release", () => {
     expect(txt).toMatch(/Thanks, logged/);
     expect(txt).toMatch(/every 10 minutes/);
     expect(txt).not.toMatch(/invite|secret|service/i);
-    expect(swSrc).toMatch(/ember-crypt-shell-v(55|5[6-9]|[6-9][0-9])/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:(55|5[6-9]|[6-9][0-9])))/);
     expect(SAVE_VERSION).toBe(8);
     expect(RESPEC_FREE).toBe(true);
   });

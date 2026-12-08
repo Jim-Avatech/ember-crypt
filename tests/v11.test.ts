@@ -17,6 +17,8 @@ import {
 } from "../src/game";
 import { CORRIDOR_W, bfs, generateLevel, idx, isFloor, lineOfSight } from "../src/map";
 import { monsterSnapshot, type Snap } from "./fixtures/monsnap";
+import { useClassicAffixPool } from "./classicAffixes";
+useClassicAffixPool(); // v1.63: these pin the Classic +skill rules (dormant in Season 2)
 
 const events: GameEvents = { sound() {}, toast() {}, changed() {}, died() {}, levelUp() {}, shake() {} };
 const idle = { mx: 0, my: 0, mag: 0, attack: false, skills: [false, false, false] };

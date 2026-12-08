@@ -20,7 +20,7 @@ describe("v1.19 release", () => {
     expect(n.notes.join(" ")).toMatch(/freezing/);
     expect(n.notes.join(" ")).toMatch(/Home Screen/);
     expect(n.notes.join(" ")).toMatch(/keyboard's mic key/);
-    expect(swSrc).toMatch(/ember-crypt-shell-v(57|5[89]|[6-9][0-9])/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:(57|5[89]|[6-9][0-9])))/);
     expect(SAVE_VERSION).toBe(8);
   });
 });

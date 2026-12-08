@@ -70,7 +70,7 @@ describe("v1.61 release", () => {
     expect(text).toMatch(/Return Strike/);
     expect(text).toMatch(/Hilde/);
     expect(text).toMatch(/saves are safe/i);
-    expect(swSrc).toMatch(/ember-crypt-shell-v9[89]/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:9[89]))/);
     expect(SAVE_VERSION).toBe(8);
   });
 });

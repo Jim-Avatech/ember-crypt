@@ -60,7 +60,7 @@ type SpellsAny = { spells: Record<string, unknown>[]; player: { sb?: Record<stri
 describe("v1.35 release", () => {
   it("version, patch note on top, cache v72, save version unchanged, curves untouched", () => {
     expect(PATCH_NOTES.find((p) => p.version === "1.35")!.notes.join(" ")).toMatch(/31 Wizard modifiers/);
-    expect(swSrc).toMatch(/ember-crypt-shell-v\d+/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:\d+))/);
     expect(SAVE_VERSION).toBe(8);
     expect(CURVE_HP0).toBe(0.44);
     expect(CURVE_DMG0).toBe(0.3575);

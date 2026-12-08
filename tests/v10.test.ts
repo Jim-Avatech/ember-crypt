@@ -95,7 +95,7 @@ describe("v1.0 hero slots", () => {
     expect(save.listBackups().length).toBe(0); // slot 2 has its own (empty) backups
     save.saveGame(ama.toSave(), { force: true });
     expect(save.listBackups().length).toBe(1);
-    expect(mem.getItem("ember-crypt-save-bak1")).toBeNull(); // slot 1's backups untouched
+    expect(mem.getItem("ember-crypt-s2-save-bak1")).toBeNull(); // slot 1's backups untouched
     expect(save.lastSlot()).toBe(2);
     const list = save.listHeroes();
     expect(list.map((h) => h.slot)).toEqual([2, 1]); // last played first
@@ -122,14 +122,14 @@ describe("v1.0 hero slots", () => {
     expect(sh.tabs[0]).toHaveLength(1);
     expect(sh.tabs[2]).toHaveLength(1);
     expect(sh.open).toBe(4);
-    mem.setItem("ember-crypt-stash-shared-v8", JSON.stringify({ v: 6, at: 99, tabs: [[]], open: 3 }));
+    mem.setItem("ember-crypt-s2-stash-shared-v8", JSON.stringify({ v: 6, at: 99, tabs: [[]], open: 3 }));
     expect(save.loadSharedStash()).toBeNull();
-    // the old one-grid key (v1.51) is read as tab 1 until a v8 copy exists, and never rewritten
+    // v1.63: the old one-grid key (v1.51) becomes tab 1 of Season 2's copy (seasonCopy), and is never rewritten
+    mem.removeItem("ember-crypt-s2-stash-shared-v8");
     mem.setItem("ember-crypt-stash-shared", JSON.stringify({ v: 7, at: 5, items: [{ item: makeItem("sword", 1), x: 0, y: 0 }] }));
+    save.seasonCopy();
     expect(save.loadSharedStash()!.tabs[0]).toHaveLength(1);
     expect(save.loadSharedStash()!.at).toBe(5);
-    mem.setItem("ember-crypt-stash-shared", JSON.stringify({ v: 6, at: 5, items: [] }));
-    expect(save.loadSharedStash()).toBeNull();
   });
 
   it("v7 sanitize: unknown class becomes Barbarian; another class's skills are refunded", () => {

@@ -74,7 +74,7 @@ describe("v1.26 release", () => {
     expect(txt).toMatch(/Meteor/i);
     expect(txt).toMatch(/linear|Tower|variety|open/i);
     expect(txt).not.toMatch(/1\.24/);
-    expect(swSrc).toMatch(/ember-crypt-shell-v(63|6[4-9]|[7-9][0-9])/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:(63|6[4-9]|[7-9][0-9])))/);
     expect(SAVE_VERSION).toBe(8);
   });
 

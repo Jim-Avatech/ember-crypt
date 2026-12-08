@@ -35,7 +35,7 @@ describe("v1.9.2 release", () => {
     const note = PATCH_NOTES.find((n) => n.version === "1.9.2")!;
     expect(note.notes.join(" ")).toMatch(/stable id/i);
     expect(note.notes.join(" ")).toMatch(/play stats/i);
-    expect(swSrc).toMatch(/ember-crypt-shell-v(4[6-9]|[5-9][0-9])/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:(4[6-9]|[5-9][0-9])))/);
   });
   it("the save version did not change (the new fields are additive)", () => {
     expect(SAVE_VERSION).toBe(8);

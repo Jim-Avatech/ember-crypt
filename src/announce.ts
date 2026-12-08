@@ -82,7 +82,7 @@ export function isFirstEverLaunch(store: { length: number; key(i: number): strin
     for (let i = 0; i < store.length; i++) {
       const k = store.key(i) ?? "";
       if (k === LAST_SEEN_KEY) return false;
-      if (/^ember-crypt-(save|last-slot|settings)/.test(k)) return false;
+      if (/^ember-crypt-(s2-)?(save|last-slot|settings)/.test(k)) return false;
     }
     return true;
   } catch {

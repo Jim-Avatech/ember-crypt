@@ -5,6 +5,8 @@ import { SAVE_VERSION } from "../src/game";
 import { AFFIXES, craftAffix, enchant, traitAllows, statsOf } from "../src/data/affixes";
 import { ITEM_BASES, BASE_BY_ID, makeItem, type Mod } from "../src/data/items";
 import { CLASS_TABS, HERO_CLASSES, SKILL_BY_ID, type HeroClass } from "../src/data/skills";
+import { useClassicAffixPool } from "./classicAffixes";
+useClassicAffixPool(); // v1.63: these pin the Classic +skill rules (dormant in Season 2)
 
 // small seeded rng so failures reproduce
 const rng = (seed: number) => () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
@@ -18,7 +20,7 @@ describe("v1.37 release", () => {
   it("version, patch note on top, cache v74+, save version 7", () => {
     expect(PATCH_NOTES.find((n) => n.version === "1.37")).toBeTruthy();
     expect(PATCH_NOTES.find((n) => n.version === "1.37")!.notes.join(" ")).toMatch(/Faster Cast Rate/);
-    expect(swSrc).toMatch(/ember-crypt-shell-v(?:7[4-9]|[89]\d)/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:(?:7[4-9]|[89]\d)))/);
     expect(SAVE_VERSION).toBe(8);
   });
 });

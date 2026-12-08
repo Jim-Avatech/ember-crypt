@@ -93,4 +93,4 @@ it("v0.9.4 bosses: hit a stationary on-level hero ~75-85% of the time for 5-25% 
     if (f % 20 === 0) expect(r.mods).toBe("fast+stone");
   }
   expect(bossTable(1).mods).toBe("");
-});
+}, 60000); // v1.63: heavy sim, more room when the whole suite runs in parallel

@@ -40,7 +40,7 @@ describe("v1.13 release", () => {
     const txt = note.notes.join(" ");
     expect(txt).toMatch(/back up/);
     expect(txt).not.toMatch(/invite|secret/i);
-    expect(swSrc).toMatch(/ember-crypt-shell-v(51|5[2-9]|[6-9][0-9])/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:(51|5[2-9]|[6-9][0-9])))/);
     expect(RESPEC_FREE).toBe(true);
     expect(SAVE_VERSION).toBe(8);
     const { g } = clockGame();

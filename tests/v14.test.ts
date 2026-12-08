@@ -10,6 +10,8 @@ import { SKILL_BY_ID } from "../src/data/skills";
 import { Game, type GameEvents } from "../src/game";
 import { addItem } from "../src/inventory";
 import { bfs, idx, isFloor } from "../src/map";
+import { useClassicAffixPool } from "./classicAffixes";
+useClassicAffixPool(); // v1.63: these pin the Classic +skill rules (dormant in Season 2)
 
 const events: GameEvents = { sound() {}, toast() {}, changed() {}, died() {}, levelUp() {}, shake() {} };
 function rng(seed: number) {

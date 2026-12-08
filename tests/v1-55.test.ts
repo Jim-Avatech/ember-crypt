@@ -23,7 +23,7 @@ describe("v1.55 release", () => {
     const n = PATCH_NOTES.find((x) => x.version === "1.55")!;
     expect(n).toBeTruthy();
     expect(n.notes.join(" ")).toMatch(/always land/i);
-    expect(swSrc).toMatch(/ember-crypt-shell-v(92|9[3-9]|\d{3})/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:(92|9[3-9]|\d{3})))/);
   });
 });
 

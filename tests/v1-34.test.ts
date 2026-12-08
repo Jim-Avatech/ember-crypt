@@ -43,7 +43,7 @@ describe("v1.34 release", () => {
     expect(txt).toMatch(/3 times as long/);
     expect(txt).toMatch(/Arcane/);
     expect(txt).not.toMatch(/on hit|Arcane-on-hit/i);
-    expect(swSrc).toMatch(/ember-crypt-shell-v(?:7\d|[89]\d)/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:(?:7\d|[89]\d)))/);
     expect(SAVE_VERSION).toBe(8);
     expect(CURVE_HP0).toBe(0.44);
     expect(CURVE_HP_POW).toBe(1.3);
@@ -226,7 +226,7 @@ describe("v1.34 +mana is +max Arcane for the Wizard", () => {
   it("it shows as Arcane for the Wizard and Mana for others, in item text, stat sheet and comparison", () => {
     expect(modText({ s: "mana", v: 15 }, "Arcane")).toBe("+15 to Arcane");
     expect(modText({ s: "mana", v: 15 })).toBe("+15 to Mana");
-    expect(uiSrc).toMatch(/modLine\(m, res\)/);
+    expect(uiSrc).toMatch(/modLine\(m, res(, [^)]*)?\)/);
     expect(uiSrc).toMatch(/\$\{g\.resourceName\(\)\} regen/);
     expect(uiSrc).not.toMatch(/!g\.usesMana\(\) && \(m\.s === "mana"/);
     const g = wizard();

@@ -45,7 +45,7 @@ describe("v1.11 release", () => {
     expect(n.notes.join(" ")).toMatch(/nickname/i);
     expect(n.notes.join(" ")).toMatch(/no invite code/i);
     expect(n.notes.join(" ")).toMatch(/iPhone/);
-    expect(swSrc).toMatch(/ember-crypt-shell-v(49|[5-9][0-9])/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:(49|[5-9][0-9])))/);
     expect(CONSENT_VERSION).toBe(3);
   });
 });

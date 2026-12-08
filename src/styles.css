@@ -2260,3 +2260,9 @@ body.portrait #rotate {
 .shoprail .stabn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
 .shoprail .shopvt { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 11px; letter-spacing: 1px; }
 .shoprail .shopcnt { font-size: 9px; color: #c7a050; }
+/* v1.63 Season 2: an old affix line that does nothing this season (a Classic class's +skill, mana leech) */
+.mod.inert, .idetail .mod.inert { color: #7d7a74 !important; text-decoration: none; }
+.mod.inert small { font-size: 0.85em; opacity: 0.9; }
+/* v1.63 season picker C: the Classic (Season 1) button beside Dashboard on hero select */
+.sp-classicbtn { display: inline-flex; align-items: center; gap: 6px; color: #c9d6ec !important; border-color: #5a6a8a !important; }
+.sp-classicbtn small { font-size: 12px; font-family: system-ui, sans-serif; opacity: 0.85; }

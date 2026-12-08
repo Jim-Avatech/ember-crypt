@@ -53,7 +53,7 @@ describe("v1.38 release", () => {
     const n = PATCH_NOTES.find((x) => x.version === "1.38")!;
     expect(n.notes.join(" ")).toMatch(/hit/i);
     expect(n.notes.join(" ")).toMatch(/20 Arcane/);
-    expect(swSrc).toMatch(/ember-crypt-shell-v(7[5-9]|[89][0-9])/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:(7[5-9]|[89][0-9])))/);
     expect(SAVE_VERSION).toBe(8);
   });
 });

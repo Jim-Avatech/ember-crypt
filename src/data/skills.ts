@@ -32,6 +32,26 @@ export const FINDER_ONLY_CLASSES: ReadonlySet<HeroClass> = new Set<HeroClass>(["
 export const rollClasses = (finder?: string): HeroClass[] => HERO_CLASSES.filter((c) => !FINDER_ONLY_CLASSES.has(c) || c === finder);
 
 /**
+ * v1.63 Season 2: a new hero can only be one of these. The Barbarian, Amazon and Sorceress live on unchanged in the frozen
+ * Classic build (Season 1, at /classic/); their data and code stay here, dormant, so old items and saves still read.
+ */
+export const SEASON = 2;
+export const SEASON_CLASSES: HeroClass[] = ["wizard", "berserker", "wildlance"];
+export const LEGACY_CLASSES: ReadonlySet<HeroClass> = new Set<HeroClass>(["barbarian", "amazon", "sorceress"]);
+export const isSeasonClass = (c: unknown): c is HeroClass => (SEASON_CLASSES as unknown[]).includes(c);
+/** v1.63: "+N to <Tier> Skills" (Season 2's +skills): every Season 2 class has the same four tiers, so the roll belongs to no class */
+export type SkillTier = "basic" | "combat" | "utility" | "ultimate";
+export const SKILL_TIERS: SkillTier[] = ["basic", "combat", "utility", "ultimate"];
+export const TIER_NAME: Record<SkillTier, string> = { basic: "Basic", combat: "Combat", utility: "Utility", ultimate: "Ultimate" };
+/** the character level a tier opens at (the same for all three Season 2 classes, see CLASS_SKILL_GATES) */
+export const TIER_OPEN: Record<SkillTier, number> = { basic: 1, combat: 6, utility: 12, ultimate: 18 };
+/** which tier a Season 2 class tree is ("wcombat" -> "combat"); null for the Classic classes' trees */
+export const tierOfTab = (t: string): SkillTier | null => {
+  const m = /^[wbl](basic|combat|utility|ultimate)$/.exec(t);
+  return m ? (m[1] as SkillTier) : null;
+};
+
+/**
  * v1.32: optional progression gates on a class. Unset classes (Barbarian, Amazon, Sorceress) keep
  * today's behavior: only each skill's own required level and prerequisites apply.
  *

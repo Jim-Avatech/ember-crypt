@@ -57,7 +57,7 @@ describe("v1.29 release", () => {
     expect(txt).toMatch(/Thunderstorm/i);
     expect(txt).toMatch(/Hail/i);
     expect(txt).not.toMatch(/1\.24/);
-    expect(swSrc).toMatch(/ember-crypt-shell-v(?:6[6-9]|[7-9]\d)/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:(?:6[6-9]|[7-9]\d)))/);
     expect(SAVE_VERSION).toBe(8);
     expect(CURVE_HP0).toBe(0.44);
     expect(CURVE_HP_POW).toBe(1.3);

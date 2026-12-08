@@ -24,7 +24,7 @@ describe("v1.50 release", () => {
     expect(txt).toMatch(/95/);
     expect(txt).toMatch(/79/);
     expect(txt).toMatch(/saves don't need converting|saves are untouched/i);
-    expect(swSrc).toMatch(/ember-crypt-shell-v(87|[8-9]\d)/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:(87|[8-9]\d)))/);
     expect(SAVE_VERSION).toBe(8);
   });
   it("the requirement helper is shared (not class-specific) and has no 1.35 markup", () => {

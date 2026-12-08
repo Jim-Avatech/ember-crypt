@@ -26,7 +26,7 @@ describe("v1.57 release", () => {
     const i = PATCH_NOTES.findIndex((n) => n.version === "1.57");
     expect(i).toBeGreaterThanOrEqual(0);
     expect(PATCH_NOTES[i].notes.join(" ")).toMatch(/no longer rear up|no longer telegraph|charge the way they did/i);
-    expect(swSrc).toMatch(/ember-crypt-shell-v(9[4-9])/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:(9[4-9])))/);
     expect(PATCH_NOTES[i + 1].version).toBe("1.56");
   });
 });

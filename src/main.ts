@@ -1,5 +1,5 @@
 import { stackPotions } from "./inventory";
-import { CLASS_NAME, SKILLS } from "./data/skills";
+import { CLASS_NAME, SEASON, SKILLS, isSeasonClass } from "./data/skills";
 import "./styles.css";
 import { AFFIXES, craftAffix, enchant, mergeDuplicateMods, rollDrop } from "./data/affixes";
 import { ITEM_BASES, lookOf, makeItem, migrateItem } from "./data/items";
@@ -13,7 +13,7 @@ import { LOW_LIFE, Renderer } from "./render";
 import {
   canSave, clearGame, exportCode, importCode, lastSavedAt, listBackups, loadBackup, loadFromIdb, loadGame, loadSettings, cleanSettings,
   keepDamaged, pauseSaving, requestPersist, saveGame, saveSettings, lastFileBackup, markFileBackup, backupFileName, takeBackupReminder,
-  setSlot, lastSlot, currentSlot, listHeroes, readSlot, freeSlot, loadSharedStash, saveSharedStash, parseSave,
+  setSlot, lastSlot, currentSlot, listHeroes, readSlot, freeSlot, loadSharedStash, saveSharedStash, parseSave, seasonCopy, classicOnlyHeroes,
   MAX_HEROES, deleteHero, deletedAt,
 } from "./save";
 import { Cloud, cloudConfig } from "./cloud";
@@ -71,6 +71,7 @@ const tele = new Telemetry({
     }
   })(),
   ver: GAME_VERSION,
+  season: SEASON,
 });
 // v1.10: the optional link to the stats server (null when this build has no server settings)
 const mcfg = metricsConfig(import.meta.env as Record<string, unknown>);
@@ -131,6 +132,8 @@ const params = new URLSearchParams(location.search);
 // test/debug switches only work in dev builds or with ?debug
 const DEBUG = import.meta.env.DEV || params.has("debug");
 const fresh = DEBUG && params.has("new");
+// v1.63 Season 2: the first launch copies (never moves) the Classic heroes of the Season 2 classes and the shared stash
+const seasonCopied = seasonCopy();
 // v1.0: open the hero played last (slot 1 = the original hero, so an existing save is simply hero #1)
 setSlot(DEBUG && params.has("slot") ? Number(params.get("slot")) : lastSlot());
 if (fresh) clearGame();
@@ -138,11 +141,15 @@ type BootShell = { ok(): void; show(title: string, detail?: string): void; done:
 const boot = (window as unknown as { __ecBoot?: BootShell }).__ecBoot;
 const loaded = fresh ? null : loadGame();
 let saved = loaded?.data ?? null;
+// v1.63: the hero select opens first; with no hero in this slot, the game behind it is a stand-in that is never saved
+// (so closing the app on hero select can't write a level 1 hero into a free slot)
+const showSelect = !DEBUG || params.has("select");
+let standIn = !saved && showSelect;
 /** v0.8.1: if a save can't be turned into a game, keep it (as the damaged copy) and try the backups instead of crashing. */
 function startGame(): Game {
   const seed = DEBUG && params.has("seed") ? Number(params.get("seed")) : undefined;
   try {
-    return new Game(events, saved, seed);
+    return new Game(events, saved, seed, saved ? undefined : showSelect ? { cls: "wizard", name: "" } : undefined);
   } catch (err) {
     console.error("Ember Crypt: save failed to load", err);
     keepDamaged();
@@ -243,7 +250,8 @@ const ui = new Ui(app, () => game, input, settings, {
     canSave: () => canSave(),
     exportCode: () => exportCode(withSettings()),
     exportJson: () => JSON.stringify(bundle(), null, 1),
-    importCode: (text: string) => importCode(text),
+    importCode: (text: string) => seasonImport(text),
+    whyNot: () => importWhy,
     backups: () => listBackups(),
     loadBackup: (key: string) => loadBackup(key),
     replace: (d: SaveData) => replaceGame(d),
@@ -349,7 +357,8 @@ function lookOfSave(d: SaveData) {
   return { main: L("main"), off: L("off"), head: L("head"), chest: L("chest"), gloves: L("gloves"), boots: L("boots") };
 }
 function heroCards(): HeroCard[] {
-  return listHeroes().map((h) => {
+  // v1.63: Season 2 never lists a Barbarian, Amazon or Sorceress (they are played in Classic; none is copied or restored here)
+  return listHeroes().filter((h) => isSeasonClass(h.cls)).map((h) => {
     const d = readSlot(h.slot);
     return { ...h, cls: (isHeroClass(h.cls) ? h.cls : "barbarian") as HeroClass, look: d ? lookOfSave(d) : {} };
   });
@@ -357,19 +366,20 @@ function heroCards(): HeroCard[] {
 /** Save the current hero, then load (or create) another one. */
 function switchHero(n: number, hero?: { cls: HeroClass; name: string }) {
   if (canSave()) doSave();
+  standIn = false;
   game.metricEnd("switch");
   setSlot(n);
   cloud?.setSlot(n);
   const r = hero ? null : loadGame();
   let g: Game;
   try {
-    g = r?.data ? new Game(events, r.data) : new Game(events, null, undefined, hero ?? { cls: "barbarian", name: "" });
+    g = r?.data ? new Game(events, r.data) : new Game(events, null, undefined, hero ?? { cls: "wizard", name: "" });
   } catch (err) {
     console.error("Ember Crypt: hero failed to load", err);
     keepDamaged();
     pauseSaving();
     ui.toast("That hero couldn't be opened by this version. It is kept untouched.", 6000);
-    g = new Game(events, null, undefined, { cls: "barbarian", name: "" });
+    g = new Game(events, null, undefined, { cls: "wizard", name: "" });
   }
   game = g;
   tele.setHero(game.player.hid, game.player.cls);
@@ -389,7 +399,7 @@ const heroSelect = new HeroSelect(app, {
   current: () => currentSlot(),
   canCreate: () => freeSlot() !== null,
   pick: (n) => {
-    if (n !== currentSlot()) switchHero(n);
+    if (n !== currentSlot() || standIn) switchHero(n);
   },
   create: (cls, name) => {
     const n = freeSlot();
@@ -399,6 +409,8 @@ const heroSelect = new HeroSelect(app, {
   dashboard: () => {
     location.hash = "#/admin";
   },
+  classic: () => void openClassic(),
+  classicHeroes: () => (classicCount ??= classicOnlyHeroes().length),
   /** v1.0.1: delete a hero. Returns true when it was the hero being played (the select then stays open). */
   remove: (n) => {
     const cur = n === currentSlot();
@@ -412,6 +424,42 @@ const heroSelect = new HeroSelect(app, {
     return cur;
   },
 });
+/** v1.63: Classic heroes this device has (counted once per launch: Season 2 never changes them) */
+let classicCount: number | null = null;
+/**
+ * v1.63: open Classic (Season 1). Save first. If a newer Season 2 service worker is still taking over, wait for it (up to 3 s),
+ * so the navigation to /classic/ is never answered by an older worker that doesn't know to leave /classic/ alone.
+ */
+async function openClassic() {
+  if (canSave()) doSave();
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    if (reg && (reg.installing || reg.waiting)) {
+      await Promise.race([new Promise((res) => navigator.serviceWorker.addEventListener("controllerchange", res, { once: true })), new Promise((res) => setTimeout(res, 3000))]);
+    }
+  } catch {
+    /* no service worker: just go */
+  }
+  location.href = `${import.meta.env.BASE_URL}classic/`;
+}
+/**
+ * v1.63: a Files backup or save code holding a Barbarian, Amazon or Sorceress can't be played in Season 2. If the backup also
+ * carries Season 2 heroes, the first of them is restored instead (the rest into their slots); otherwise nothing is changed and
+ * the player is told to restore it in Classic.
+ */
+let importWhy = "";
+function seasonImport(text: string): SaveData | null {
+  importWhy = "";
+  const d = importCode(text);
+  if (!d || isSeasonClass(d.player.cls ?? "barbarian")) return d;
+  const extra = (d as unknown as { heroes?: { slot: number; data: unknown }[] }).heroes;
+  const ok = (Array.isArray(extra) ? extra : [])
+    .map((h) => ({ slot: h?.slot, data: h ? parseSave(JSON.stringify(h.data)).data : null }))
+    .filter((h): h is { slot: number; data: SaveData } => !!h.data && isSeasonClass(h.data.player.cls ?? "barbarian"));
+  if (ok.length) return { ...ok[0].data, settings: d.settings, heroes: ok.slice(1) } as SaveData;
+  importWhy = `That save is a Classic hero (${CLASS_NAME[d.player.cls ?? "barbarian"] ?? "Classic"}, level ${d.player.level}). Season 2 has only the Wizard, Berserker and Wildlance: restore it in Classic (Change hero, then Classic · Season 1).`;
+  return null;
+}
 /** v1.0 Files backup: the current hero plus every other hero on this device and the shared stash. */
 function bundle() {
   const heroes = listHeroes()
@@ -429,7 +477,7 @@ function restoreBundle(d: SaveData): number {
   for (const h of extra) {
     if (!h || typeof h.slot !== "number" || h.slot === cur || h.slot < 1 || h.slot > MAX_HEROES) continue;
     const hd = parseSave(JSON.stringify(h.data)).data;
-    if (!hd) continue;
+    if (!hd || !isSeasonClass(hd.player.cls ?? "barbarian")) continue; // v1.63: Classic-only classes stay in Classic
     const have = readSlot(h.slot);
     if (have && (have.savedAt ?? 0) >= (hd.savedAt ?? 0)) continue;
     setSlot(h.slot);
@@ -509,7 +557,7 @@ function openFeedback(category: FbCategory = "bug") {
   input.reset();
   const acct = mclient?.account;
   // what gets attached is captured now, the moment the player chose to report
-  const ctx = buildContext({ game, ver: GAME_VERSION, log: actionLog, account: acct ? { player: acct.player, nickname: acct.nickname } : null });
+  const ctx = buildContext({ game, ver: GAME_VERSION, season: SEASON, log: actionLog, account: acct ? { player: acct.player, nickname: acct.nickname } : null });
   openReportForm({
     category,
     submit: (cat, msg) => fbSvc.submit(makeReport(cat, msg, ctx, GAME_VERSION)),
@@ -551,6 +599,7 @@ function withSettings(): SaveData {
 }
 function doSave(backup = false) {
   dirty = false;
+  if (standIn) return;
   saveT = 0;
   if (saveGame(withSettings(), { backup })) ui.savedChanged();
   const sh = loadSharedStash();
@@ -566,8 +615,10 @@ function scheduleSave() {
 }
 /** Swap in another hero (import or backup); the current one is kept as a backup first. */
 function replaceGame(d: SaveData) {
+  if (!isSeasonClass(d.player.cls ?? "barbarian")) return void ui.toast("That is a Classic hero: restore it in Classic.", 5000);
   // v0.8.3: the current hero always goes into the backups first
-  saveGame(withSettings(), { force: true });
+  if (!standIn) saveGame(withSettings(), { force: true });
+  standIn = false;
   const others = restoreBundle(d);
   game.metricEnd("restore");
   game = new Game(events, d);
@@ -594,6 +645,7 @@ if (loaded?.recovered) {
   // nothing in localStorage: Safari may have cleared it, so try the IndexedDB mirror
   void loadFromIdb().then((d) => {
     if (d && game.player.level === 1 && game.player.kills === 0 && game.player.xp === 0) {
+      standIn = false;
       game = new Game(events, d);
       syncStash();
       applyAuto();
@@ -604,7 +656,9 @@ if (loaded?.recovered) {
 }
 input.onJoyChange = () => ui.updateJoystick();
 // v1.0: the game opens on the hero select (test runs with ?debug skip it unless ?select is given)
-if (!DEBUG || params.has("select")) heroSelect.show({ closable: false });
+if (showSelect) heroSelect.show({ closable: false });
+if (seasonCopied?.failed.length)
+  setTimeout(() => ui.toast("Season 2 couldn't copy all your heroes: this device's storage is full. They are safe in Classic; it tries again next launch.", 8000), 1500);
 
 let tutorial = !settings.tutorialSeen;
 let tutorialT = 0;

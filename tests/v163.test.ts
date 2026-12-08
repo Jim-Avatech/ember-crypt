@@ -75,7 +75,7 @@ describe("v1.6.3 release", () => {
     expect(t).toMatch(/Charged Bolt/);
     expect(t).toMatch(/potion/i);
     expect(t).toMatch(/\+1 to Frozen Armor|grant/i);
-    expect(swSrc).toMatch(/ember-crypt-shell-v\d+/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:\d+))/);
   });
 });
 

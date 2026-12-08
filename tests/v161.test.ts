@@ -10,6 +10,8 @@ import { CLASS_DEF, Game, type GameEvents, type Monster } from "../src/game";
 import { isFloor, lineOfSight } from "../src/map";
 import { SPELL_K, spellDamageText, spellDps, spellHit } from "../src/spells";
 import swSrc from "../public/sw.js?raw";
+import { useClassicAffixPool } from "./classicAffixes";
+useClassicAffixPool(); // v1.63: these pin the Classic +skill rules (dormant in Season 2)
 
 const events: GameEvents = { sound() {}, toast() {}, changed() {}, died() {}, levelUp() {}, shake() {} };
 const idle = { mx: 0, my: 0, mag: 0, attack: false, skills: [false, false, false] };

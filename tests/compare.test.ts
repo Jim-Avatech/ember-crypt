@@ -39,9 +39,9 @@ describe("item comparison covers every stat", () => {
       g.player.equip[slot] = plain(BASE_FOR[cat]);
       const withMod: Item = plain(BASE_FOR[cat]);
       // v1.6.1: whole-class / whole-tree +skills compare as their own rows
-      const sk = k === "skill" ? "bash" : k === "clsk" ? "barbarian" : k === "tabsk" ? "combat" : undefined;
+      const sk = k === "skill" ? "bash" : k === "clsk" ? "barbarian" : k === "tabsk" ? "combat" : k === "tiersk" ? "combat" : undefined;
       withMod.mods = [sk ? { s: k, v: 2, sk } : { s: k, v: 8 }];
-      const key = k === "clsk" ? `cls:${sk}` : k === "tabsk" ? `tab:${sk}` : sk;
+      const key = k === "clsk" ? `cls:${sk}` : k === "tabsk" ? `tab:${sk}` : k === "tiersk" ? `tier:${sk}` : sk; // v1.63: +N to <Tier> Skills
       const want = STAT_COMPARE[k].map((id) => (id === "skill:*" ? `skill:${key}` : id));
       const gain = g.compare(withMod, slot);
       for (const id of want) {

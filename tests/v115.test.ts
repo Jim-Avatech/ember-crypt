@@ -23,7 +23,7 @@ describe("v1.15 release", () => {
     expect(txt).toMatch(/Poison Javelin/);
     expect(txt).toMatch(/Plague Javelin/);
     expect(txt).not.toMatch(/invite|key|secret/i);
-    expect(swSrc).toMatch(/ember-crypt-shell-v(53|5[4-9]|[6-9][0-9])/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:(53|5[4-9]|[6-9][0-9])))/);
     expect(RESPEC_FREE).toBe(true);
     expect(SAVE_VERSION).toBe(8);
   });

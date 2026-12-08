@@ -42,7 +42,7 @@ describe("v1.52 release", () => {
     expect(txt).toMatch(/Sort/);
     expect(txt).toMatch(/20, 30, 40/);
     expect(txt).toMatch(/tab 1/i);
-    expect(swSrc).toMatch(/ember-crypt-shell-v(89|9\d)/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:(89|9\d)))/);
     expect(SAVE_VERSION).toBe(8);
   });
   it("the Item Guide explains tabs, unlocks and Sort", () => {
@@ -168,6 +168,7 @@ describe("the shared chest on the device", () => {
   it("the v1.51 shared chest is read as tab 1 and its key is never rewritten", () => {
     mem.setItem("ember-crypt-stash-shared", JSON.stringify(fixture.shared));
     const before = mem.getItem("ember-crypt-stash-shared");
+    save.seasonCopy(); // v1.63: Season 2 copies the Classic chest once (the v1.51 grid becomes tab 1)
     const sh = save.loadSharedStash()!;
     expect(sh.v).toBe(8);
     expect(sh.at).toBe(fixture.shared.at);

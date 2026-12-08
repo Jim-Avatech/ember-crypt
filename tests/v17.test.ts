@@ -40,7 +40,7 @@ describe("v1.7 release", () => {
   it("version, patch note, cache", () => {
     expect(GAME_VERSION).toMatch(/^1\.(9|[12][0-9]|[3-9]\d)/);
     expect(PATCH_NOTES.find((n) => n.version === "1.7")!.notes.join(" ")).toMatch(/spell damage/i);
-    expect(swSrc).toMatch(/ember-crypt-shell-v\d+/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:\d+))/);
   });
 });
 

@@ -18,7 +18,7 @@ describe("v1.7.2 release", () => {
     const n172 = PATCH_NOTES.find((n) => n.version === "1.7.2")!.notes.join(" ");
     expect(n172).toMatch(/20%/);
     expect(n172).toMatch(/free/i);
-    expect(swSrc).toMatch(/ember-crypt-shell-v\d+/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:\d+))/);
     expect(SPELL_LEECH_PCT).toBe(20);
     expect(gameSrc).not.toMatch(/SPELL_LEECH_CAP|spellLeechCap|slLeft/);
   });
@@ -32,12 +32,13 @@ describe("v1.7.2 leech drain (one rule, no class key)", () => {
     expect(leechDrainFor("normal", 0, 40)).toBe(0.75);
     expect(leechDrainFor("normal", 0, 41)).toBe(0.5);
     expect(leechDrainFor("normal", 0, 80)).toBeCloseTo(1 / 3, 10);
-    expect(leechDrainFor("normal", 1, 1)).toBe(0.75); // champion
-    expect(leechDrainFor("normal", 2, 1)).toBe(0.5); // unique
-    expect(leechDrainFor("boss", 0, 1)).toBeCloseTo(1 / 3, 10);
-    expect(leechDrainFor("final", 0, 1)).toBe(0.2);
-    expect(leechDrainFor("final", 0, 80)).toBeCloseTo(0.2 / 3, 10);
-    expect(LEECH_TIER_DRAIN.boss).toBeCloseTo(1 / 3, 10);
+    // v1.63 (src/balance.ts): champions 0.3 (was 0.75), uniques 0.25 (0.5), bosses 0.15 (1/3), act bosses 0.1 (0.2)
+    expect(leechDrainFor("normal", 1, 1)).toBe(0.3); // champion
+    expect(leechDrainFor("normal", 2, 1)).toBe(0.25); // unique
+    expect(leechDrainFor("boss", 0, 1)).toBeCloseTo(0.15, 10);
+    expect(leechDrainFor("final", 0, 1)).toBe(0.1);
+    expect(leechDrainFor("final", 0, 80)).toBeCloseTo(0.1 / 3, 10);
+    expect(LEECH_TIER_DRAIN.boss).toBeCloseTo(0.15, 10);
     expect(LEECH_ACT_DRAIN[3]).toBeCloseTo(1 / 3, 10);
   });
   it("elemHit and playerHit apply drain; dummy and noLeech still don't leech", () => {
@@ -56,7 +57,7 @@ describe("v1.7.2 leech drain (one rule, no class key)", () => {
     m.def = { ...m.def, rank: "boss" };
     p.hp = 1;
     g.elemHit(m, 100, "fire");
-    expect(p.hp).toBeCloseTo(1 + 100 * 0.1 * 0.2 * (1 / 3), 6);
+    expect(p.hp).toBeCloseTo(1 + 100 * 0.1 * 0.2 * 0.15, 6); // v1.63: boss drain 0.15
     p.hp = afterSpell;
     g.elemHit(m, 100, "fire", { noLeech: true });
     expect(p.hp).toBe(afterSpell);
@@ -187,13 +188,13 @@ describe("v1.7.2 sustain at level 30, 6% life leech", () => {
           expect(r.life, `${name} ${n} ${rank}`).toBeGreaterThan(0);
           if (n === 1 && rank === "boss") {
             const nrm = sustain({ ...base, n: 1, rank: "normal" });
-            expect(r.life / nrm.life).toBeGreaterThan(0.25);
-            expect(r.life / nrm.life).toBeLessThan(0.42);
+            expect(r.life / nrm.life).toBeGreaterThan(0.1); // v1.63: boss drain 0.15 (was 1/3)
+            expect(r.life / nrm.life).toBeLessThan(0.2);
           }
           if (n === 1 && rank === "final") {
             const nrm = sustain({ ...base, n: 1, rank: "normal" });
-            expect(r.life / nrm.life).toBeGreaterThan(0.14);
-            expect(r.life / nrm.life).toBeLessThan(0.28);
+            expect(r.life / nrm.life).toBeGreaterThan(0.06); // v1.63: act boss drain 0.1 (was 0.2)
+            expect(r.life / nrm.life).toBeLessThan(0.14);
           }
         }
       }

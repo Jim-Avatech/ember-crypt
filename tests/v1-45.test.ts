@@ -71,7 +71,7 @@ describe("v1.45 release", () => {
     expect(txt).toMatch(/cleaver/i);
     expect(txt).toMatch(/mane|hair/i);
     expect(txt).toMatch(/saves are untouched/i);
-    expect(swSrc).toMatch(/ember-crypt-shell-v(8[2-9]|9\d)/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:(8[2-9]|9\d)))/);
     expect(SAVE_VERSION).toBe(8);
   });
 

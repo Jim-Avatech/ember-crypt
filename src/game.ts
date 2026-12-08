@@ -1,8 +1,8 @@
-import { MAX_AFFIXES, affixCount, craftAffix, craftBlock, craftCost, enchant, mergeDuplicateMods, rollDrop } from "./data/affixes";
+import { MAX_AFFIXES, affixCount, craftAffix, craftBlock, craftCost, enchant, mergeDuplicateMods, modInert, rollDrop } from "./data/affixes";
 import {
   BASE_BY_ID, type EquipSlot, ITEM_BASES, type Item, type Kind, type StatKey, beltSlotsOf, isTwoHanded, itemDamage, isBow, isQuiver, isSpearLike, offBlocked,
   isThrowing, itemDefense, itemName, itemPrice, itemReqs, makeItem, migrateItem, meleeHitDist, modTotal, QUALITY_COLOR, qtyMax, qualityOf, sellPrice, weaponReachOf,
-  type Mod, type Quality, ilvlOf,
+  type Mod, type Quality, ilvlOf, SEASON_NO_DROP,
 } from "./data/items";
 import {
   ELEM_COLOR, ELITE_MODS, type Elem, type EliteMod, MONSTERS, type MonsterDef, type MonsterKind, type Shot, scaleAR, scaleDef, scaleDmg, scaleHp, scaleXp, uniqueName,
@@ -23,7 +23,7 @@ import {
   iceArrowFreeze, immolationDmg, immolationDps, immolationDur, impaleAR, impaleDmg, innerSightDef, innerSightDur, jabAR, jabDmg, lightningBoltDmg,
   lightningStrikeDmg, lightningStrikeHits, magicArrowDmg, multiShotArrows, multiShotPer, strafeDur, penetrateAR, pierceChance, plagueDps, poisonJavDps,
   powerStrikeLight, slowMissilesDur, strafeArrows, strafeDmg, valkDmg, valkLife,
-  modOnSkill, skillForMod, classUsesMana, skillUnlockLevel, modUnlockLevel, type SkillDef,
+  modOnSkill, skillForMod, classUsesMana, skillUnlockLevel, modUnlockLevel, type SkillDef, tierOfTab, TIER_NAME, type SkillTier, isSeasonClass,
 } from "./data/skills";
 import { type BagEntry, GRID_H, GRID_W, STASH_H, STASH_TABS, STASH_W, addItem, addPotions, findSpot, fits, moveItem, normalizeStashTabs, potQty, POT_STACK, sizeOf, sortGrid, stackPotions, STASH_TABS_START, stashTabUnlockLevel, stashTabsUnlocked, takeOnePotion } from "./inventory";
 import { type Level, type Room, bfs, entranceStairs, exitStairs, generateLevel, generateTown, idx, isFloor, lineOfSight, TOWN_DUMMY, TOWN_DUMMY_PACK } from "./map";
@@ -825,7 +825,7 @@ export const STAT_COMPARE: Record<StatKey, string[]> = {
   edmg: ["dmg"], mindmg: ["dmg"], maxdmg: ["dmg"], ar: ["ar"], str: ["str"], dex: ["dex"], vit: ["vit", "life"], ene: ["ene", "mana", "sbase"],
   life: ["life"], mana: ["mana"], ll: ["ll"], ml: ["ml"], frw: ["frw"], ias: ["ias", "aps"], fres: ["fres"], cres: ["cres"], lres: ["lres"],
   pres: ["pres"], ares: ["fres", "cres", "lres", "pres"], edef: ["def"], def: ["def"], gf: ["gf"], mf: ["mf"], skill: ["skill:*"],
-  fcr: ["fcr"], clsk: ["skill:*"], tabsk: ["skill:*"], sdmg: ["sbase"],
+  fcr: ["fcr"], clsk: ["skill:*"], tabsk: ["skill:*"], tiersk: ["skill:*"], sdmg: ["sbase"],
 };
 
 /** Base walking speed in tiles per second (v0.3: raised from 3.5 to keep the v0.1 on-screen speed after the pixel-art rescale). */
@@ -840,7 +840,7 @@ export const BASE_POTS = 4;
  * - minions (Valkyrie) never leech for the hero;
  * - then every source is multiplied by leechDrainFor (monster tier × act), like D2 drain effectiveness × difficulty.
  */
-export const SPELL_LEECH_PCT = 20;
+export const SPELL_LEECH_PCT = BAL.leechSpellPct; // v1.63: the number lives in src/balance.ts
 export const VENDOR_W = 10;
 export const VENDOR_H = 10; // v1.0: room for bows, a spear and arrows
 /** v1.49: generated merchant items are never more than this many levels above the hero. */
@@ -1093,13 +1093,14 @@ export function freezeResFor(rank: string, elite: number, floor: number): number
   if (t === "normal") return 0;
   return Math.min(FREEZE_RES_CAP, FREEZE_RES_BASE[t] + FREEZE_RES_PER_FLOOR * Math.max(0, floor - 1));
 }
-/** v1.7.2: share of leech that actually returns, by monster tier (champions / uniques / level bosses / act bosses). */
-export const LEECH_TIER_DRAIN: Record<FreezeTier, number> = { normal: 1, champion: 0.75, unique: 0.5, boss: 1 / 3, final: 0.2 };
-/** v1.7.2: Act I keeps all leech, Act II 75%, Act III 50% (D2 Nightmare), Act IV 33% (D2 Hell). */
-export const LEECH_ACT_DRAIN = [1, 0.75, 0.5, 1 / 3, 0.25] as const;
+/** v1.7.2: share of leech that actually returns, by monster tier (champions / uniques / level bosses / act bosses). v1.63: in src/balance.ts (BAL.leechTierDrain). */
+export const LEECH_TIER_DRAIN: Record<FreezeTier, number> = BAL.leechTierDrain;
+/** v1.7.2: Act I keeps all leech, Act II 75%, Act III 50% (D2 Nightmare), Act IV 33% (D2 Hell), Act V 25%. v1.63: BAL.leechActDrain. */
+export const LEECH_ACT_DRAIN: readonly number[] = BAL.leechActDrain;
 export function leechDrainFor(rank: string, elite: number, floor: number): number {
-  const act = Math.max(1, Math.min(LEECH_ACT_DRAIN.length, actOf(floor) || 1));
-  return LEECH_TIER_DRAIN[freezeTier(rank, elite)] * LEECH_ACT_DRAIN[act - 1];
+  const acts = BAL.leechActDrain;
+  const act = Math.max(1, Math.min(acts.length, actOf(floor) || 1));
+  return BAL.leechTierDrain[freezeTier(rank, elite)] * acts[act - 1];
 }
 
 /** v1.2.2: Guided Arrow homing: lock-on radius in flight (tiles), turn rate (rad/s), aim cone at release (rad), and how much
@@ -1941,17 +1942,19 @@ export class Game {
     add(makeItem("hp_potion"));
     if (this.usesMana()) add(makeItem("mp_potion"));
     // v1.61: at least one plain base for every equipment slot (weapon: your class's own bases; ring and amulet were missing), always, before anything else
-    const sure = [...(CLASS_WEAPONS[this.player.cls] ?? []), "armor", "helm", "shield", "gloves", "boots", "belt", "ring", "amulet", "arrows", ...(this.player.cls === "sorceress" || this.player.cls === "wizard" ? ["orb"] : [])];
+    // v1.63 Season 2: no bows or arrows for the Wizard, Berserker or Wildlance (they were the Amazon's alone)
+    const noSell = new Set(isSeasonClass(this.player.cls) ? SEASON_NO_DROP : []);
+    const sure = [...(CLASS_WEAPONS[this.player.cls] ?? []), "armor", "helm", "shield", "gloves", "boots", "belt", "ring", "amulet", "arrows", ...(this.player.cls === "sorceress" || this.player.cls === "wizard" ? ["orb"] : [])].filter((id) => !noSell.has(id));
     for (const id of sure) add(makeItem(id, ilvl(level - 1, 3)));
     // plain gear of the other classes fills whatever room is left on the Gear tab (never the Magic tab)
     for (const id of ["sword", "axe", "mace", "great_sword", "quarterstaff", "throwing_knife", "throwing_axe", "javelin", "spear", "short_bow", "long_bow", "battle_staff", "wand"]) {
-      if (!sure.includes(id)) add(makeItem(id, ilvl(level - 1, 3)));
+      if (!sure.includes(id) && !noSell.has(id)) add(makeItem(id, ilvl(level - 1, 3)));
     }
     for (const e of stock) e.shopTab = 0;
     // v1.62: the Magic tab is its own 10x10 grid, so Hilde carries more magic pieces (5-8, was 2-4). Hilde never sells rares.
     const magic: BagEntry[] = [];
     const n = 5 + Math.floor(r() * 4);
-    const pool = ITEM_BASES.filter((b) => b.weight > 0 && b.slot !== "quiver"); // arrows are never magic
+    const pool = ITEM_BASES.filter((b) => b.weight > 0 && b.slot !== "quiver" && !noSell.has(b.id)); // arrows are never magic
     // v1.1: the first one is always a weapon for your class
     const mine = new Set(CLASS_WEAPONS[this.player.cls] ?? []);
     const classPool = pool.filter((b) => mine.has(b.id));
@@ -2622,7 +2625,9 @@ export class Game {
       const out: Record<string, number> = {};
       for (const md of x?.mods ?? []) {
         // v1.6.1: whole-class and whole-tree +skills get their own rows
-        const k = md.s === "skill" ? md.sk : md.s === "clsk" ? `cls:${md.sk}` : md.s === "tabsk" ? `tab:${md.sk}` : null;
+        // v1.63: a line that does nothing this season (an old Classic-class +skill) is left out
+        if (isSeasonClass(this.player.cls) && modInert(md)) continue;
+        const k = md.s === "skill" ? md.sk : md.s === "clsk" ? `cls:${md.sk}` : md.s === "tabsk" ? `tab:${md.sk}` : md.s === "tiersk" ? `tier:${md.sk}` : null;
         if (k && md.sk) out[k] = (out[k] ?? 0) + md.v;
       }
       return out;
@@ -2634,7 +2639,7 @@ export class Game {
     const after = skillsOf(it);
     for (const k of new Set([...Object.keys(before), ...Object.keys(after)])) {
       const diff = (after[k] ?? 0) - (before[k] ?? 0);
-      const label = k.startsWith("cls:") ? `to ${CLASS_NAME[k.slice(4) as HeroClass] ?? k} skills` : k.startsWith("tab:") ? `to ${TAB_NAMES[k.slice(4) as Tab] ?? k}` : `to ${SKILL_BY_ID[k]?.name ?? k}`;
+      const label = k.startsWith("tier:") ? `to ${TIER_NAME[k.slice(5) as SkillTier] ?? k} Skills` : k.startsWith("cls:") ? `to ${CLASS_NAME[k.slice(4) as HeroClass] ?? k} skills` : k.startsWith("tab:") ? `to ${TAB_NAMES[k.slice(4) as Tab] ?? k}` : `to ${SKILL_BY_ID[k]?.name ?? k}`;
       if (diff) rows.push({ id: `skill:${k}`, label, diff, digits: 0, unit: "", good: diff > 0 });
     }
     // requirements: lower is better
@@ -2950,6 +2955,8 @@ export class Game {
         if (m.s === "skill" && m.sk === id) bonus += m.v;
         else if (m.s === "clsk" && sd && m.sk === sd.cls && sd.cls === this.player.cls) bonus += m.v;
         else if (m.s === "tabsk" && sd && m.sk === sd.tab && sd.cls === this.player.cls) bonus += m.v;
+        // v1.63 Season 2: "+N to <Tier> Skills" raises the wearer's own skills of that tier, whichever Season 2 class she is
+        else if (m.s === "tiersk" && sd && sd.cls === this.player.cls && tierOfTab(sd.tab) === m.sk) bonus += m.v;
       }
     return bonus;
   }
@@ -2981,14 +2988,14 @@ export class Game {
     const drain = leechDrainFor(m.def.rank, m.elite, this.floor);
     if (drain <= 0) return;
     if (L.ll > 0) {
-      const g = Math.min((dmg * L.ll * SPELL_LEECH_PCT * drain) / 10000, L.maxHp - p.hp);
+      const g = Math.min((dmg * L.ll * BAL.leechSpellPct * drain) / 10000, L.maxHp - p.hp);
       if (g > 0) {
         p.hp += g;
         this.spellLeechGot.hp += g;
       }
     }
     if (L.ml > 0) {
-      const g = Math.min((dmg * L.ml * SPELL_LEECH_PCT * drain) / 10000, L.maxMana - p.mana);
+      const g = Math.min((dmg * L.ml * BAL.leechSpellPct * drain) / 10000, L.maxMana - p.mana);
       if (g > 0) {
         p.mana += g;
         this.spellLeechGot.mp += g;

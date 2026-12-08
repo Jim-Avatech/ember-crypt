@@ -24,7 +24,7 @@ describe("v1.20 release", () => {
     expect(GAME_VERSION).toMatch(/^1\.(2\d|[3-9]\d)/);
     const n = PATCH_NOTES.find((x) => x.version === "1.20")!;
     expect(n.title).toMatch(/feedback tracking/i);
-    expect(swSrc).toMatch(/ember-crypt-shell-v(58|59|[6-9][0-9])/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:(58|59|[6-9][0-9])))/);
     expect(SAVE_VERSION).toBe(8);
   });
 });

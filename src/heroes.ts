@@ -1,8 +1,10 @@
 /**
  * v1.0 character select / create. A full-screen overlay listing the heroes on this device (last played first),
- * with "New hero" leading to a class choice (Barbarian / Amazon / Sorceress) and a name. The game is paused while it's open.
+ * with "New hero" leading to a class choice and a name. The game is paused while it's open.
+ * v1.63 Season 2: New hero offers only the Wizard, Berserker and Wildlance; a "Classic · Season 1 ›" button beside Dashboard opens
+ * the frozen Classic build (all six classes, its own heroes and stash) at /classic/.
  */
-import { CLASS_NAME, HERO_CLASSES, type HeroClass } from "./data/skills";
+import { CLASS_NAME, SEASON_CLASSES, type HeroClass } from "./data/skills";
 import { type Look, getFrame, heroModel, lookKey } from "./sprites/puppet";
 import { actDef, levelInAct } from "./data/acts";
 import { MAX_HEROES } from "./save";
@@ -27,6 +29,10 @@ export interface HeroSelectHooks {
   remove(slot: number): boolean;
   /** Open the player stats dashboard without starting play */
   dashboard(): void;
+  /** v1.63: open Classic (Season 1) */
+  classic(): void;
+  /** v1.63: how many Classic-only heroes (Barbarian, Amazon, Sorceress) this device has, for the hint line */
+  classicHeroes(): number;
 }
 
 const CLASS_BLURB: Record<HeroClass, string> = {
@@ -45,6 +51,8 @@ const START_LOOK: Record<HeroClass, Look> = {
   berserker: { main: "axe", chest: "quilted_armor" },
   wildlance: { main: "spear", chest: "leather_armor" },
 };
+/** v1.63 season picker C: beside Dashboard, opens Classic (Season 1) */
+const CLASSIC_BTN = `<button class="gbtn sp-classicbtn" data-hact="classic">Classic <small>Season 1 ›</small></button>`;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** A crisp 3x portrait of a hero (idle, facing down-right). */
@@ -65,7 +73,7 @@ export class HeroSelect {
   open = false;
   private step: "list" | "new" | "delete" = "list";
   private delSlot = 0;
-  private cls: HeroClass = "amazon";
+  private cls: HeroClass = "wizard";
   private name = "";
   private closable = false;
   constructor(root: HTMLElement, private h: HeroSelectHooks) {
@@ -102,7 +110,7 @@ export class HeroSelect {
   private render() {
     const heroes = this.h.heroes();
     if (this.step === "new") {
-      const cards = HERO_CLASSES
+      const cards = SEASON_CLASSES
         .map((c) => `<button class="hcls ${c === this.cls ? "on" : ""}" data-hact="cls" data-cls="${c}"><img src="${portrait(c, START_LOOK[c])}" alt=""/><b>${CLASS_NAME[c]}</b><small>${CLASS_BLURB[c]}</small></button>`)
         .join("");
       this.el.innerHTML = `
@@ -111,7 +119,7 @@ export class HeroSelect {
           <div class="hclasses">${cards}</div>
           <div class="hname"><label for="hero-name">Name</label><input id="hero-name" maxlength="16" autocomplete="off" placeholder="${CLASS_NAME[this.cls]}" value="${esc(this.name)}"/></div>
           <div class="hbtns">
-            ${heroes.length ? "" : `<button class="gbtn hot" data-hact="dash">📊 Dashboard</button>`}
+            ${heroes.length ? "" : `<button class="gbtn hot" data-hact="dash">📊 Dashboard</button>${CLASSIC_BTN}`}
             <button class="gbtn hot" data-hact="create">Create ${CLASS_NAME[this.cls]}</button>
             ${heroes.length ? `<button class="gbtn dim" data-hact="back">Back</button>` : ""}
           </div>
@@ -159,11 +167,17 @@ export class HeroSelect {
       <div class="hbox">
         <div class="htitle">Choose your hero <small class="hcount">${heroes.length}/${MAX_HEROES}</small></div>
         <div class="hlist">${list}
-          <button class="hcard new" data-hact="new" ${canNew ? "" : "disabled"}><span class="plus">+</span><span class="hinfo"><b>New hero</b><small>${canNew ? "Barbarian, Amazon, Sorceress, Wizard, Berserker or Wildlance" : `All ${MAX_HEROES} hero slots are used: delete one (🗑) to make room`}</small></span></button>
+          <button class="hcard new" data-hact="new" ${canNew ? "" : "disabled"}><span class="plus">+</span><span class="hinfo"><b>New hero</b><small>${canNew ? "Wizard, Berserker or Wildlance" : `All ${MAX_HEROES} hero slots are used: delete one (🗑) to make room`}</small></span></button>
         </div>
-        <div class="hnote">The stash chest in camp is shared by all your heroes.</div>
-        <div class="hbtns"><button class="gbtn hot" data-hact="dash">📊 Dashboard</button>${this.closable ? `<button class="gbtn dim" data-hact="close">Cancel</button>` : ""}</div>
+        <div class="hnote">${this.note()}</div>
+        <div class="hbtns"><button class="gbtn hot" data-hact="dash">📊 Dashboard</button>${CLASSIC_BTN}${this.closable ? `<button class="gbtn dim" data-hact="close">Cancel</button>` : ""}</div>
       </div>`;
+  }
+  /** v1.63: the line under the list (points Classic heroes at Classic) */
+  private note(): string {
+    const n = this.h.classicHeroes();
+    if (n) return `Your ${n} Barbarian, Amazon or Sorceress hero${n === 1 ? " is" : "es are"} in Classic. The stash chest is shared by your Season 2 heroes.`;
+    return "The stash chest in camp is shared by all your Season 2 heroes.";
   }
   private onClick(e: Event) {
     const b = (e.target as HTMLElement).closest<HTMLElement>("[data-hact]");
@@ -195,6 +209,9 @@ export class HeroSelect {
     else if (a === "cls") this.cls = b.dataset.cls as HeroClass;
     else if (a === "dash") {
       this.h.dashboard();
+      return;
+    } else if (a === "classic") {
+      this.h.classic();
       return;
     } else if (a === "close") {
       this.hide();

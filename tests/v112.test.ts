@@ -30,7 +30,7 @@ describe("v1.12 release", () => {
     const txt = note.notes.join(" ");
     expect(txt).toMatch(/half/);
     expect(txt).not.toMatch(/invite|key|secret/i);
-    expect(swSrc).toMatch(/ember-crypt-shell-v(50|[5-9][1-9]|[6-9]0)/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:(50|[5-9][1-9]|[6-9]0)))/);
     expect(RESPEC_FREE).toBe(true);
     expect(SAVE_VERSION).toBe(8);
   });

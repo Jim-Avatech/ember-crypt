@@ -21,7 +21,7 @@ describe("v1.62 release", () => {
     expect(text).toMatch(/two tabs/);
     expect(text).toMatch(/Piercing/);
     expect(text).toMatch(/up to 4 enemies/);
-    expect(swSrc).toMatch(/ember-crypt-shell-v99/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:99|\d{3})/);
     expect(SAVE_VERSION).toBe(8);
   });
 });

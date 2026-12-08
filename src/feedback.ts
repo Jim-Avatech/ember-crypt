@@ -109,6 +109,8 @@ export interface ContextInput {
   account?: { player?: string; nickname?: string } | null;
   device?: DeviceInfo;
   now?: number;
+  /** v1.63: 2 = Season 2 (reports without it are from Classic or from before the split) */
+  season?: number;
 }
 export function buildContext(o: ContextInput): Record<string, unknown> {
   const g = o.game;
@@ -129,6 +131,7 @@ export function buildContext(o: ContextInput): Record<string, unknown> {
   const dead = o.log.lastDeath();
   const ctx: Record<string, unknown> = {
     ver: o.ver,
+    ...(o.season !== undefined ? { season: o.season } : {}),
     at: new Date(o.now ?? Date.now()).toISOString(),
     player: o.account?.player ? { id: o.account.player, nickname: o.account.nickname ?? null } : null,
     hero: { cls: p.cls, level: p.level },

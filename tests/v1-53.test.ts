@@ -35,7 +35,7 @@ describe("v1.53 release", () => {
     expect(Number(GAME_VERSION)).toBeGreaterThanOrEqual(1.53);
     expect(PATCH_NOTES.some((n) => n.version === "1.53")).toBe(true);
     expect(PATCH_NOTES.find((n) => n.version === "1.53")!.notes.join(" ")).toMatch(/joystick/i);
-    expect(swSrc).toMatch(/ember-crypt-shell-v(90|9\d)/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:(90|9\d)))/);
   });
 });
 

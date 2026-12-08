@@ -10,6 +10,19 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.63",
+    title: "Season 2",
+    notes: [
+      "Season 2 starts. New heroes are the Wizard, the Berserker or the Wildlance.",
+      "The game as it was is kept as Classic (Season 1), with all six classes. Tap Classic on the hero screen, next to Dashboard. Classic won't get new updates.",
+      "Your Wizard, Berserker and Wildlance heroes and your stash chest were copied into Season 2. From now on each season has its own heroes and its own stash. Your Barbarian, Amazon and Sorceress heroes are in Classic, untouched.",
+      "+Skills on new items are now +Basic, +Combat, +Utility or +Ultimate Skills. They raise your skills of that tier, whatever your class. Old +skill lines for the Barbarian, Amazon or Sorceress, and mana leech, show in grey with (no effect).",
+      "Bows and arrows no longer drop or sell in Season 2.",
+      "Life leech works less on champions, uniques and bosses (they live much longer since v1.55). Normal monsters are unchanged.",
+      "Your saves are safe.",
+    ],
+  },
+  {
     version: "1.62",
     title: "Hilde's second tab, wider Piercing",
     notes: [

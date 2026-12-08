@@ -59,7 +59,7 @@ describe("v1.23 release", () => {
     expect(n23.notes.join(" ")).toMatch(/waypoints every 5/);
     expect(n23.notes.join(" ")).toMatch(/Valkyrie/);
     expect(n23.notes.join(" ")).toMatch(/Meteor/);
-    expect(swSrc).toMatch(/ember-crypt-shell-v(61|[6-9][2-9]|[7-9][0-9])/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:(61|[6-9][2-9]|[7-9][0-9])))/);
     expect(SAVE_VERSION).toBe(8);
   });
 });

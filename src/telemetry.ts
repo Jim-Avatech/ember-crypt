@@ -161,9 +161,12 @@ export class Telemetry {
   /** called after anything the Settings screen shows changes */
   onChange: (() => void) | null = null;
 
-  constructor(opts: { store: Store | null; ver: string; now?: () => number }) {
+  /** v1.63: the season that recorded the events (2 = Season 2; events without it are Classic / before the split). Stored in `d`, so no database change. */
+  readonly season: number | undefined;
+  constructor(opts: { store: Store | null; ver: string; now?: () => number; season?: number }) {
     this.store = opts.store;
     this.ver = opts.ver;
+    this.season = opts.season;
     this.now = opts.now ?? (() => Date.now());
     this.meta = this.readMeta();
     this.q = this.readQueue();
@@ -286,7 +289,7 @@ export class Telemetry {
       id: uuid(), ts: t, type, ver: this.ver, acct: this.meta.acct!, sess: this.meta.sess?.id ?? "",
       ...(ctx.hid ? { hid: ctx.hid } : {}), ...(ctx.cls ? { cls: ctx.cls } : {}),
       ...(ctx.lvl !== undefined ? { lvl: ctx.lvl } : {}), ...(ctx.floor !== undefined ? { floor: ctx.floor } : {}),
-      d,
+      d: this.season !== undefined ? { ...d, season: this.season } : d,
     };
     // a newer routine snapshot replaces the unsent older one for the same hero
     if (type === "snapshot" && d.reason === "periodic") {

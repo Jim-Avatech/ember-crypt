@@ -18,7 +18,7 @@ describe("v1.22 release", () => {
     expect(n.notes.join(" ")).toMatch(/Report/);
     expect(n.notes.join(" ")).toMatch(/0\.3 s/);
     expect(n.notes.join(" ")).toMatch(/Sound off and on/);
-    expect(swSrc).toMatch(/ember-crypt-shell-v(60|[6-9][1-9]|[7-9][0-9])/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:(60|[6-9][1-9]|[7-9][0-9])))/);
     expect(SAVE_VERSION).toBe(8);
   });
 });

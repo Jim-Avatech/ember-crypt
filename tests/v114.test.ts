@@ -54,7 +54,7 @@ describe("v1.14 release", () => {
     expect(txt).toMatch(/10%/);
     expect(txt).toMatch(/Brann/);
     expect(txt).not.toMatch(/invite|key|secret/i);
-    expect(swSrc).toMatch(/ember-crypt-shell-v(52|5[3-9]|[6-9][0-9])/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:(52|5[3-9]|[6-9][0-9])))/);
     expect(RESPEC_FREE).toBe(true);
     expect(SAVE_VERSION).toBe(8);
   });

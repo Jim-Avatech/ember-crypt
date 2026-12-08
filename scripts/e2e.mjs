@@ -1,4 +1,5 @@
 // End-to-end check in a phone-landscape viewport (852x393) with real touch events (CDP).
+// v1.63: Season 2 keys (ember-crypt-s2-*). Classic (/classic/) is checked with the v1.62 copy of this script: git show f20f519:scripts/e2e.mjs
 // usage: node scripts/e2e.mjs [baseUrl] [screenshotDir]
 import { chromium } from "@playwright/test";
 import { mkdirSync } from "node:fs";
@@ -698,7 +699,7 @@ await wait(200);
   await page.locator(".pclose").tap();
   await wait(700);
   const saved = await ev(() => {
-    const raw = JSON.parse(localStorage.getItem("ember-crypt-save-v1"));
+    const raw = JSON.parse(localStorage.getItem("ember-crypt-s2-save-v1"));
     const code = __ec.ui["hooks"].save.exportCode();
     const back = JSON.parse(decodeURIComponent(escape(atob(code.slice("EMBERCRYPT1:".length)))));
     return { v: raw.v, stash: (raw.stashTabs?.[0] ?? raw.player.stash ?? []).map((e) => e.item.uid).sort(), exp: (back.stashTabs?.[0] ?? back.player.stash ?? []).length };
@@ -833,7 +834,7 @@ check("Death screen, then you wake in camp", deathShown && alive);
 await ev(() => {
   const g = __ec.game;
   g.player.equip.off = __ec.items.enchant({ uid: 7001, baseId: "sword", ilvl: 9 }, "rare");
-  localStorage.setItem("ember-crypt-save-v1", JSON.stringify(g.toSave()));
+  localStorage.setItem("ember-crypt-s2-save-v1", JSON.stringify(g.toSave()));
 });
 await page.goto(`${base}?debug`);
 await wait(1200);
@@ -1010,10 +1011,22 @@ await ev(() => __ec.ui.close());
   const ls = await ev(() => document.getElementById("lastsaved")?.textContent ?? "");
   check("Settings shows the last-saved time", /\d:\d\d/.test(ls), `("${ls}")`);
   await page.screenshot({ path: `${outDir}/settings-save.png` });
-  const code = await ev(() => __ec.ui["hooks"].save.exportCode());
-  await ev(() => { __ec.game.player.gold = 1; });
+  const classicCode = await ev(() => __ec.ui["hooks"].save.exportCode());
+  // v1.63: this ?debug hero is a Barbarian (a Classic class): Season 2 refuses it and points to Classic
   await tap('[data-act="imp-open"]');
   await wait(150);
+  await page.locator("#impcode").fill(classicCode);
+  await tap('[data-act="imp-go"]');
+  await wait(150);
+  const refused = await ev(() => ({ msg: document.querySelector(".savemsg")?.textContent ?? "", yes: !!document.querySelector('[data-act="imp-yes"]') }));
+  check("Season 2 refuses a Classic hero's save code and says to restore it in Classic", /Classic hero/.test(refused.msg) && !refused.yes, JSON.stringify(refused));
+  // the same hero as a Wizard (a Season 2 class) imports
+  const code = await ev((c) => {
+    const d = JSON.parse(decodeURIComponent(escape(atob(c.slice("EMBERCRYPT1:".length)))));
+    d.player.cls = "wizard"; d.player.skills = {}; d.player.slots = [null, null, null];
+    return "EMBERCRYPT1:" + btoa(unescape(encodeURIComponent(JSON.stringify(d))));
+  }, classicCode);
+  await ev(() => { __ec.game.player.gold = 1; });
   await page.locator("#impcode").fill(code);
   await tap('[data-act="imp-go"]');
   await wait(150);
@@ -1172,7 +1185,7 @@ await page.close();
         gold: 100, hpPots: 3, mpPots: 2, kills: 40,
       },
     };
-    localStorage.setItem("ember-crypt-save-v1", JSON.stringify(v1));
+    localStorage.setItem("ember-crypt-s2-save-v1", JSON.stringify(v1));
   });
   const p2 = await ctx2.newPage();
   const errs2 = [];
@@ -1204,7 +1217,7 @@ await page.close();
         bag: [{ item: { uid: 2, baseId: "sword", ilvl: 5 }, x: 2, y: 6 }], stash: [{ item: { uid: 3, baseId: "ring", ilvl: 6 }, x: 9, y: 9 }],
       },
     };
-    localStorage.setItem("ember-crypt-save-v1", JSON.stringify(v5));
+    localStorage.setItem("ember-crypt-s2-save-v1", JSON.stringify(v5));
     localStorage.setItem("ember-crypt-settings-v1", '{"tutorialSeen":true}');
   });
   const p5 = await ctx5.newPage();
@@ -1214,7 +1227,7 @@ await page.close();
   await p5.waitForTimeout(1500);
   const m5 = await p5.evaluate(() => {
     const g = __ec.game;
-    const saved = JSON.parse(localStorage.getItem("ember-crypt-save-v1"));
+    const saved = JSON.parse(localStorage.getItem("ember-crypt-s2-save-v1"));
     return { lvl: g.player.level, gold: g.player.gold, max: g.maxFloor, bag: g.player.bag.map((e) => `${e.x},${e.y}`).join(), stash: g.player.stash.length, arts: g.player.artifacts.length, v: saved.v };
   });
   check("A v0.7 save deep in the old crypt migrates to v6 and keeps its progress in Act I", m5.lvl === 15 && m5.gold === 4321 && m5.max === 9 && m5.bag === "2,6" && m5.stash === 1 && m5.arts === 0 && m5.v >= 6, JSON.stringify(m5));
@@ -1231,15 +1244,15 @@ await page.close();
     const good = { v: 3, seed: 77, floor: 2, maxFloor: 4, savedAt: Date.now() - 600000,
       player: { level: 14, xp: 30000, base: { str: 60, dex: 30, vit: 50, ene: 10 }, statPoints: 0, skillPoints: 0, skills: { bash: 3 }, slots: ["bash", null, null],
         bag: [], equip: { main: { uid: 1, baseId: "axe", ilvl: 10 } }, gold: 999, hpPots: 1, mpPots: 1, kills: 300 } };
-    localStorage.setItem("ember-crypt-save-v1", '{"v":3,"seed":77,"player":{"lev');
-    localStorage.setItem("ember-crypt-save-bak1", JSON.stringify(good));
+    localStorage.setItem("ember-crypt-s2-save-v1", '{"v":3,"seed":77,"player":{"lev');
+    localStorage.setItem("ember-crypt-s2-save-bak1", JSON.stringify(good));
   });
   const p4 = await ctx3.newPage();
   const errs4 = [];
   p4.on("pageerror", (e) => errs4.push(e.message));
   await p4.goto(`${base}?debug`);
   await p4.waitForTimeout(1500);
-  const rec = await p4.evaluate(() => ({ lvl: __ec.game.player.level, gold: __ec.game.player.gold, toast: document.getElementById("toast").textContent, damaged: !!localStorage.getItem("ember-crypt-save-damaged") }));
+  const rec = await p4.evaluate(() => ({ lvl: __ec.game.player.level, gold: __ec.game.player.gold, toast: document.getElementById("toast").textContent, damaged: !!localStorage.getItem("ember-crypt-s2-save-damaged") }));
   check("A damaged save falls back to the backup (and keeps the damaged copy)", rec.lvl === 14 && rec.gold === 999 && /damaged/.test(rec.toast) && rec.damaged && errs4.length === 0, JSON.stringify({ rec, errs4 }));
   await p4.close();
   await ctx3.close();
@@ -1255,7 +1268,7 @@ await page.close();
   // "Safari": has the v0.3 save
   const cA = await browser.newContext(ctxOpts);
   await cA.grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(base).origin });
-  await cA.addInitScript((d) => { if (!sessionStorage.getItem("s")) { sessionStorage.setItem("s", "1"); localStorage.setItem("ember-crypt-save-v1", JSON.stringify(d)); localStorage.setItem("ember-crypt-settings-v1", '{"tutorialSeen":true}'); } }, v03);
+  await cA.addInitScript((d) => { if (!sessionStorage.getItem("s")) { sessionStorage.setItem("s", "1"); localStorage.setItem("ember-crypt-s2-save-v1", JSON.stringify(d)); localStorage.setItem("ember-crypt-settings-v1", '{"tutorialSeen":true}'); } }, v03);
   const pA = await cA.newPage();
   await pA.goto(`${base}?debug`);
   await pA.waitForTimeout(1200);
@@ -1281,11 +1294,10 @@ await page.close();
   await pB.locator('[data-act="imp-paste"]').tap();
   await pB.waitForTimeout(300);
   await pB.screenshot({ path: `${outDir}/import-save.png` });
-  await pB.locator('[data-act="imp-yes"]').tap();
-  await pB.waitForTimeout(400);
-  const got = await pB.evaluate(() => ({ lvl: __ec.game.player.level, gold: __ec.game.player.gold, main: __ec.game.player.equip.main?.name, saved: JSON.parse(localStorage.getItem("ember-crypt-save-v1")).player.level }));
+  // v1.63: a v0.3 save is a Barbarian (saves before classes load as Barbarians), a Classic class: Season 2 says to restore it in Classic
+  const got = await pB.evaluate(() => ({ msg: document.querySelector(".savemsg")?.textContent ?? "", yes: !!document.querySelector('[data-act="imp-yes"]'), lvl: __ec.game.player.level }));
   await pB.close(); await cB.close();
-  check("A v0.3 save exports as a code (Copy) and imports in a separate app (Paste → Replace)", code.startsWith("EMBERCRYPT1:") && /copied/.test(msgA) && got.lvl === 18 && got.gold === 4321 && got.main === "Doom Bite" && got.saved === 18, JSON.stringify({ len: code.length, msgA, got }));
+  check("A v0.3 save exports as a code (Copy); Season 2 refuses it in a separate app and points to Classic", code.startsWith("EMBERCRYPT1:") && /copied/.test(msgA) && /Classic hero \(Barbarian, level 18\)/.test(got.msg) && !got.yes && got.lvl === 1, JSON.stringify({ len: code.length, msgA, got }));
 }
 
 // ---------------------------------------------------------------- 17. test hooks are hidden without ?debug (production builds)

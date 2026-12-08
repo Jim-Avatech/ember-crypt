@@ -1,4 +1,4 @@
-import { CLASS_NAME } from "./data/skills";
+import { CLASS_NAME, isSeasonClass } from "./data/skills";
 /**
  * Saves: localStorage (main + temp + rotating backups) mirrored to IndexedDB.
  *
@@ -8,10 +8,22 @@ import { CLASS_NAME } from "./data/skills";
  */
 import { type SaveData, SAVE_VERSION, migrateSave } from "./game";
 
-export const KEY = "ember-crypt-save-v1"; // name kept from v0.1 so old saves are found
-const TMP0 = "ember-crypt-save-tmp";
-const BAK0 = ["ember-crypt-save-bak1", "ember-crypt-save-bak2", "ember-crypt-save-bak3"];
-const BAD0 = "ember-crypt-save-damaged";
+/**
+ * v1.63 Season 2: every save key of this build starts with "ember-crypt-s2-". The Classic (Season 1) build at /classic/ keeps the
+ * old names on the same site, so the two never write over each other. On the first Season 2 launch, seasonCopy() copies (never
+ * moves) the Classic heroes of the Season 2 classes and the shared stash into the new keys; the originals stay for Classic.
+ */
+export const S2 = "ember-crypt-s2-";
+export const KEY = `${S2}save-v1`;
+const TMP0 = `${S2}save-tmp`;
+const BAK0 = [`${S2}save-bak1`, `${S2}save-bak2`, `${S2}save-bak3`];
+const BAD0 = `${S2}save-damaged`;
+/** the Classic (Season 1) key names, read only (to copy from): Season 2 never writes or deletes them */
+export const CLASSIC = {
+  KEY: "ember-crypt-save-v1", TMP: "ember-crypt-save-tmp", BAK: ["ember-crypt-save-bak1", "ember-crypt-save-bak2", "ember-crypt-save-bak3"],
+  BAD: "ember-crypt-save-damaged", LAST: "ember-crypt-last-slot", DELETED: "ember-crypt-deleted-heroes",
+  SHARED: "ember-crypt-stash-shared-v8", SHARED_V7: "ember-crypt-stash-shared", IDB: "main",
+} as const;
 
 // ------------------------------------------------------------------ v1.0: hero slots
 /**
@@ -20,7 +32,7 @@ const BAD0 = "ember-crypt-save-damaged";
  * damaged copy and IndexedDB mirror.
  */
 export const MAX_HEROES = 12; // v1.0.1: 8 -> 12
-const LAST = "ember-crypt-last-slot";
+const LAST = `${S2}last-slot`;
 let slot = 1;
 export const slotKey = (base: string, n = slot) => (n === 1 ? base : `${base}#${n}`);
 const MAIN = () => slotKey(KEY);
@@ -62,6 +74,17 @@ export function readSlot(n: number): SaveData | null {
   }
   return null;
 }
+/** v1.63: the newest readable copy of a Classic slot (read only) */
+function readClassicSlot(n: number): SaveData | null {
+  const s = ls();
+  if (!s) return null;
+  for (const k of [CLASSIC.KEY, CLASSIC.TMP, ...CLASSIC.BAK]) {
+    const d = parseSave(s.getItem(slotKey(k, n))).data;
+    if (d) return d;
+  }
+  return null;
+}
+const classicSlotUsed = (s: Storage, n: number) => [CLASSIC.KEY, CLASSIC.TMP, ...CLASSIC.BAK, CLASSIC.BAD].some((k) => s.getItem(slotKey(k, n)) !== null);
 /** Any key at all in use by a slot (a damaged or newer-version save still occupies it). */
 function slotUsed(n: number): boolean {
   const s = ls();
@@ -87,8 +110,8 @@ export function freeSlot(): number | null {
 }
 
 // ------------------------------------------------------------------ v1.0.1: deleting a hero
-const DELETED = "ember-crypt-deleted-heroes"; // { [slot]: deletedAt } so a cloud copy isn't pulled back into the slot
-const LAST_DELETED = "ember-crypt-last-deleted-hero"; // one-deep safety copy of the last deleted hero (not in the UI)
+const DELETED = `${S2}deleted-heroes`; // { [slot]: deletedAt } so a cloud copy isn't pulled back into the slot
+const LAST_DELETED = `${S2}last-deleted-hero`; // one-deep safety copy of the last deleted hero (not in the UI)
 /** When a slot's hero was deleted on this device (0 = never). */
 export function deletedAt(n: number): number {
   try {
@@ -136,8 +159,7 @@ export function deleteHero(n: number): boolean {
  * ("ember-crypt-stash-shared", one grid) is never written again and never deleted: until the new key exists it is
  * read as tab 1, so nothing in it is lost, and an old copy of the app that still writes it cannot overwrite the tabs.
  */
-const SHARED = "ember-crypt-stash-shared-v8";
-const SHARED_V7 = "ember-crypt-stash-shared";
+const SHARED = `${S2}stash-shared-v8`;
 export interface SharedStash {
   v: number;
   at: number;
@@ -152,9 +174,6 @@ export function loadSharedStash(): SharedStash | null {
     if (o && o.v === SAVE_VERSION && num(o.at) && Array.isArray(o.tabs)) {
       return { v: o.v, at: o.at, tabs: o.tabs.filter((t: unknown) => Array.isArray(t)), open: num(o.open) ? Math.floor(o.open) : 3 };
     }
-    // no v8 copy yet: the v1.51 chest is tab 1
-    const old = JSON.parse(ls()?.getItem(SHARED_V7) ?? "null");
-    if (old && old.v === 7 && num(old.at) && Array.isArray(old.items)) return { v: SAVE_VERSION, at: old.at, tabs: [old.items], open: 3 };
     return null;
   } catch {
     return null;
@@ -365,6 +384,115 @@ export function loadBackup(key: string): SaveData | null {
   return parseSave(ls()?.getItem(key)).data;
 }
 
+// ------------------------------------------------------------------ v1.63: Season 2's one-time copy of the Classic saves
+const COPIED = `${S2}copied`;
+export interface SeasonCopyResult {
+  /** slots copied into Season 2 */
+  copied: number[];
+  /** Classic heroes of the Barbarian, Amazon and Sorceress: not copied, they stay in Classic */
+  classic: number[];
+  /** slots that could not be copied (storage full): tried again next launch */
+  failed: number[];
+  stash: boolean;
+}
+/**
+ * First Season 2 launch: copy (never move) the Classic saves into the Season 2 keys. Nothing Classic reads is changed.
+ * - Each slot holding a Wizard, Berserker or Wildlance (or a save this version can't read, so nothing is decided for it) is
+ *   copied into the same slot number: its main key and its newest readable fallback (temp or backup), as they are.
+ * - A Barbarian, Amazon or Sorceress is not copied: Season 2 hides those classes, and the hero is still played in Classic.
+ *   Its slot stays free in Season 2 (all 12 slots count Season 2 heroes only).
+ * - The shared stash is copied (the v1.51 one-grid chest becomes tab 1, as Classic reads it). From then on each season
+ *   has its own stash.
+ * - A Season 2 slot that already has anything in it is never overwritten.
+ * If storage runs out partway, what was written for that slot is removed again (it was empty before) and the copy is tried
+ * again next launch.
+ */
+export function seasonCopy(): SeasonCopyResult | null {
+  const s = ls();
+  if (!s || s.getItem(COPIED)) return null;
+  const out: SeasonCopyResult = { copied: [], classic: [], failed: [], stash: false };
+  let full = false;
+  for (let n = 1; n <= MAX_HEROES; n++) {
+    if (!classicSlotUsed(s, n) || slotUsed(n) || deletedAt(n)) continue;
+    const d = readClassicSlot(n);
+    if (d && !isSeasonClass(d.player.cls ?? "barbarian")) {
+      out.classic.push(n);
+      continue;
+    }
+    if (full) {
+      out.failed.push(n);
+      continue;
+    }
+    const pairs: [string, string][] = [];
+    const main = s.getItem(slotKey(CLASSIC.KEY, n));
+    if (main !== null) pairs.push([slotKey(KEY, n), main]);
+    if (!parseSave(main).data) {
+      // a damaged main: keep it, and also take the newest readable fallback
+      const fb = [[CLASSIC.TMP, TMP0], ...CLASSIC.BAK.map((b, i) => [b, BAK0[i]])].find(([from]) => parseSave(s.getItem(slotKey(from, n))).data);
+      if (fb) pairs.push([slotKey(fb[1], n), s.getItem(slotKey(fb[0], n))!]);
+      const bad = s.getItem(slotKey(CLASSIC.BAD, n));
+      if (bad !== null && main === null) pairs.push([slotKey(BAD0, n), bad]);
+    }
+    const written: string[] = [];
+    try {
+      for (const [k, v] of pairs) {
+        s.setItem(k, v);
+        written.push(k);
+        if (s.getItem(k) !== v) throw new Error("readback");
+      }
+      if (pairs.length) out.copied.push(n);
+    } catch {
+      for (const k of written) s.removeItem(k);
+      out.failed.push(n);
+      full = true;
+    }
+  }
+  // the shared stash
+  if (s.getItem(SHARED) === null) {
+    try {
+      const v8 = s.getItem(CLASSIC.SHARED);
+      if (v8 !== null) {
+        s.setItem(SHARED, v8);
+        out.stash = true;
+      } else {
+        const old = JSON.parse(s.getItem(CLASSIC.SHARED_V7) ?? "null");
+        if (old && old.v === 7 && num(old.at) && Array.isArray(old.items)) {
+          s.setItem(SHARED, JSON.stringify({ v: SAVE_VERSION, at: old.at, tabs: [old.items], open: 3 }));
+          out.stash = true;
+        }
+      }
+    } catch {
+      full = true;
+      out.failed.push(0);
+    }
+  }
+  // play the same hero as in Classic if it came over, else the first one that did
+  try {
+    if (s.getItem(LAST) === null && out.copied.length) {
+      const was = Number(s.getItem(CLASSIC.LAST) ?? 1);
+      s.setItem(LAST, String(out.copied.includes(was) ? was : out.copied[0]));
+    }
+    if (!out.failed.length) s.setItem(COPIED, String(Date.now()));
+  } catch {
+    /* full: tried again next launch */
+  }
+  return out;
+}
+/** v1.63: the Classic heroes Season 2 hides (Barbarian, Amazon, Sorceress), for the "they are in Classic" line. Read only. */
+export function classicOnlyHeroes(): HeroInfo[] {
+  const s = ls();
+  if (!s) return [];
+  const out: HeroInfo[] = [];
+  for (let n = 1; n <= MAX_HEROES; n++) {
+    if (!classicSlotUsed(s, n)) continue;
+    const d = readClassicSlot(n);
+    if (!d || isSeasonClass(d.player.cls ?? "barbarian")) continue;
+    const p = d.player;
+    out.push({ slot: n, cls: p.cls ?? "barbarian", name: p.name || CLASS_NAME[p.cls ?? "barbarian"] || "Barbarian", level: p.level, maxFloor: d.maxFloor, savedAt: d.savedAt ?? 0 });
+  }
+  return out;
+}
+
 // ------------------------------------------------------------------ export / import
 const PREFIX = "EMBERCRYPT1:";
 
@@ -425,7 +553,7 @@ export function saveSettings(st: Settings) {
 }
 
 // ------------------------------------------------------------------ IndexedDB mirror + persistence
-const DB = "ember-crypt";
+const DB = "ember-crypt"; // v1.63: one database for both seasons; Season 2 uses its own keys in it ("s2", "s2#2", ...)
 const STORE = "saves";
 
 function idb(): Promise<IDBDatabase | null> {
@@ -443,7 +571,7 @@ function idb(): Promise<IDBDatabase | null> {
 }
 
 /** v1.0: slot 1 mirrors to "main" (as before), slot n to "main#n". */
-const idbKey = (n = slot) => slotKey("main", n);
+const idbKey = (n = slot) => slotKey("s2", n);
 const idbPending = new Map<string, string | null>();
 let idbBusy = false;
 function mirrorToIdb(json: string | null, n = slot) {
@@ -472,21 +600,30 @@ function mirrorToIdb(json: string | null, n = slot) {
   })();
 }
 
-/** The IndexedDB copy (used when localStorage has nothing readable, e.g. after Safari cleared it). */
+/**
+ * The IndexedDB copy (used when localStorage has nothing readable, e.g. after Safari cleared it). v1.63: if Season 2 has no
+ * copy of its own yet, the Classic mirror of the same slot is read (never changed), if it holds a Season 2 class.
+ */
 export async function loadFromIdb(n = slot): Promise<SaveData | null> {
   const db = await idb();
   if (!db) return null;
-  const raw = await new Promise<string | null>((res) => {
-    try {
-      const rq = db.transaction(STORE, "readonly").objectStore(STORE).get(idbKey(n));
-      rq.onsuccess = () => res((rq.result as string) ?? null);
-      rq.onerror = () => res(null);
-    } catch {
-      res(null);
-    }
-  });
+  const get = (key: string) =>
+    new Promise<string | null>((res) => {
+      try {
+        const rq = db.transaction(STORE, "readonly").objectStore(STORE).get(key);
+        rq.onsuccess = () => res((rq.result as string) ?? null);
+        rq.onerror = () => res(null);
+      } catch {
+        res(null);
+      }
+    });
+  let d = parseSave(await get(idbKey(n))).data;
+  if (!d) {
+    const old = parseSave(await get(slotKey(CLASSIC.IDB, n))).data;
+    if (old && isSeasonClass(old.player.cls ?? "barbarian")) d = old;
+  }
   db.close();
-  return parseSave(raw).data;
+  return d;
 }
 
 /** Ask the browser not to evict our storage (granted for home-screen apps on iOS). */
@@ -500,8 +637,8 @@ export async function requestPersist(): Promise<boolean> {
 }
 
 // ------------------------------------------------------------------ v0.8.3: backups to Files / iCloud Drive
-const FILE_AT = "ember-crypt-file-backup-at";
-const REMIND_AT = "ember-crypt-backup-reminded-at";
+const FILE_AT = `${S2}file-backup-at`;
+const REMIND_AT = `${S2}backup-reminded-at`;
 export const FILE_EXT = ".embercrypt";
 export const BACKUP_EVERY = 24 * 60 * 60 * 1000;
 

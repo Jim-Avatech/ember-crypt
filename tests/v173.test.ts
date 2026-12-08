@@ -68,7 +68,7 @@ describe("v1.7.3 release", () => {
   it("version, patch note, cache, free respec kept", () => {
     expect(GAME_VERSION).toMatch(/^1\.(7\.3|[89]|[12][0-9]|[3-9]\d)/);
     expect(PATCH_NOTES.find((n) => n.version === "1.7.3")!.notes.join(" ")).toMatch(/1\.5 s/);
-    expect(swSrc).toMatch(/ember-crypt-shell-v\d+/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:\d+))/);
     expect(RESPEC_FREE).toBe(true);
   });
 });

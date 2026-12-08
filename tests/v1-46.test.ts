@@ -65,7 +65,7 @@ describe("v1.46 release", () => {
     expect(txt).toMatch(/spin/i);
     expect(txt).toMatch(/home/i);
     expect(txt).toMatch(/saves are untouched/i);
-    expect(swSrc).toMatch(/ember-crypt-shell-v(8[3-9]|9\d)/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:(8[3-9]|9\d)))/);
     expect(SAVE_VERSION).toBe(8);
   });
 

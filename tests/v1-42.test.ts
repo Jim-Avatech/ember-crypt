@@ -72,7 +72,7 @@ describe("v1.42 release", () => {
     expect(txt).toMatch(/yellow/i);
     expect(txt).toMatch(/[Pp]ull/);
     expect(txt).toMatch(/hammer|chop|overhead/i);
-    expect(swSrc).toMatch(/ember-crypt-shell-v(79|[89][0-9])/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:(79|[89][0-9])))/);
     expect(SAVE_VERSION).toBe(8);
   });
 });

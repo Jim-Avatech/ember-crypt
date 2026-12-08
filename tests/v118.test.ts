@@ -38,7 +38,7 @@ describe("v1.18 release", () => {
     expect(txt).toMatch(/🎤/);
     expect(txt).toMatch(/new version is live/i);
     expect(txt).toMatch(/Settings/);
-    expect(swSrc).toMatch(/ember-crypt-shell-v(56|5[7-9]|[6-9][0-9])/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:(56|5[7-9]|[6-9][0-9])))/);
     expect(SAVE_VERSION).toBe(8);
     expect(RESPEC_FREE).toBe(true);
     expect(announceSrc).not.toMatch(/SAVE_VERSION|toSave/);

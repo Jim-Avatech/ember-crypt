@@ -6,7 +6,7 @@ import {
   isBow, isThrowing, offBlocked, itemDamage, itemDefense, itemName, itemPrice, itemReqs, qualityOf, sellPrice,
 } from "./data/items";
 import type { SaveData } from "./game";
-import { CLASS_NAME, CLASS_SKILL_GATES, CLASS_TABS, MAX_SKILL_LVL, SKILLS, SKILL_BY_ID, skillUnlockLevel, modUnlockLevel, treeUnlockLevel, SKILL_SLOTS, type Tab, TAB_NAMES, isBasic, CLASS_STANCES, openStances, skillBtnName } from "./data/skills";
+import { CLASS_NAME, CLASS_SKILL_GATES, CLASS_TABS, MAX_SKILL_LVL, SKILLS, SKILL_BY_ID, isSeasonClass, skillUnlockLevel, modUnlockLevel, treeUnlockLevel, SKILL_SLOTS, type Tab, TAB_NAMES, isBasic, CLASS_STANCES, openStances, skillBtnName } from "./data/skills";
 import { NO_DUAL_MSG, AMAZON_SPEED, BUYBACK_MAX, CLASS_DEF, fmtDps, RESPEC_FREE, respecCost, resourceRegenPerSec, SPELL_LEECH_PCT, type Game, type Stats, VENDOR_H, VENDOR_W, xpForLevel } from "./game";
 import { Input } from "./input";
 import { GRID_H, GRID_W, POT_STACK, STASH_H, STASH_TABS, STASH_W, overlapping, potQty, sizeOf, stashTabUnlockLevel } from "./inventory";
@@ -93,6 +93,8 @@ export interface SaveTools {
   exportCode(): string;
   exportJson(): string;
   importCode(text: string): SaveData | null;
+  /** v1.63: why the last importCode() returned nothing ("" = not a save at all) */
+  whyNot?(): string;
   backups(): { key: string; level: number; savedAt: number }[];
   lastFileBackup(): number;
   /** v0.9 cloud save (only present when the build has a Supabase project and the flag is on) */
@@ -1436,10 +1438,10 @@ export class Ui {
       if (r.lvl) lines.push(`<span class="${g.player.level < r.lvl ? "bad" : ""}">Required Level: ${r.lvl}</span>`);
     }
     for (const m of it.mods ?? []) {
-      if (!g.usesMana() && m.s === "ml") continue;
+      // v1.63 Season 2: mana leech no longer hides; it shows greyed "(no effect)" like every retired line (modLine)
       // v1.34: a class resource (Wizard) takes the +mana: it shows as Arcane, with the passive regen it brings
       const res = g.hasResourceBar() ? g.resourceName() : undefined;
-      lines.push(modLine(m, res));
+      lines.push(modLine(m, res, isSeasonClass(g.player.cls)));
       if (res && m.s === "mana") lines.push(`<span class="mod arcane-regen">${esc(`+${resourceRegenPerSec(m.v, CLASS_DEF[g.player.cls].manaRegen ?? 1).toFixed(2)} ${res} per second (passive)`)}</span>`);
     }
     // v1.7.2: spells and skill effects leech at a reduced, uncapped rate; all leech is drained on elites / bosses / later acts
@@ -2267,12 +2269,12 @@ export class Ui {
       if (this.importText) {
         const d = sv.importCode(this.importText);
         if (d) this.importPending = d;
-        else this.saveMsg = "The clipboard doesn't hold an Ember Crypt save code.";
+        else this.saveMsg = sv.whyNot?.() || "The clipboard doesn't hold an Ember Crypt save code.";
       }
     } else if (act === "imp-go") {
       const d = sv.importCode(this.importText);
       if (d) this.importPending = d;
-      else this.saveMsg = "That code isn't a valid Ember Crypt save.";
+      else this.saveMsg = sv.whyNot?.() || "That code isn't a valid Ember Crypt save.";
     } else if (act === "imp-yes" && this.importPending) {
       const d = this.importPending;
       this.importPending = null;
@@ -2391,7 +2393,7 @@ export class Ui {
     if (d) this.importPending = d;
     else {
       this.importOpen = false;
-      this.saveMsg = "That file isn't a valid Ember Crypt save.";
+      this.saveMsg = this.hooks.save.whyNot?.() || "That file isn't a valid Ember Crypt save.";
     }
     if (this.openTab) this.renderPanel();
   }

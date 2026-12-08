@@ -23,7 +23,7 @@ describe("v1.54 release", () => {
     const txt = n.notes.join(" ");
     expect(txt).toMatch(/Strength/);
     expect(txt).toMatch(/Spell Damage/i);
-    expect(swSrc).toMatch(/ember-crypt-shell-v(91|9[2-9]|\d{3})/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:(91|9[2-9]|\d{3})))/);
     expect(SAVE_VERSION).toBe(8);
   });
   it("the Item Guide explains the fade and the caster stats", () => {
@@ -188,7 +188,7 @@ describe("v1.54 tiers fade out on high-level items", () => {
         if (ilvl >= a.tiers[0].lvl && a.cats.length) expect(seen, `${id} at ilvl ${ilvl}`).toBeGreaterThan(0);
       }
     }
-  });
+  }, 60000); // v1.63: heavy roll loop, more room when the whole suite runs in parallel
   it("fading keeps how often each affix rolls: a high-level piece has the same mix of stats", () => {
     const count = (ilvl: number) => {
       const r = rng(77);

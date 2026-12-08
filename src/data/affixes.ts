@@ -5,7 +5,7 @@
  * names only build magic item names ("Jagged Axe of the Fox") and never decide what rolls.
  */
 import { BASE_BY_ID, SORC_ITEM_BASES, type Item, type Mod, type Quality, type StatKey, affixReqLevel, makeItem, rollBase } from "./items";
-import { skillUnlockLevel, CLASS_NAME, CLASS_TABS, HERO_CLASSES, type HeroClass, SKILLS, SKILL_BY_ID, TAB_NAMES, type Tab, treeFitsBase, classUsesMana, FINDER_ONLY_CLASSES, rollClasses } from "./skills";
+import { skillUnlockLevel, CLASS_NAME, CLASS_TABS, HERO_CLASSES, type HeroClass, SKILLS, SKILL_BY_ID, TAB_NAMES, type Tab, treeFitsBase, classUsesMana, FINDER_ONLY_CLASSES, rollClasses, LEGACY_CLASSES, SKILL_TIERS, TIER_NAME, TIER_OPEN, type SkillTier } from "./skills";
 
 export type Cat = "weapon" | "armor" | "helm" | "shield" | "orb" | "gloves" | "boots" | "belt" | "ring" | "amulet";
 type Range = [StatKey, number, number];
@@ -27,6 +27,13 @@ export interface AffixDef {
   trait?: "attack" | "caster";
   /** v1.6.1: these bases see it this many times as often (Faster Cast Rate leans to staves, wands and orbs) */
   lean?: { bases: Set<string>; mul: number };
+  /**
+   * v1.63 Season 2: no longer rolls (drops, Hilde, Brann). Items that already have it keep the line; a line aimed at a
+   * Classic class (or mana leech, which no Season 2 class can use) shows greyed with "(no effect)" (modInert).
+   */
+  retired?: boolean;
+  /** v1.63: this many shares per open tier instead of one */
+  mul?: number;
 }
 
 const ARMORS: Cat[] = ["armor", "helm", "shield", "gloves", "boots", "belt"];
@@ -111,7 +118,14 @@ export const AFFIXES: AffixDef[] = [
     T(10, "Exalted", ["clsk", 1, 1]), T(30, "Archon's", ["clsk", 2, 2])),
   A("tabsk", ["weapon", "orb", "helm", "amulet"],
     T(6, "Adept's", ["tabsk", 1, 1]), T(16, "Master's", ["tabsk", 2, 2]), T(28, "Grandmaster's", ["tabsk", 3, 3])),
+  // v1.63 Season 2: "+N to <Tier> Skills" replaces the three +skill affixes above. It belongs to no class: Combat Skills raise
+  // a Wizard's, a Berserker's or a Wildlance's Combat skills alike. Two shares per open tier, so +skills stay about as common
+  // as the three old affixes together (7 shares then, 6 now).
+  { ...A("tiersk", ["weapon", "orb", "helm", "amulet"],
+    T(6, "Honed", ["tiersk", 1, 1]), T(16, "Tempered", ["tiersk", 2, 2]), T(28, "Ascendant", ["tiersk", 3, 3])), mul: 2 },
 ];
+/** v1.63 Season 2: the old +skill affixes and mana leech no longer roll (see AffixDef.retired) */
+for (const id of ["skill", "clsk", "tabsk", "ml"]) AFFIXES.find((x) => x.id === id)!.retired = true;
 /** v1.37: affix ids by trait (the lists the tests and the patch note report) */
 for (const id of ["edmg", "edmg_ar", "ar", "ias", "maxdmg", "mindmg"]) AFFIXES.find((x) => x.id === id)!.trait = "attack";
 /**
@@ -262,6 +276,7 @@ function pool(cat: Cat, ilvl: number, taken: Set<StatKey>, baseId?: string, skip
   const out: Pick[] = [];
   const reqLvl = affixReqLevel(ilvl);
   for (const a of AFFIXES) {
+    if (a.retired) continue;
     if (!a.cats.includes(cat)) continue;
     if (!traitAllows(a, baseId)) continue;
     if (lock && baseId && !lockAllows(a, baseId, lock, reqLvl)) continue;
@@ -271,7 +286,7 @@ function pool(cat: Cat, ilvl: number, taken: Set<StatKey>, baseId?: string, skip
     const sts = [...statsOf(a)];
     if (sts.some((st) => taken.has(st))) continue;
     if (skipStats && sts.some((st) => skipStats.has(st))) continue;
-    const times = a.lean && baseId && a.lean.bases.has(baseId) ? a.lean.mul : 1;
+    const times = (a.lean && baseId && a.lean.bases.has(baseId) ? a.lean.mul : 1) * (a.mul ?? 1);
     const open = a.tiers.filter((t) => t.lvl <= ilvl);
     if (!open.length) continue;
     // v1.54: fade the low tiers of the flat-number affixes; the affix's total share stays what it was (one share per open tier)
@@ -334,6 +349,12 @@ export function rollMore(cat: Cat, ilvl: number, n: number, existing: Mod[], r: 
         const all = skillPool ? skillPool() : SKILLABLE();
         const ids = all.filter((id) => { const sd = SKILL_BY_ID[id]; return !sd || skillUnlockLevel(sd) <= reqLvl; });
         const use = ids.length ? ids : SKILLABLE(reqLvl);
+        m.sk = use[Math.floor(r() * use.length)];
+      } else if (s === "tiersk") {
+        // v1.63: a tier the item's requirement level has opened (a req-9 helm never rolls +Ultimate Skills)
+        const req = affixReqLevel(ilvl);
+        const open = SKILL_TIERS.filter((t) => TIER_OPEN[t] <= req);
+        const use = open.length ? open : SKILL_TIERS.slice(0, 1);
         m.sk = use[Math.floor(r() * use.length)];
       } else if (s === "clsk" || s === "tabsk") {
         const rc = rollClasses();
@@ -513,6 +534,7 @@ export function modText(m: Mod, res?: string): string {
     case "mf": return `${m.v}% Better Chance of Getting Magic Items`;
     case "fcr": return `+${m.v}% Faster Cast Rate`;
     case "sdmg": return `+${m.v}% Spell Damage`;
+    case "tiersk": return `+${m.v} to ${TIER_NAME[m.sk as SkillTier] ?? "Tier"} Skills`;
     case "clsk": return `+${m.v} to ${CLASS_NAME[m.sk as HeroClass] ?? "Class"} Skill Levels`;
     case "tabsk": {
       const owner = HERO_CLASSES.find((c) => CLASS_TABS[c].includes(m.sk as Tab));
@@ -523,6 +545,25 @@ export function modText(m: Mod, res?: string): string {
       return sd && sd.cls !== "any" ? `+${m.v} to ${sd.name} (${CLASS_NAME[sd.cls]} Only)` : `+${m.v} to ${sd?.name ?? "a skill"}`;
     }
   }
+}
+
+/**
+ * v1.63 Season 2: a line that does nothing in this season. Old +skill lines aimed at the Barbarian, Amazon or Sorceress
+ * (their skills, their trees, all their skills) and mana leech (no Season 2 class spends mana). The line stays on the item,
+ * greyed, with "(no effect)". +skill lines for the Wizard, Berserker or Wildlance keep working exactly as before.
+ */
+export function modInert(m: Mod): boolean {
+  if (m.s === "ml") return true;
+  if (m.s === "skill") {
+    const sd = SKILL_BY_ID[m.sk ?? ""];
+    return !sd || (sd.cls !== "any" && LEGACY_CLASSES.has(sd.cls));
+  }
+  if (m.s === "clsk") return !m.sk || LEGACY_CLASSES.has(m.sk as HeroClass);
+  if (m.s === "tabsk") {
+    const owner = HERO_CLASSES.find((c) => CLASS_TABS[c].includes(m.sk as Tab));
+    return !owner || LEGACY_CLASSES.has(owner);
+  }
+  return false;
 }
 
 // ------------------------------------------------------------------ v1.4 crafting (Brann the Runesmith)

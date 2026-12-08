@@ -60,7 +60,7 @@ describe("v1.6.4 release", () => {
     const n = PATCH_NOTES.find((q) => q.version === "1.6.4")!;
     expect(n.version).toBe("1.6.4");
     expect(n.notes.join(" ")).toMatch(/leech/i);
-    expect(swSrc).toMatch(/ember-crypt-shell-v\d+/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:\d+))/);
   });
   it("skill-effect leech is a reduced share of gear leech", () => {
     expect(SPELL_LEECH_PCT).toBeGreaterThan(0);

@@ -53,7 +53,7 @@ describe("v1.6.2 Charged Bolt", () => {
     expect(GAME_VERSION).toMatch(/^1\.(9|[12][0-9]|[3-9]\d)/);
     const n = PATCH_NOTES.find((q) => q.version === "1.6.2")!;
     expect(n.notes.join(" ")).toMatch(/Charged Bolt/);
-    expect(swSrc).toMatch(/ember-crypt-shell-v\d+/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:\d+))/);
   });
   // v1.6.3: the cone is 45° now (CB_CONE 22.5°); the launch / wander / hit-share checks moved to v163.test.ts
   it("the bolt still wanders within cone + wander bound (any cone)", () => {

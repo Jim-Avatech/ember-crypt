@@ -15,7 +15,7 @@ export type StatKey =
   | "edmg" | "mindmg" | "maxdmg" | "ar" | "str" | "dex" | "vit" | "ene" | "life" | "mana" | "ll" | "ml"
   | "frw" | "ias" | "fres" | "cres" | "lres" | "pres" | "ares" | "edef" | "def" | "gf" | "mf" | "skill"
   // v1.6.1: faster cast rate, +N to all skills of a class, +N to one skill tree
-  | "fcr" | "clsk" | "tabsk"
+  | "fcr" | "clsk" | "tabsk" | "tiersk"
   // v1.54: % spell damage (caster items only)
   | "sdmg";
 
@@ -363,6 +363,12 @@ export const CLASS_DROP_WEIGHTS: Record<"barbarian" | "amazon" | "sorceress" | "
   berserker: leanWeights("berserker"),
   wildlance: wlWeights(),
 };
+/**
+ * v1.63 Season 2: bows and arrows were the Amazon's alone (no Season 2 skill uses them), so they stop dropping for the three
+ * Season 2 classes. Bows already in a bag or the stash still work.
+ */
+export const SEASON_NO_DROP = ["short_bow", "long_bow", "arrows"];
+for (const c of ["wizard", "berserker", "wildlance"] as const) for (const id of SEASON_NO_DROP) CLASS_DROP_WEIGHTS[c][id] = 0;
 export const dropWeight = (b: ItemBase, cls?: string): number => (cls ? CLASS_DROP_WEIGHTS[cls as "amazon"]?.[b.id] : undefined) ?? b.weight;
 
 export function rollBase(roll = Math.random, cls?: string): ItemBase {

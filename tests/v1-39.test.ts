@@ -93,7 +93,7 @@ describe("v1.39 release", () => {
     const note = PATCH_NOTES.find((n) => n.version === "1.39")!;
     expect(note.notes.join(" ")).toMatch(/Berserker/);
     expect(note.notes.join(" ")).toMatch(/Fury/);
-    expect(swSrc).toMatch(/ember-crypt-shell-v(7[6-9]|[89][0-9])/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:(7[6-9]|[89][0-9])))/);
     expect(SAVE_VERSION).toBe(8);
   });
 });
@@ -444,6 +444,17 @@ describe("v1.39 the other classes are unchanged", () => {
     const now = snapshot();
     // v1.55 adds one derived stat (armorPct, the share of physical damage defense absorbs); nothing else about the five heroes moves
     for (const x of now as { derived?: { armorPct?: number } }[]) if (x.derived) delete x.derived.armorPct;
+    // v1.63 Season 2: bows and arrows (Amazon-only weapons) stop dropping for the Wizard; nothing else moves
+    (now as { weights?: Record<string, Record<string, number>> }[]).forEach((x, i) => {
+      const w = x.weights?.wizard;
+      if (!w) return;
+      const was = (base as unknown as { weights?: Record<string, Record<string, number>> }[])[i].weights!.wizard;
+      for (const id of ["short_bow", "long_bow", "arrows"]) {
+        expect(w[id], id).toBe(0);
+        if (was[id] === undefined) delete w[id];
+        else w[id] = was[id];
+      }
+    });
     expect(now).toEqual(base);
     // v1.50 lower requirements: only the Amazon's defense changes vs v1.44 (23 → 105; she can now wear the chest).
     const vs144 = JSON.parse(JSON.stringify(now));

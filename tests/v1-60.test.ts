@@ -28,7 +28,7 @@ describe("v1.60 release", () => {
     expect(note.notes.join(" ")).toMatch(/halberd|war-halberd/i);
     expect(note.notes.join(" ")).toMatch(/pike/);
     expect(note.notes.join(" ")).toMatch(/saves are untouched/);
-    expect(swSrc).toMatch(/ember-crypt-shell-v(97|98|99)/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:(97|98|99)))/);
     expect(SAVE_VERSION).toBe(8);
     expect(PATCH_NOTES.some((n) => n.version === "1.60")).toBe(true);
     expect(PATCH_NOTES.some((n) => n.version === "1.59")).toBe(true);

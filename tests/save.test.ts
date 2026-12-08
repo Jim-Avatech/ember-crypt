@@ -105,14 +105,14 @@ describe("damage and recovery", () => {
     save.saveGame(g.toSave(), { backup: true }); // first backup: the gold-7 state
     g.player.gold = 99;
     save.saveGame(g.toSave(), { backup: true }); // <30 s later: no near-duplicate backup
-    expect(mem.getItem("ember-crypt-save-tmp")).toBeNull();
+    expect(mem.getItem("ember-crypt-s2-save-tmp")).toBeNull();
     expect(JSON.parse(mem.getItem(KEY)!).player.gold).toBe(99);
-    expect(JSON.parse(mem.getItem("ember-crypt-save-bak1")!).player.gold).toBe(7);
+    expect(JSON.parse(mem.getItem("ember-crypt-s2-save-bak1")!).player.gold).toBe(7);
     expect(save.listBackups().length).toBe(1);
     // an older backup does rotate
-    const b1 = JSON.parse(mem.getItem("ember-crypt-save-bak1")!);
+    const b1 = JSON.parse(mem.getItem("ember-crypt-s2-save-bak1")!);
     b1.savedAt -= 10 * 60 * 1000;
-    mem.setItem("ember-crypt-save-bak1", JSON.stringify(b1));
+    mem.setItem("ember-crypt-s2-save-bak1", JSON.stringify(b1));
     save.saveGame(g.toSave());
     expect(save.listBackups().length).toBe(2);
     expect(save.lastSavedAt()).toBeGreaterThan(0);
@@ -129,11 +129,11 @@ describe("damage and recovery", () => {
     expect(r.recovered).toBe(true);
     expect(r.source).toBe("bak1");
     expect(r.data!.player.level).toBe(9);
-    expect(mem.getItem("ember-crypt-save-damaged")).toContain('"seed":1');
+    expect(mem.getItem("ember-crypt-s2-save-damaged")).toContain('"seed":1');
   });
 
   it("uses the temp copy if the swap was interrupted", () => {
-    mem.setItem("ember-crypt-save-tmp", JSON.stringify(good()));
+    mem.setItem("ember-crypt-s2-save-tmp", JSON.stringify(good()));
     mem.setItem(KEY, "garbage{{");
     const r = save.loadGame();
     expect(r.source).toBe("tmp");

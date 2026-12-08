@@ -53,6 +53,19 @@ export const BAL = {
   armorMax: 0.75,
   armorK: 12,
   armorBase: 100,
+  /**
+   * v1.63 life leech, retuned for the v1.55 durability pass. Elites now live 2-3x longer, and leech (a share of the damage you
+   * deal, uncapped like D2) had grown into a full heal: in the sims (tests/v1-63-leech.sim.test.ts) a heavy-leech Berserker
+   * (17% from two items) drank 2-3x the life per second that a champion pack or a boss took from her. The share of leech that
+   * returns from champions, uniques and bosses now leans much harder, so that build about breaks even against them at levels
+   * 30-60 and anything with less leech loses life in an elite fight. Plain monsters (drain 1), the affix values (3-9%), the act
+   * drain and the spell share are unchanged, so leech still refills you on packs, early, and between fights.
+   * There is no per-second cap and no cap tied to your life (design targets live in the sims only).
+   * Was: champion 0.75, unique 0.5, boss 1/3, act boss 0.2.
+   */
+  leechSpellPct: 20,
+  leechTierDrain: { normal: 1, champion: 0.3, unique: 0.25, boss: 0.15, final: 0.1 } as Record<"normal" | "champion" | "unique" | "boss" | "final", number>,
+  leechActDrain: [1, 0.75, 0.5, 1 / 3, 0.25] as number[],
 };
 
 /** Share of a physical hit that armor absorbs (0 to armorMax, never more: diminishing returns, no immunity). */

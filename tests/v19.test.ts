@@ -8,6 +8,8 @@ const HERO_CLASSES = rollClasses();
 import { GAME_VERSION, PATCH_NOTES } from "../src/data/patchNotes";
 import { Game, type GameEvents, migrateSave } from "../src/game";
 import swSrc from "../public/sw.js?raw";
+import { useClassicAffixPool } from "./classicAffixes";
+useClassicAffixPool(); // v1.63: these pin the Classic +skill rules (dormant in Season 2)
 
 const toasts: string[] = [];
 const events: GameEvents = { sound() {}, toast: (t) => void toasts.push(t), changed() {}, died() {}, levelUp() {}, shake() {} };
@@ -22,7 +24,7 @@ describe("v1.9 release", () => {
     expect(GAME_VERSION).toMatch(/^1\.(9|[12][0-9]|[3-9]\d)/);
     expect(PATCH_NOTES.find((n) => n.version === "1.9")!.notes.join(" ")).toMatch(/weapon swap/i);
     expect(PATCH_NOTES.find((n) => n.version === "1.9")!.notes.join(" ")).toMatch(/skill/i);
-    expect(swSrc).toMatch(/ember-crypt-shell-v(4[4-9]|[5-9][0-9])/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:(4[4-9]|[5-9][0-9])))/);
   });
 });
 

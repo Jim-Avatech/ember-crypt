@@ -46,7 +46,7 @@ describe("v1.25 release", () => {
     expect(note.title).toMatch(/Wizard/i);
     expect(note.notes.join(" ")).toMatch(/Arcane/);
     expect(note.notes.join(" ")).toMatch(/bolts/i);
-    expect(swSrc).toMatch(/ember-crypt-shell-v(62|6[3-9]|[7-9][0-9])/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:(62|6[3-9]|[7-9][0-9])))/);
     expect(SAVE_VERSION).toBe(8);
   });
 });

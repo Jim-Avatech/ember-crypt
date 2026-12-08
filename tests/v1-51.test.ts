@@ -22,7 +22,7 @@ describe("v1.51 release", () => {
     expect(txt).toMatch(/Dashboard/);
     expect(txt).toMatch(/home screen|picking your character/i);
     expect(txt).toMatch(/saves are untouched/i);
-    expect(swSrc).toMatch(/ember-crypt-shell-v(88|[8-9]\d|9\d)/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:(88|[8-9]\d|9\d)))/);
     expect(SAVE_VERSION).toBe(8);
   });
 });

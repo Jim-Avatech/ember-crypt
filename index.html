@@ -35,14 +35,16 @@
       /* Boot shell (plain ES5, runs before the game): a loading indicator, and if the game can't start,
          the error on screen with Reload / Repair / Export save / Load last backup. It never deletes a save. */
       (function () {
-        var KEY = "ember-crypt-save-v1", BAKS = ["ember-crypt-save-tmp", "ember-crypt-save-bak1", "ember-crypt-save-bak2", "ember-crypt-save-bak3"];
+        /* v1.63 Season 2 keys (Classic at /classic/ keeps the old ones). A first launch that fails before the Season 2 copy is
+           made falls back to the Classic hero for Export save, read only. */
+        var KEY = "ember-crypt-s2-save-v1", BAKS = ["ember-crypt-s2-save-tmp", "ember-crypt-s2-save-bak1", "ember-crypt-s2-save-bak2", "ember-crypt-s2-save-bak3"];
         var B = (window.__ecBoot = { done: false, shown: false });
         function el() { return document.getElementById("boot"); }
         function ls() { try { return window.localStorage; } catch (e) { return null; } }
         function okSave(raw) { try { var d = JSON.parse(raw); return d && d.player && typeof d.player.level === "number" ? d : null; } catch (e) { return null; } }
         function bestSave() {
           var s = ls(); if (!s) return null;
-          var keys = [KEY].concat(BAKS);
+          var keys = [KEY].concat(BAKS, ["ember-crypt-save-v1"]);
           for (var i = 0; i < keys.length; i++) { var r = s.getItem(keys[i]); if (okSave(r)) return { key: keys[i], raw: r }; }
           return null;
         }
@@ -52,8 +54,9 @@
         }
         function repair() {
           var p = [];
-          try { if (navigator.serviceWorker) p.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); })); } catch (e) {}
-          try { if (window.caches) p.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); })); } catch (e) {}
+          /* v1.63: Season 2 repairs only itself; Classic's worker (scope .../classic/) and caches (ember-crypt-classic-*) are left alone */
+          try { if (navigator.serviceWorker) p.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.filter(function (r) { return !/\/classic\/$/.test(r.scope); }).map(function (r) { return r.unregister(); })); })); } catch (e) {}
+          try { if (window.caches) p.push(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k.indexOf("ember-crypt-classic-") !== 0; }).map(function (k) { return caches.delete(k); })); })); } catch (e) {}
           Promise.all(p).then(go, go);
           function go() { location.replace(location.pathname + "?r=" + Date.now()); }
         }
@@ -84,7 +87,7 @@
           if (bak) btn("⟲ Load last backup (Lv " + bak.d.player.level + ")", function () {
             try {
               var cur = s.getItem(KEY);
-              if (cur) s.setItem("ember-crypt-save-before-restore-" + Date.now(), cur); // keep the current one too
+              if (cur) s.setItem("ember-crypt-s2-save-before-restore-" + Date.now(), cur); // keep the current one too
               s.setItem(KEY, bak.raw);
             } catch (e) {}
             location.reload();

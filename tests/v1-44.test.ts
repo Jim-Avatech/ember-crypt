@@ -15,6 +15,8 @@ import gameSrc from "../src/game.ts?raw";
 import renderSrc from "../src/render.ts?raw";
 import spellsSrc from "../src/spells.ts?raw";
 import uiSrc from "../src/ui.ts?raw";
+import { useClassicAffixPool } from "./classicAffixes";
+useClassicAffixPool(); // v1.63: these pin the Classic +skill rules (dormant in Season 2)
 
 const events: GameEvents = { sound() {}, toast() {}, changed() {}, died() {}, levelUp() {}, shake() {} };
 const idle = { mx: 0, my: 0, mag: 0, attack: false, skills: [false, false, false] };
@@ -61,7 +63,7 @@ describe("v1.44 release", () => {
     expect(txt).toMatch(/30 s/);
     expect(txt).toMatch(/gold/i);
     expect(txt).toMatch(/Familiar/);
-    expect(swSrc).toMatch(/ember-crypt-shell-v(8[1-9]|9\d)/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:(8[1-9]|9\d)))/);
     expect(SAVE_VERSION).toBe(8);
   });
 });

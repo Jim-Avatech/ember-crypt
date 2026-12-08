@@ -8,6 +8,8 @@ const HERO_CLASSES = rollClasses();
 import { GAME_VERSION, PATCH_NOTES } from "../src/data/patchNotes";
 import { SAVE_VERSION } from "../src/game";
 import swSrc from "../public/sw.js?raw";
+import { useClassicAffixPool } from "./classicAffixes";
+useClassicAffixPool(); // v1.63: these pin the Classic +skill rules (dormant in Season 2)
 
 let seed = 2121;
 const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
@@ -18,7 +20,7 @@ describe("v1.21 release", () => {
   it("version, patch note on top, cache v59+, save shape untouched", () => {
     expect(GAME_VERSION).toMatch(/^1\.(2[1-9]|[3-9]\d)/);
     expect(PATCH_NOTES.find((n) => n.version === "1.21")!.title).toMatch(/helms/i);
-    expect(swSrc).toMatch(/ember-crypt-shell-v(59|[6-9][0-9])/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:(59|[6-9][0-9])))/);
     expect(SAVE_VERSION).toBe(8);
   });
   it("the helm description no longer implies Barbarian", () => {

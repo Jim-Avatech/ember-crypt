@@ -36,7 +36,7 @@ describe("v1.41 release", () => {
     const txt = note.notes.join(" ");
     expect(txt).toMatch(/half/i);
     expect(txt).toMatch(/swing/i);
-    expect(swSrc).toMatch(/ember-crypt-shell-v(7[8-9]|[89][0-9])/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{3}|(?:(7[8-9]|[89][0-9])))/);
     expect(SAVE_VERSION).toBe(8);
   });
 });
