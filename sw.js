@@ -2,11 +2,18 @@
    - The page (index.html) is network-first with a timeout, so a new version shows up on the next open.
    - Hashed build files (assets/) live in their own cache that survives SW updates, and the files a
      page needs are cached at install, before the new worker takes over. A cached page can never
-     point at a bundle that was thrown away (the cause of a black screen after an update offline). */
-const SHELL = "ember-crypt-shell-v99";
+     point at a bundle that was thrown away (the cause of a black screen after an update offline).
+   - v1.63 Season 2: the frozen Classic build lives at ./classic/ with its own worker (scope ./classic/) and its own caches
+     (ember-crypt-classic-*). This worker never answers, caches or prunes anything under ./classic/, and never deletes a
+     Classic cache, so Classic keeps working offline. */
+const SHELL = "ember-crypt-shell-v100";
 const ASSETS = "ember-crypt-assets";
 const KEEP = [SHELL, ASSETS];
 const scopeUrl = (p) => new URL(p, self.registration.scope).href;
+const CLASSIC_PATH = new URL("./classic/", self.registration.scope).pathname;
+const isClassic = (u) => new URL(u, self.registration.scope).pathname.startsWith(CLASSIC_PATH);
+/** caches this worker may delete: its own old ones, never Classic's (or anything not ours) */
+const mine = (k) => k.startsWith("ember-crypt-") && !k.startsWith("ember-crypt-classic-");
 
 /** The asset URLs an index.html references. */
 function assetsIn(html) {
@@ -15,7 +22,7 @@ function assetsIn(html) {
   let m;
   while ((m = re.exec(html))) {
     const u = new URL(m[1], self.registration.scope);
-    if (u.origin === self.location.origin && /\/assets\//.test(u.pathname)) out.add(u.href);
+    if (u.origin === self.location.origin && /\/assets\//.test(u.pathname) && !isClassic(u.href)) out.add(u.href);
   }
   return [...out];
 }
@@ -49,7 +56,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      for (const k of await caches.keys()) if (!KEEP.includes(k)) await caches.delete(k);
+      for (const k of await caches.keys()) if (mine(k) && !KEEP.includes(k)) await caches.delete(k);
       await self.clients.claim();
     })(),
   );
@@ -69,7 +76,7 @@ async function page(req) {
       // fetch the new page's files into the cache now (best effort), then drop files no page uses
       const assets = await caches.open(ASSETS);
       Promise.all(want.map((u) => assets.match(u).then((hit) => hit || assets.add(u)))).then(async () => {
-        for (const r of await assets.keys()) if (!want.includes(r.url) && /\.(js|css)$/.test(new URL(r.url).pathname)) await assets.delete(r);
+        for (const r of await assets.keys()) if (!want.includes(r.url) && !isClassic(r.url) && /\.(js|css)$/.test(new URL(r.url).pathname)) await assets.delete(r);
       }).catch(() => {});
       const c = await clean(res);
       await shell.put(scopeUrl("./"), c.clone());
@@ -92,7 +99,8 @@ async function asset(req) {
     await cache.put(req, res.clone());
     // v1.40: the sound sprite (assets/sfx-<hash>.mp3) is ~1.4 MB: keep only the newest one
     if (/\.mp3$/.test(new URL(req.url).pathname))
-      for (const r of await cache.keys()) if (r.url !== req.url && /\.mp3$/.test(new URL(r.url).pathname)) await cache.delete(r);
+      // v1.63: only this build's sound sprites (Classic's live in Classic's own cache and are never touched here)
+      for (const r of await cache.keys()) if (r.url !== req.url && !isClassic(r.url) && /\.mp3$/.test(new URL(r.url).pathname)) await cache.delete(r);
   }
   return res;
 }
@@ -115,6 +123,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.endsWith("/sw.js")) return;
+  if (url.pathname.startsWith(CLASSIC_PATH)) return; // v1.63: Classic (Season 1) is never ours: the network or Classic's own worker answers
   const isPage = req.mode === "navigate" || req.destination === "document" || url.pathname.endsWith("/") || url.pathname.endsWith("/index.html");
   if (isPage) event.respondWith(page(req));
   else if (url.pathname.includes("/assets/")) event.respondWith(asset(req));
