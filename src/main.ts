@@ -245,6 +245,8 @@ const ui = new Ui(app, () => game, input, settings, {
     ui.toast(`A new ${hero.name} enters the Ember Crypt (your old hero is in the backups)`);
   },
   heroes: () => heroSelect.show({ closable: true }),
+  classic: () => void openClassic(),
+  classicHeroes: () => (classicCount ??= classicOnlyHeroes().length),
   save: {
     lastSaved: () => lastSavedAt(),
     canSave: () => canSave(),
