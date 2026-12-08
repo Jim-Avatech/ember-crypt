@@ -107,6 +107,8 @@ export interface BagEntry {
   item: Item;
   x: number;
   y: number;
+  /** v1.62 Hilde: which shop tab (0 Gear, 1 Magic); each tab is its own grid */
+  shopTab?: 0 | 1;
 }
 
 export const sizeOf = (it: Item) => {

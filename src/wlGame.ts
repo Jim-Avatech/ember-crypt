@@ -396,7 +396,7 @@ export function castWildlance(g: WlHost, id: string, s: SkillDef, lvl: number, d
       const t = inPlace(g, id, WL.SKEWER_RANGE, d, 0.9);
       const pierce = g.modOn(id, "wl_skewer_pierce") ? WL.pierceCount(ml) : 0;
       const heavy = g.modOn(id, "wl_skewer_heavy") ? 1 + WL.heavyPct(ml) / 100 : 1;
-      throwSpear(g, id, d, t, WL.SKEWER_RANGE, { pct: WL.skewerDmg(lvl), mult: heavy, status: 1, pierce, elem, heavy: heavy > 1 }, []);
+      throwSpear(g, id, d, t, WL.SKEWER_RANGE, { pct: WL.skewerDmg(lvl), mult: heavy, status: 1, pierce, elem, heavy: heavy > 1, wide: pierce > 0 }, []);
       return true;
     }
     case "wl_fall": {

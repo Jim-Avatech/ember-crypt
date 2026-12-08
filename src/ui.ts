@@ -773,6 +773,10 @@ export class Ui {
         this.craftNew = null;
         this.confirmReset = false;
         break;
+      case "shop-tab":
+        this.shopTab = Number(el.dataset.tabn) === 1 ? 1 : 0;
+        this.sel = null;
+        break;
       case "stash-tab": {
         const err = g.setStashTab(Number(el.dataset.tabn));
         if (err) this.toast(err);
@@ -1644,18 +1648,23 @@ export class Ui {
     return `${total.toLocaleString()} gold${g.inTown && p.stashGold ? ` <small>(${p.gold.toLocaleString()} carried + ${p.stashGold.toLocaleString()} stash)</small>` : ""}`;
   }
 
+  /** v1.62 Hilde's second tab (variant A, a left rail like the stash): 0 Gear (plain bases), 1 Magic */
+  shopTab: 0 | 1 = 0;
   private shopHtml() {
     const g = this.game();
     const VC = this.VC;
-    const stock = g.vendorStock
-      .map((e) => {
-        return this.itemBox(e.item, "vendor", e.x, e.y, VC, `data-price="${itemPrice(e.item)}"`);
-      })
-      .join("");
+    const tabOf = (e: (typeof g.vendorStock)[number]) => e.shopTab ?? (e.item.q === "magic" ? 1 : 0);
+    const gear = g.vendorStock.filter((e) => tabOf(e) === 0);
+    const magic = g.vendorStock.filter((e) => tabOf(e) === 1);
+    const shown = this.shopTab === 0 ? gear : magic;
+    const stock = shown.map((e) => this.itemBox(e.item, "vendor", e.x, e.y, VC, `data-price="${itemPrice(e.item)}"`)).join("");
+    const tabs = [["Gear", gear.length], ["Magic", magic.length]] as const;
+    const grid = `<div class="dnd"><div class="grid vgrid" data-grid="vendor" style="--c:${VC}px;width:${VENDOR_W * VC}px;height:${VENDOR_H * VC}px">${stock}</div></div>`;
+    const rail = `<div class="stabstrip shoprail" role="tablist" aria-label="Hilde's tabs">${tabs.map(([n, c], i) => `<button type="button" class="stabn ${i === this.shopTab ? "on" : ""}" data-act="shop-tab" data-tabn="${i}" role="tab" aria-selected="${i === this.shopTab}" aria-label="${n} tab, ${c} item${c === 1 ? "" : "s"}"><span class="shopvt">${n}</span><span class="shopcnt">${c}</span></button>`).join("")}</div>`;
     return `
       <div class="vendwrap">
         <div class="bagtop"><span>Hilde's wares</span><span class="muted">tap to inspect</span></div>
-        <div class="dnd"><div class="grid vgrid" data-grid="vendor" style="--c:${VC}px;width:${VENDOR_W * VC}px;height:${VENDOR_H * VC}px">${stock}</div></div>
+        <div class="stashrow">${rail}${grid}</div>
       </div>
       <div class="bagwrap">
         <div class="bagtop"><span>Your backpack</span><span class="gold shopgold" data-total="${g.respecFunds()}">${this.goldTotalHtml()}</span></div>

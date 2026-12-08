@@ -10,6 +10,15 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.62",
+    title: "Hilde's second tab, wider Piercing",
+    notes: [
+      "Hilde has two tabs now, Gear and Magic, on a rail down the left like the town stash. Gear holds plain bases, with one for every slot. The Magic tab is its own grid, so she carries 5 to 8 magic pieces (was 2 to 4), and they still reroll on every town visit and when you reach a new act.",
+      "Wildlance Piercing: the spear's hit lane is wider (about 0.52 to 0.72 tiles for a zombie), so enemies just beside the line get hit too. The text now gives the real count: up to 4 enemies at rank 1.",
+      "Your saves are safe.",
+    ],
+  },
+  {
     version: "1.61",
     title: "Lunge lands, Heavy Skewer, Hilde's stock",
     notes: [

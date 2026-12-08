@@ -235,7 +235,7 @@ export interface Projectile {
   bz?: number[];
   bzMul?: number;
   /** v1.58 Wildlance thrown spears (Skewer Throw, Splitting Lance): damage, spend-all scaling, pierces left, element */
-  wl?: { pct: number; mult: number; status: number; pierce: number; elem: string; heavy?: boolean; bolts?: number };
+  wl?: { pct: number; mult: number; status: number; pierce: number; elem: string; heavy?: boolean; wide?: boolean; bolts?: number };
   t: number;
   /** v1.0: what flies (thrown weapon by default), its element color, monsters already hit (piercing) */
   kind?: "weapon" | "arrow" | "bolt" | "cbolt";
@@ -1943,8 +1943,14 @@ export class Game {
     // v1.61: at least one plain base for every equipment slot (weapon: your class's own bases; ring and amulet were missing), always, before anything else
     const sure = [...(CLASS_WEAPONS[this.player.cls] ?? []), "armor", "helm", "shield", "gloves", "boots", "belt", "ring", "amulet", "arrows", ...(this.player.cls === "sorceress" || this.player.cls === "wizard" ? ["orb"] : [])];
     for (const id of sure) add(makeItem(id, ilvl(level - 1, 3)));
-    // a few magic pieces (Hilde never sells rares)
-    const n = 2 + Math.floor(r() * 3);
+    // plain gear of the other classes fills whatever room is left on the Gear tab (never the Magic tab)
+    for (const id of ["sword", "axe", "mace", "great_sword", "quarterstaff", "throwing_knife", "throwing_axe", "javelin", "spear", "short_bow", "long_bow", "battle_staff", "wand"]) {
+      if (!sure.includes(id)) add(makeItem(id, ilvl(level - 1, 3)));
+    }
+    for (const e of stock) e.shopTab = 0;
+    // v1.62: the Magic tab is its own 10x10 grid, so Hilde carries more magic pieces (5-8, was 2-4). Hilde never sells rares.
+    const magic: BagEntry[] = [];
+    const n = 5 + Math.floor(r() * 4);
     const pool = ITEM_BASES.filter((b) => b.weight > 0 && b.slot !== "quiver"); // arrows are never magic
     // v1.1: the first one is always a weapon for your class
     const mine = new Set(CLASS_WEAPONS[this.player.cls] ?? []);
@@ -1953,12 +1959,10 @@ export class Game {
       const from = got === 0 && classPool.length ? classPool : pool;
       const b = from[Math.floor(r() * from.length)];
       const it = enchant(makeItem(b.id, ilvl(level, 3)), "magic", r, this.player.cls);
-      if (it.q === "magic" && add(it)) got++;
+      if (it.q === "magic" && addItem(magic, it, VENDOR_W, VENDOR_H)) got++;
     }
-    // the other classes' plain gear fills whatever room is left
-    for (const id of ["sword", "axe", "mace", "great_sword", "quarterstaff", "throwing_knife", "throwing_axe", "javelin", "spear", "short_bow", "long_bow"]) {
-      if (!sure.includes(id)) add(makeItem(id, ilvl(level - 1, 3)));
-    }
+    for (const e of magic) e.shopTab = 1;
+    stock.push(...magic);
     this.vendorStock = stock;
     this.vendorStockLevel = level;
   }
@@ -3444,7 +3448,9 @@ export class Game {
         }
         for (const m of this.monsters) {
           if (m.state === "dead" || q.hits?.includes(m.id)) continue;
-          if (Math.hypot(m.x - q.x, m.y - q.y) < m.def.radius + 0.22) {
+          // v1.62 Piercing (Skewer Throw): a wider lane, +0.20 tiles on each side (about 0.52 -> 0.72 for a zombie)
+          const pad = q.wl?.wide ? 0.42 : 0.22;
+          if (Math.hypot(m.x - q.x, m.y - q.y) < m.def.radius + pad) {
             (q.hits ??= []).push(m.id);
             if (!this.projHit(q, m)) {
               gone = true;

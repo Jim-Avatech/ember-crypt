@@ -611,6 +611,9 @@ await ev(() => __ec.ui.refresh());
 await drag(await center(`[data-src="vendor"][data-uid="${buyUid}"]`), await bagCell(6, 0, 1, 1));
 check("Dragging the trader's item into your bag buys it", !!(await ev((u) => __ec.game.bagEntry(u), buyUid)));
 // the trader stocks some magic (blue) items, priced above plain ones
+// v1.62: magic pieces are on Hilde's Magic tab (left rail), so switch to it first
+await page.locator('.shoprail [data-act="shop-tab"][data-tabn="1"]').click({ force: true }).catch(() => {});
+await wait(300);
 const blue = await ev(() => {
   const g = __ec.game;
   const m = g.vendorStock.filter((q) => q.item.q === "magic");

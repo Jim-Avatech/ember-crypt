@@ -206,7 +206,7 @@ export const WL_SKILLS: SkillDef[] = [
     blurb: "Throw your spear at a target; it snaps back at once. Fires in place, never walks you in. Builds Surge.",
     effect: (l) => `${pm(skewerDmg(l))} weapon damage at range ${SKEWER_RANGE}. ${ELEM_TXT} ${GAIN_TXT}`,
     mods: [
-      M({ id: "wl_skewer_pierce", name: "Piercing", blurb: "Flies through enemies.", effect: (m) => `Pierces up to ${pierceCount(m)} enemies` }),
+      M({ id: "wl_skewer_pierce", name: "Piercing", blurb: "Flies through enemies.", effect: (m) => `Hits up to ${pierceCount(m) + 1} enemies in a wider line` }),
       M({ id: "wl_skewer_heavy", name: "Heavy Skewer", blurb: "A heavier throw: one hit that lands harder.", effect: (m) => `One hit for +${P(heavyPct(m))} damage, more knockback` }),
       M({ id: "wl_skewer_splinter", name: "Splinter", blurb: "Splits into two shards on impact.", effect: (m) => `2 shards at ${P(splinterPct(m))} to enemies within ${SPLINTER_R} tiles` }),
     ],
