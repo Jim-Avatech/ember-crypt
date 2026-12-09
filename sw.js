@@ -6,7 +6,7 @@
    - v1.63 Season 2: the frozen Classic build lives at ./classic/ with its own worker (scope ./classic/) and its own caches
      (ember-crypt-classic-*). This worker never answers, caches or prunes anything under ./classic/, and never deletes a
      Classic cache, so Classic keeps working offline. */
-const SHELL = "ember-crypt-shell-v101";
+const SHELL = "ember-crypt-shell-v102";
 const ASSETS = "ember-crypt-assets";
 const KEEP = [SHELL, ASSETS];
 const scopeUrl = (p) => new URL(p, self.registration.scope).href;
