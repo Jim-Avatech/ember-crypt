@@ -3,6 +3,7 @@
 //  2. SW upgrade path: the live v1.64 app (cache v101) -> this build (cache v102); saves kept; Repair & reload (Season 2 only)
 //  3. Classic (/classic/) still works with its "Season 2 ›" button and untouched saves, also offline
 // usage: node scripts/v165-live.mjs <newDir> <oldDir> <outDir>
+//   against the deployed site (panels + Classic only): LIVE=https://jim-avatech.github.io/ember-crypt/ node scripts/v165-live.mjs - - <outDir>
 //   newDir = this build (dist + classic/ + .nojekyll), oldDir = the live gh-pages tree (v1.64), outDir = screenshots
 import { chromium, webkit } from "@playwright/test";
 import { createServer } from "node:http";
@@ -23,8 +24,8 @@ const srv = createServer((req, res) => {
   res.writeHead(200, { "content-type": MIME[extname(p)] ?? "application/octet-stream", "cache-control": "no-cache" });
   res.end(readFileSync(p));
 });
-await new Promise((r) => srv.listen(0, "127.0.0.1", r));
-const url = `http://127.0.0.1:${srv.address().port}/ember-crypt/`;
+if (!process.env.LIVE) await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+const url = process.env.LIVE ?? `http://127.0.0.1:${srv.address().port}/ember-crypt/`;
 const classic = `${url}classic/`;
 let fail = 0;
 const check = (n, ok, i = "") => { if (!ok) fail++; console.log(ok ? "PASS" : "FAIL", n, i); };
@@ -48,7 +49,7 @@ for (const [engine, ename] of [[chromium, "chromium"], [webkit, "webkit"]].filte
   const br = await engine.launch();
   const opts = { viewport: { width: 852, height: 393 }, deviceScaleFactor: 2, hasTouch: true, isMobile: ename === "chromium" };
   const C = (n, ok, i) => check(`[${ename}] ${n}`, ok, i);
-  swap(newDir);
+  if (!process.env.LIVE) swap(newDir);
 
   // ================= 1. the kit panels: shop, stash, Inventory, Brann =================
   {
@@ -198,8 +199,28 @@ for (const [engine, ename] of [[chromium, "chromium"], [webkit, "webkit"]].filte
     await ctx.close();
   }
 
+  if (process.env.LIVE) {
+    // deployed site: the SW cache, the version label, and Classic still there
+    const ctx = await br.newContext({ ...opts, serviceWorkers: "allow" });
+    await ctx.route(/mockmockmock\.supabase\.co/, (r) => r.abort());
+    const page = await ctx.newPage();
+    const errs = [];
+    page.on("pageerror", (e) => errs.push(e.message));
+    await page.goto(q(url, "&select"));
+    await page.waitForTimeout(3000);
+    const sw = await page.evaluate(async () => (await caches.keys()).sort());
+    C("live: Season 2 shell cache is v102", sw.includes("ember-crypt-shell-v102"), JSON.stringify(sw));
+    const swText = await (await page.request.get(`${url}sw.js?cb=${Date.now()}`)).text();
+    C("live: sw.js says v102", /ember-crypt-shell-v102/.test(swText));
+    await page.goto(q(classic, "&select"));
+    await page.waitForTimeout(2500);
+    const cbtn = await page.evaluate(() => document.querySelector('#heroes [data-hact="season2"]')?.textContent.replace(/\s+/g, " ").trim() ?? null);
+    C("live: Classic is intact with its 'Season 2 ›' button", cbtn === "Season 2 ›", String(cbtn));
+    C("live: no page errors", errs.length === 0, errs.join("|"));
+    await ctx.close();
+  }
   // ================= 2. upgrade v1.64 (cache v101) -> v1.65 (cache v102), Repair, Classic =================
-  {
+  if (!process.env.LIVE) {
     swap(oldDir);
     const ctx = await br.newContext({ ...opts, serviceWorkers: "allow" });
     await ctx.route(/mockmockmock\.supabase\.co/, (r) => r.abort());
@@ -297,6 +318,6 @@ for (const [engine, ename] of [[chromium, "chromium"], [webkit, "webkit"]].filte
   }
   await br.close();
 }
-srv.close();
+if (!process.env.LIVE) srv.close();
 console.log(fail ? `FAILED ${fail}` : "ALL PASS");
 process.exit(fail ? 1 : 0);
