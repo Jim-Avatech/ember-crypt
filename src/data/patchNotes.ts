@@ -4,13 +4,30 @@
  */
 export interface PatchNote {
   version: string;
+  /** the day it shipped, "YYYY-MM-DD" in America/Denver. Every new entry needs one (the Settings → About bars show it). */
+  date: string;
   title: string;
   notes: string[];
 }
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.64",
+    date: "2026-12-08",
+    title: "Settings, cleaned up",
+    notes: [
+      "Settings has a new look: a tab list on the left (Game, Sound & Screen, Saves, Heroes & Season, Play Stats, About, Danger Zone) and the options on the right. Every option still works.",
+      "Switches are now ON / OFF levers, and the tap-to-step settings show their steps.",
+      "Danger Zone holds reset, Repair & reload and the stats wipes. Each one asks first in a red box.",
+      "Patch notes are now a list of bars, each with its version and date. The newest one is open, tap another to read it.",
+      "The duplicate Item Guide, Artifacts, Report and Dashboard buttons are gone. The tabs at the top and ✉ are unchanged.",
+      "How to play now describes the Wizard, the Berserker and the Wildlance.",
+      "Your saves are safe.",
+    ],
+  },
+  {
     version: "1.63",
+    date: "2026-12-07",
     title: "Season 2",
     notes: [
       "Season 2 starts. New heroes are the Wizard, the Berserker or the Wildlance.",
@@ -24,6 +41,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.62",
+    date: "2026-12-07",
     title: "Hilde's second tab, wider Piercing",
     notes: [
       "Hilde has two tabs now, Gear and Magic, on a rail down the left like the town stash. Gear holds plain bases, with one for every slot. The Magic tab is its own grid, so she carries 5 to 8 magic pieces (was 2 to 4), and they still reroll on every town visit and when you reach a new act.",
@@ -33,6 +51,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.61",
+    date: "2026-12-07",
     title: "Lunge lands, Heavy Skewer, Hilde's stock",
     notes: [
       "Wildlance Lunge: the first jab now connects the moment she arrives, so it hits a target that is running away. The next two jabs are normal swings and can still miss a runner. Lunge also reaches further with every rank (+0.25 tiles per rank, up to 5).",
@@ -44,6 +63,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.60",
+    date: "2026-12-06",
     title: "Glaive and Halberd art",
     notes: [
       "The Glaive and the Halberd have their own looks now: the Glaive is a long curved naginata, and the Halberd is a heavy war-halberd with a broader axe. They no longer share the pike's art.",
@@ -52,6 +72,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.59",
+    date: "2026-12-06",
     title: "Wildlance AoE trim, shorter skill names on the buttons",
     notes: [
       "The Wildlance's pack skills (Sweep, Resonant Nova and Tempest) hit champions, uniques and bosses a little less hard, so a group of three champions takes about two and a half seconds. Trash still melts in about a second.",
@@ -61,6 +82,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.58",
+    date: "2026-12-06",
     title: "New class: the Wildlance",
     notes: [
       "The Wildlance is a new spear fighter, apart from the Amazon (the Amazon is unchanged). Basic attacks build teal Surge when they hit (the ring around her); Combat skills spend 40.",
@@ -73,6 +95,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.57",
+    date: "2026-12-06",
     title: "Chargers no longer telegraph",
     notes: [
       "Charging monsters no longer rear up, flash a red !, or mark the floor before they rush you. They charge the way they did before, the moment they commit. People learn how they work.",
@@ -82,6 +105,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.56",
+    date: "2026-12-06",
     title: "Chargers telegraph before they rush you",
     notes: [
       "Charging monsters now rear up, flash a red !, and mark the spot you were standing on, then rush that spot. You have a short moment to step aside. This includes bosses that charge.",
@@ -91,6 +115,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.55",
+    date: "2026-12-06",
     title: "Tougher fights, fairer hits: no more one-shots",
     notes: [
       "Monsters always land their hits now, but each hit is smaller. Defense no longer makes enemies miss. It soaks up part of the physical damage of every hit that lands (more of it from weaker enemies, never more than 75%, each point helping a little less). Your Character sheet shows how much your defense absorbs, and the Item Guide explains it. Resistances still handle fire, cold, lightning and poison.",
@@ -102,6 +127,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.54",
+    date: "2026-12-06",
     title: "Better caster gear, and no more tiny rolls on high-level items",
     notes: [
       "Staves, wands and orbs no longer roll Strength or Dexterity. They roll caster stats instead: Faster Cast Rate, + Mana (Arcane for the Wizard) and a new % Spell Damage, which makes every spell hit harder. This covers drops, Hilde's shop and Brann's crafting.",
@@ -111,6 +137,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.53",
+    date: "2026-12-06",
     title: "Fix: the hero can no longer get stuck running",
     notes: [
       "Fixed the joystick sticking on one direction after the phone drops a touch (a system swipe, a notification, or switching apps while your thumb is down). The joystick now lets go on its own.",
@@ -119,6 +146,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.52",
+    date: "2026-12-06",
     title: "Town stash tabs, and Sort buttons for your stash and backpack",
     notes: [
       "The town stash now has tabs down its left side, and every hero shares them. You start with 3 tabs. More open when your highest hero reaches level 20, 30, 40, 50, 60, 70 and 80, up to 10 tabs. Tap a locked tab to see its level.",
@@ -129,6 +157,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.51",
+    date: "2026-12-06",
     title: "The player dashboard is back, and you can open it from the home screen",
     notes: [
       "The 📊 Dashboard button is back in Settings, up with Item Guide and Report, so you can find it without scrolling. It is still in Play stats too.",
@@ -138,6 +167,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.50",
+    date: "2026-12-05",
     title: "High-level gear no longer asks for impossible Strength and Dexterity",
     notes: [
       "A Great Sword whose item level is 81 now needs about 180 Strength and 95 Dexterity (it was 270 and 141). After 60, further item levels count at half, and the old hidden extra markup is gone.",
@@ -147,6 +177,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.49",
+    date: "2026-12-05",
     title: "Hilde's wares stay within five levels of you",
     notes: [
       "Items Hilde sells are never more than five levels above you. That cap applies to both required level and item level, so the affixes (including +to skills) stay in the same range.",
@@ -156,6 +187,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.48",
+    date: "2026-12-05",
     title: "Skill and attribute respecs no longer ask you to confirm",
     notes: [
       "Taking a point out of a skill, a modifier, or a stat no longer asks you to confirm. One tap on − or − Point takes the point out and gives it back to spend.",
@@ -165,6 +197,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.47",
+    date: "2026-12-05",
     title: "Throwing Frenzy throws from where you stand, and no longer walks you in",
     notes: [
       "Throwing Frenzy now throws from where you stand, at its throw range. It no longer treats the skill as a melee swing and walks you in on the target.",
@@ -174,6 +207,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.46",
+    date: "2026-12-05",
     title: "Chain Blades spin around you, and no longer home in",
     notes: [
       "Chain Blades no longer lash and home in on a target. The cleavers now spin out from you and sweep around on their chains, and they hit whatever they pass through.",
@@ -183,6 +217,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.45",
+    date: "2026-12-05",
     title: "Lava rifts, a dirt-splash Stomp, iron Chain Blades, and a fiery mane",
     notes: [
       "Earthquake now tears open glowing lava rifts in the floor. They rumble, spit rocks and embers, then cool and close.",
@@ -194,6 +229,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.44",
+    date: "2026-12-05",
     title: "Smarter +skill gear, one Ultimate cooldown, longer Wizard buffs",
     notes: [
       "+skill gear can no longer roll a skill you couldn't use yet. A level-9 staff can't roll +Ultimates any more: a skill (or skill tree) has to be unlocked by the item's required level. It works the same for every class, on drops, Hilde's stock and Brann's crafting. Gear you already own is unchanged.",
@@ -207,6 +243,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.43",
+    date: "2026-12-05",
     title: "Walk in to land a melee hit",
     notes: [
       "If you're just outside melee reach and you use a Basic attack or a melee skill on a target, you now walk in and swing as soon as you're in range — like Diablo 2. Shared by every class.",
@@ -217,6 +254,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.42",
+    date: "2026-12-05",
     title: "A yellow Fury bar, Stomp Pull, and a true overhead hammer",
     notes: [
       "The Berserker's Fury bar is now yellow, so you can tell it from the red life bar on a phone. The Wizard's Arcane bar is unchanged.",
@@ -227,6 +265,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.41",
+    date: "2026-12-05",
     title: "A smaller spirit hammer that swings true",
     notes: [
       "Hammer of the Ancients' spirit hammer is about half the size it was, same glow and colour.",
@@ -236,6 +275,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.40",
+    date: "2026-12-04",
     title: "New sounds, a spirit hammer, and attack speed for every attack",
     notes: [
       "All-new sound effects: real swings, hits, spells, monster deaths, loot drops and more, in place of the old beeps. Every skill has its own sound.",
@@ -247,6 +287,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.39",
+    date: "2026-12-04",
     title: "New class: the Berserker",
     notes: [
       "A new hero class, the Berserker. Pick it under New hero. The classic Barbarian is still there, unchanged.",
@@ -260,6 +301,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.38",
+    date: "2026-12-04",
     title: "Wizard: Arcane now builds when your bolts hit",
     notes: [
       "Ember Bolt, Spark and Frost Bolt no longer give Arcane just for being cast. You now gain Arcane when they actually hit an enemy.",
@@ -271,6 +313,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.37",
+    date: "2026-12-04",
     title: "Smarter loot and crafting: caster gear and weapons keep to their own stats",
     notes: [
       "Staves, wands and orbs no longer roll damage, Enhanced Damage, attack speed or attack rating. That includes Enhanced Damage + Attack Rating and the +minimum and +maximum damage rolls.",
@@ -282,6 +325,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.36",
+    date: "2026-12-03",
     title: "The Wizard's Frost Orb is now easy to see",
     notes: [
       "Frost Orb was almost invisible on dark dungeon floors. It is now a big, bright, glowing icy sphere with a white core, a pulsing cyan outline that stands out on both dark and icy ground, and little ice shards spinning around it.",
@@ -292,6 +336,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.35",
+    date: "2026-12-02",
     title: "Every Wizard modifier now gets stronger as you invest",
     notes: [
       "All 31 Wizard modifiers that used to simply switch on at rank 1 now grow with their own rank, up to rank 20. Rank 1 is exactly what it was before, so a build with one point in a modifier plays the same. Each extra point adds a small, steady step: a longer chill or burn, a bigger damage share, a wider reach, a faster rhythm, or an extra target.",
@@ -303,6 +348,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.34",
+    date: "2026-12-02",
     title: "Wizard buffs, Arcane gear and a better DPS counter",
     notes: [
       "The training-dummy DPS counter now shows over the dummy group when you hit the group, and over the single dummy when you hit that one. Each keeps its own count, and both stay readable on a phone screen.",
@@ -313,6 +359,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.33",
+    date: "2026-12-02",
     title: "Wizard skill panel",
     notes: [
       "The Wizard's skill panel is laid out for a phone: tree tabs run down the left (Basic, Combat, Utility, Ultimates) and open like pages. Skills in each tab stack in rows, and each skill's three modifiers sit to its right as round fire, lightning or cold icons, in unlock order, with the name and required level underneath. The right column is a clean detail pane that shows how much damage the skill does now, what the next level adds, and the buttons to invest or remove a point.",
@@ -321,6 +368,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.32",
+    date: "2026-12-02",
     title: "Wizard skill progression",
     notes: [
       "Wizard trees now unlock as you level: Basic at 1, Combat at 6, Utility at 12, Ultimates at 18. A skill's same-element modifier unlocks 6 levels later, then the next element, then the third, 6 levels apart (Basic 7 / 13 / 19, Combat 12 / 18 / 24, Utility 18 / 24 / 30, Ultimates 24 / 30 / 36). The cycle is fire, lightning, cold, starting at the skill's own element. Locked trees, skills and modifiers show the required level. Barbarian, Amazon and Sorceress trees are unchanged.",
@@ -329,6 +377,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.31",
+    date: "2026-12-01",
     title: "Town dummies, burn and clearer modifiers",
     notes: [
       "Camp has a second training yard: four dummies in a diamond, with a wall between them and the original dummy so you can test chains and area effects alone. Burn now shows orange damage numbers and flames for its full duration. Lightning arcs, frost, novas and the Wizard's Familiar and Ward are easier to see.",
@@ -337,6 +386,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.30",
+    date: "2026-12-01",
     title: "Wizard modifier names",
     notes: [
       "Every Wizard modifier now uses its approved name and effect. Ember Bolt's lightning option is Arc (it jumps to two more enemies at 50%). Static Frost also makes chilled enemies take 15% more lightning damage. Deep Freeze is a stronger chill, cuts the damage enemies deal by about 10%, and ends in a weak freeze burst that bosses and elites resist.",
@@ -345,6 +395,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.29",
+    date: "2026-12-01",
     title: "Wizard Utility and Ultimates",
     notes: [
       "The Wizard's Utility skills are in: a familiar that fires from above your head, Energy Ward that absorbs hits, and Ice Wall that raises defense and chills attackers. They cost no Arcane. Each has fire, lightning and cold modifiers.",
@@ -353,6 +404,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.28",
+    date: "2026-12-01",
     title: "Wizard modifiers",
     notes: [
       "Every Wizard Basic and Combat skill now has three modifiers — fire, lightning and cold — and you pick one per skill, leveled with skill points. Existing picks (Blast, Fork, Rime, Crater, Surge, Comet, Storm) still work.",
@@ -361,6 +413,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.27",
+    date: "2026-12-01",
     title: "The Wizard's Combat tree",
     notes: [
       "The Wizard's Combat skills are in: a fast Meteor that explodes and leaves enemies burning, Chain Lightning whose later hits deal a flat 25% more, and a steered Frost Orb that chills and cuts the damage enemies deal. Arcane Burst becomes Meteor (your points and buttons move over).",
@@ -369,6 +422,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.26",
+    date: "2026-12-01",
     title: "Burning and mixed floors",
     notes: [
       "Enemies can burn: a fire damage-over-time that stays on them. Meteor's impact and burning ground apply it, and so do Fire Wall, Blaze and Immolation Arrow. Bosses and elites take it.",
@@ -377,6 +431,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.25",
+    date: "2026-12-01",
     title: "The Wizard",
     notes: [
       "A new class, the Wizard, is selectable when you make a hero: a caster apart from the Sorceress, with his own robe look, and the same staves, wands and orbs.",
@@ -386,6 +441,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.23",
+    date: "2026-12-01",
     title: "Sorceress balance, tower waypoints, Valkyrie follows",
     notes: [
       "Lightning Mastery now starts at 25% and grows by 5% a level, like Cold Mastery. Chain Lightning still hits up to 7 enemies, but each hit is weaker, and Thunder Storm no longer melts bosses at high level.",
@@ -396,6 +452,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.22",
+    date: "2026-11-30",
     title: "Report button, auto mana potion and sound fixes",
     notes: [
       "The Report button (and ×) on the \"Anything feel off?\" card now works while your other thumb is still holding attack.",
@@ -405,6 +462,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.21",
+    date: "2026-11-30",
     title: "Helms roll your class's skills",
     notes: [
       "Helms now roll mostly your own class's +skills, like amulets: a single +skill, +Class skills and +tab skills. Amazons and Sorceresses can finally find them, and any class is still possible.",
@@ -413,11 +471,13 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.20",
+    date: "2026-11-30",
     title: "Behind-the-scenes: feedback tracking",
     notes: ["Behind the scenes, every bug report and idea is now tracked through to the release that fixed it. Nothing changes in the game itself."],
   },
   {
     version: "1.19",
+    date: "2026-11-30",
     title: "Mic fix for the iPhone Home Screen app",
     notes: [
       "Fixed the 🎤 dictate button freezing in the iPhone (and iPad) Home Screen app: it couldn't be stopped and didn't record anything. It's now hidden there. Use your keyboard's mic key to dictate in that app. The mic works as before in Safari tabs and on Android.",
@@ -425,6 +485,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.18",
+    date: "2026-11-30",
     title: "Portrait feedback, dictation, and version announcements",
     notes: [
       "The Report / Feedback form now works in portrait: open it, turn your phone upright and you get a tall text box with the category buttons on top and Send / Cancel just above the keyboard. What you've typed stays when you rotate. The game itself is still landscape only, and stays paused while the form is open.",
@@ -434,6 +495,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.17",
+    date: "2026-11-30",
     title: "Report a problem or an idea",
     notes: [
       "New ✉ Report / Feedback: tap ✉ at the top of the menu, or the button in Settings. Pick Bug, Balance, Idea or Other, write up to 1000 characters and press Send. You'll see \"Thanks, logged!\".",
@@ -443,6 +505,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.16",
+    date: "2026-11-30",
     title: "Plague Javelin pierces",
     notes: [
       "Plague Javelin can now pierce, with the same Pierce chance as your other javelins and arrows. When it passes through an enemy it leaves a poison cloud there and flies on, so a line of enemies each gets a cloud.",
@@ -451,6 +514,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.15",
+    date: "2026-11-29",
     title: "Poison javelins catch up",
     notes: [
       "Poison Javelin and Plague Javelin were far weaker than the lightning skills. Poison is now real poison on the enemy: Poison Javelin poisons everything it hits (and the poison stacks with each throw) and puffs gas where it lands; Plague Javelin's poison stays on enemies for a moment after they leave the cloud.",
@@ -459,6 +523,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.14",
+    date: "2026-11-29",
     title: "A harder start, and a better Craft page",
     notes: [
       "The early game is 10% harder (monster life and damage on Act I's first floors), and bosses are tougher in Act I: they hit noticeably harder than before, so they are worth watching. Floor 60 and everything after it is exactly the same as before, for every class.",
@@ -467,6 +532,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.13",
+    date: "2026-11-29",
     title: "Stairs back up",
     notes: [
       "Every level now has a pale ↩ staircase near where you arrive. Walk onto it and tap the button to go back up: you appear on the down stairs you took, the exact spot you went in. From level 1 it takes you back to the waypoint stone in Ember Camp, from an act's first level to the last level of the act before, and from the Sanctum to level 100.",
@@ -476,6 +542,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.12",
+    date: "2026-11-29",
     title: "A gentler start, a steeper climb",
     notes: [
       "The early game is about half as hard: on Act I's first floors monsters have about half the life and do about half the damage, bosses hit about half as hard, and elites (which build on a monster's hit) follow. For every class.",
@@ -485,6 +552,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.11",
+    date: "2026-11-29",
     title: "Nickname only, and a dashboard that works on iPhone",
     notes: [
       "Play stats are now part of the game: they are recorded and shared with the developer under a nickname, with no invite code and no extra yes. The game asks for a nickname once (Not now asks again on a later launch); until you pick one, stats just wait on your device. No email, name or location. Settings → Play stats: change your nickname, turn sharing off (this wipes what was stored here), or delete everything that was shared. If you had already turned stats off, they stay off.",
@@ -494,6 +562,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.10.1",
+    date: "2026-11-29",
     title: "Dashboard access check",
     notes: [
       "Fix: the developer dashboard now asks the server every time it opens (and whenever Settings → Play stats is shown), so a freshly granted admin account is recognised without rejoining. The Locked page always has Try again and says why it is locked (no account on this device, not an admin, offline).",
@@ -501,6 +570,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.10",
+    date: "2026-11-29",
     title: "Share your stats with friends",
     notes: [
       "New, optional: friends with an invite code can share their play stats with the developer under a nickname (Settings → Play stats → Share my stats). No email, name or location. Nothing leaves your device unless you turn stats on, agree and join; you can stop sharing or delete what was sent at any time, and change your nickname.",
@@ -511,6 +581,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.9.2",
+    date: "2026-11-29",
     title: "Hero ids and optional play stats",
     notes: [
       "Every hero now has a stable id of its own that is saved with it, so a deleted hero's slot can be reused without mixing the two up. Older heroes get theirs automatically; nothing about your save changes otherwise.",
@@ -519,6 +590,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.9.1",
+    date: "2026-11-28",
     title: "Weapon reach that fits the weapon",
     notes: [
       "Every weapon type now has its own melee reach, sized to the weapon: throwing knives are short, swords, axes and maces mid, staves and javelins longer, a Great Sword longer still (it now reaches at least as far as the biggest non-boss melee monsters, like a Doom Knight), and a spear the longest. The same numbers apply to every class, and to Bash, Frenzy, Double Swing, Jab, Fend, Whirlwind and the rest.",
@@ -528,6 +600,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.9",
+    date: "2026-11-28",
     title: "Items that fit, and a weapon swap",
     notes: [
       "+skill bonuses now fit the item: a javelin or spear only rolls Javelin & Spear, a bow only Bow & Crossbow, Barbarian weapons and helms the Barbarian trees, staves, wands and orbs the Sorceress spells, amulets any. One rule for drops, crafting and every class. Items you already have keep what they rolled.",
@@ -536,6 +609,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.8.1",
+    date: "2026-11-27",
     title: "The Sanctum of the Four and the Endless Tower",
     notes: [
       "Beat Vorthak and the stairs lead to the Sanctum of the Four. Place all four artifacts on its altar (you keep them) and Kharos, the First Flame, rises: a tough fire lord with a nova, a bolt fan, a charge, ground slams and burning souls, every one telegraphed.",
@@ -545,6 +619,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.8",
+    date: "2026-11-27",
     title: "Act V: Rimefrost Citadel",
     notes: [
       "A fifth act after the Burning Hells: 20 levels of black ice with waypoints every 5th level, frozen monsters (Frozen Husks, Rime Revenants, Rime Callers, exploding Frost Wraiths), Frost Lords guarding each level and Vorthak, the Frozen King, at the end.",
@@ -554,6 +629,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.7.3",
+    date: "2026-11-27",
     title: "A gentler start",
     notes: [
       "Early bosses and elites hit much softer. In Act I no boss or elite hit — slams and charges included — takes more than about 35–40% of a fresh Barbarian's life (about 45–50% for the frailer Amazon and Sorceress), down from over 100% for a boss slam.",
@@ -563,6 +639,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.7.2",
+    date: "2026-11-27",
     title: "Leech like Diablo II",
     notes: [
       "The 4% a second cap on spell leech is gone. Spells and skill effects still leech at a reduced rate — 20% of your life and mana leech, for every class — so a Blizzard into a pack can heal you properly again.",
@@ -572,6 +649,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.7.1",
+    date: "2026-11-27",
     title: "One rule for every hero",
     notes: [
       "Leech now follows one rule for every hero, set by what deals the damage: weapon hits leech in full; spells and skill effects (War Cry too, which didn't leech before) leech at 35%, capped; Valkyries never leech for you.",
@@ -580,6 +658,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.7",
+    date: "2026-11-27",
     title: "Base spell damage",
     notes: [
       "Every hero now has a base spell damage (what a 100% spell hits for), shown on the Character screen and in spell tooltips: character level + Energy + caster items.",
@@ -590,6 +669,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.6.4",
+    date: "2026-11-27",
     title: "Spells leech",
     notes: [
       "Life and mana leech now work with spells and skill effects too (Sorceress spells, Exploding/Freezing Arrow bursts, Lightning Fury and Charged Strike bolts, Plague and Immolation clouds) at 35% of your leech, and they return at most 4% of your max life and 4% of your max mana a second, so a big pack can't heal you outright. Weapon hits leech in full as before.",
@@ -597,6 +677,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.6.3",
+    date: "2026-11-27",
     title: "+Skills like Diablo II, potion stacks",
     notes: [
       "Charged Bolt spreads a bit wider: a 45° cone around your aim (was 30°), with a bit more wander. About half of the bolts reach an enemy 6 tiles away (was about 6 of 10).",
@@ -607,6 +688,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.6.2",
+    date: "2026-11-27",
     title: "Charged Bolt aims better",
     notes: [
       "Charged Bolt: every bolt now leaves inside a 30° cone around your aim (was about 80°). They still jink and wiggle, but each one keeps heading roughly toward the spot you aimed at, so most of them reach an enemy 6 tiles away (about 6 of 10 there, was about 1 of 10).",
@@ -614,6 +696,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.6.1",
+    date: "2026-11-27",
     title: "Sorceress fixes",
     notes: [
       "Spell tooltips now show your spell base damage (what a 100% spell hits for at your level) and the real damage each level does, e.g. “Fire Ball … = 331–448 fire”. The Character screen shows your spell base damage and cast time.",
@@ -625,6 +708,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.6",
+    date: "2026-11-26",
     title: "The Sorceress",
     notes: [
       "New hero: the Sorceress, from Diablo II. Make one from New hero. Frail (10 Strength, 10 Vitality) but with deep mana (35 Energy, 2 mana a level and per Energy point) that comes back 1.5× as fast as the others'. She starts with a battle staff; a wand waits in her bag.",
@@ -636,6 +720,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.5.1",
+    date: "2026-11-26",
     title: "Levels numbered within each act",
     notes: [
       "Level numbers count 1–20 within each act everywhere you see them: above the minimap (“Act 4 · Level 7”, not “Level 67”), the waypoint list, arrival and portal messages, and the Character screen's deepest level.",
@@ -643,6 +728,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.5",
+    date: "2026-11-26",
     title: "Where you are, fair DPS, coloured resistances",
     notes: [
       "The act and level you're on (like “Act 3 · Level 2”) now show above the minimap, top left.",
@@ -653,6 +739,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.4",
+    date: "2026-11-26",
     title: "Brann the Runesmith, one affix pool, no doubled affixes",
     notes: [
       "New in camp: Brann the Runesmith, northwest of the campfire. For gold he adds one random affix to an item in your backpack or one you're wearing: normal → magic (1 affix) → magic (2) → rare (3) → rare (4). Four is the most an item can hold. Each step costs more (and more for higher item levels); he shows the price and asks first, and takes carried gold before stash gold.",
@@ -664,6 +751,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.3.2",
+    date: "2026-11-26",
     title: "Amazons don't dual wield",
     notes: [
       "Like Diablo II, only the Barbarian dual wields. The Amazon holds one one-handed weapon; her off-hand takes a shield, or a quiver with a bow. Equipping, dragging and the compare sheet show why a second weapon can't go in her off-hand, and her DPS never counts one.",
@@ -672,6 +760,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.3.1",
+    date: "2026-11-26",
     title: "Ice Arrow pierces you can see",
     notes: [
       "Ice Arrow always pierced as often as any other arrow, but the Pierce tag, sparks and glow were ice blue, the same colour as its damage numbers and the frozen monster, so you couldn't see it. Pierces are now bright magenta \"⇶ Pierce\" above the damage number, with a magenta streak on the arrow, on every arrow.",
@@ -680,6 +769,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.3",
+    date: "2026-11-26",
     title: "Buff bar, freeze resistance, Pierce you can see, DPS, training dummy",
     notes: [
       "Every timed effect now shows in one buff bar along the top, both classes: warcries, Frenzy, Concentrate, Berserk, Slow Missiles, Decoy, Grim Ward, Inner Sight, Battle Cry, Taunt, plus chill and poison, each with seconds left and a draining bar.",
@@ -692,6 +782,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.2.2",
+    date: "2026-11-25",
     title: "Guided Arrow really homes",
     notes: [
       "Guided Arrow now seeks like it should: it locks onto the monster you aim at (even one around a corner), and if there isn't one it grabs the nearest monster it can see while flying, so a shot down a hall curves into the room instead of hitting the back wall.",
@@ -700,6 +791,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.2.1",
+    date: "2026-11-25",
     title: "Multiple Shot rebalance",
     notes: [
       "Multiple Shot's arrows now share one volley's damage: the whole volley is 125% of a normal shot at level 1, +5% per level (level 10: 170%, level 20: 220%), split evenly over the arrows (still +1 arrow per level, up to 12).",
@@ -708,6 +800,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.2",
+    date: "2026-11-25",
     title: "Respec one point at a time, any skill on ⚔",
     notes: [
       "Respec: take one point out of a skill (Skills → − Point) or a stat (Character → −) and get it back to spend again. Each point costs 50 gold × your level (level 20: 1,000 gold), paid from the gold you carry, then your stash gold when you're in camp.",
@@ -717,6 +810,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.1",
+    date: "2026-11-25",
     title: "Gentler early levels, class loot, stash gold, buy-back",
     notes: [
       "Early levels are easier: on level 1 monsters have 20% less life and deal 10% less damage, easing back to normal by the end of Act III. Act IV is unchanged; boss damage is unchanged everywhere.",
@@ -734,6 +828,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.0.1",
+    date: "2026-11-25",
     title: "Bigger stacks, levels that stay cleared, delete hero, bosses that chase",
     notes: [
       "Arrows 600 → 1,200 per quiver; Javelins 100 → 200, Throwing Axes 120 → 240, Throwing Knives 160 → 320. Existing stacks fill up next time you're in camp.",
@@ -746,6 +841,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "1.0",
+    date: "2026-11-25",
     title: "The Amazon and hero slots",
     notes: [
       "New class: the Amazon, with all 30 skills in 3 tabs (Bow & Crossbow, Passive & Magic, Javelin & Spear).",
@@ -758,6 +854,7 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "0.9.4",
+    date: "2026-11-25",
     title: "Life ring and tougher bosses",
     notes: [
       "Life and mana arcs under the hero's feet (HUD option C); the corner orbs are gone.",
@@ -768,11 +865,13 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "0.9.3",
+    date: "2026-11-25",
     title: "Harder monsters",
     notes: ["Monsters +30% life and +50% damage; bosses 1.9× life.", "The skill page offers only buttons 1–3."],
   },
   {
     version: "0.9.2",
+    date: "2026-11-25",
     title: "Fewer drops, three skill buttons",
     notes: [
       "Item drops halved again (about 4.2% of normal kills).",
@@ -783,26 +882,31 @@ export const PATCH_NOTES: PatchNote[] = [
   },
   {
     version: "0.9.1",
+    date: "2026-11-25",
     title: "Fewer drops, two-handed grip",
     notes: ["Item drops halved (same quality mix).", "Two-handed weapons are held with both hands, with chop and sweep swings."],
   },
   {
     version: "0.9",
+    date: "2026-11-25",
     title: "Every Barbarian skill",
     notes: ["All 30 Barbarian skills work (Whirlwind, Berserk, warcries and more).", "Skill buttons beside ⚔."],
   },
   {
     version: "0.8.3",
+    date: "2026-11-25",
     title: "Back up to Files",
     notes: ["📁 Back up to Files (iCloud Drive) and Restore from file.", "A reminder when the last file backup is over a day old."],
   },
   {
     version: "0.8.2",
+    date: "2026-11-25",
     title: "Compare cards scroll",
     notes: ["Item compare cards scroll by touch."],
   },
   {
     version: "0.8.1",
+    date: "2026-11-25",
     title: "Black screen fix",
     notes: ["Fixed a black screen after an update.", "A boot screen with repair and backup options if loading ever fails."],
   },

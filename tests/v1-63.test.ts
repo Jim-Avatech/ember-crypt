@@ -59,16 +59,16 @@ beforeEach(() => {
 });
 
 describe("v1.63 release", () => {
-  it("version 1.63, patch note on top in plain words, cache v100, save version unchanged (8)", () => {
-    expect(GAME_VERSION).toBe("1.63");
-    const n = PATCH_NOTES[0];
+  it("version 1.63 or newer, its patch note in plain words, cache v100 or newer, save version unchanged (8)", () => {
+    expect(Number(GAME_VERSION)).toBeGreaterThanOrEqual(1.63);
+    const n = PATCH_NOTES.find((x) => x.version === "1.63")!;
     expect(n.version).toBe("1.63");
     const t = n.notes.join(" ");
     expect(t).toMatch(/Season 2/);
     expect(t).toMatch(/Classic/);
     expect(t).toMatch(/Wizard, the Berserker or the Wildlance/);
     expect(t).toMatch(/saves are safe/i);
-    expect(swSrc).toMatch(/ember-crypt-shell-v100/);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{4}|[1-9]\d{2})/);
     expect(SAVE_VERSION).toBe(8);
     expect(SEASON).toBe(2);
   });
@@ -365,16 +365,16 @@ describe("service workers: Season 2 never touches /classic/, Classic never touch
     expect(urls).toEqual([`${S}assets/sfx-new.mp3`, `${S}classic/assets/sfx-c.mp3`]);
   });
   it("the Classic patch (applied to the v1.62 build) gives Classic its own caches and base path", async () => {
-    const v162 = swSrc.replace(/const SHELL = "ember-crypt-shell-v100";/, 'const SHELL = "ember-crypt-shell-v99";');
+    const v162 = swSrc.replace(/const SHELL = "ember-crypt-shell-v\d+";/, 'const SHELL = "ember-crypt-shell-v99";');
     // the v1.62 worker had no Season 2 rules: rebuild its activate line as it was
     const old = v162.replace(/for \(const k of await caches\.keys\(\)\) if \(mine\(k\) && !KEEP\.includes\(k\)\) await caches\.delete\(k\);/, "for (const k of await caches.keys()) if (!KEEP.includes(k)) await caches.delete(k);");
     const classic = patchClassicSw(old);
     expect(classic).toMatch(/ember-crypt-classic-shell-v(?:1|2)/);
     expect(classic).toMatch(/ember-crypt-classic-assets/);
     const sw = fakeSw(classic, `${S}classic/`);
-    for (const n of ["ember-crypt-shell-v100", "ember-crypt-assets", "ember-crypt-classic-shell-v0"]) sw.cacheOf(n);
+    for (const n of ["ember-crypt-shell-v101", "ember-crypt-assets", "ember-crypt-classic-shell-v0"]) sw.cacheOf(n);
     await sw.fire("activate", {});
-    expect([...sw.store.keys()].sort()).toEqual(["ember-crypt-assets", "ember-crypt-shell-v100"]);
+    expect([...sw.store.keys()].sort()).toEqual(["ember-crypt-assets", "ember-crypt-shell-v101"]);
     expect(patchClassicVite(viteSrc)).toMatch(/base: "\/ember-crypt\/classic\/"/);
   });
 });
@@ -396,8 +396,8 @@ describe("Classic back-button (Dec 7): \"Season 2 ›\" on Classic's hero select
     expect(patchClassicCss(classicCssSrc).match(/\.sp-s2btn \{([^}]*)\}/)![1]).toBe(s2Look);
     expect(() => patchClassicHeroes(h)).toThrow(); // applied once only
   });
-  it("Season 2 itself is unchanged: still v1.63, its own cache still v100", () => {
-    expect(GAME_VERSION).toBe("1.63");
-    expect(swSrc).toMatch(/ember-crypt-shell-v100/);
+  it("Season 2 itself keeps its own cache name (v1.63 was v100; v1.64 is v101)", () => {
+    expect(Number(GAME_VERSION)).toBeGreaterThanOrEqual(1.63);
+    expect(swSrc).toMatch(/ember-crypt-shell-v(?:\d{4}|[1-9]\d{2})/);
   });
 });

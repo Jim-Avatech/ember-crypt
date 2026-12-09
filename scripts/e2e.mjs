@@ -536,6 +536,8 @@ await wait(200);
 // ---------------------------------------------------------------- 11. settings: joystick + multi-touch
 await page.locator('.mbtn[data-tab="settings"]').tap();
 await wait(200);
+await page.locator('[data-act="su-tab"][data-t="sound"]').tap(); // v1.64: Settings is a tab rail; sound + touch controls live on Sound & Screen
+await wait(150);
 {
   // Test sound button: plays a chime through a running context
   const before = await ev(() => { const c = __ec.sfx["ctx"]; let n = 0; const o = c.createOscillator; c.createOscillator = function (...a) { n++; window.__osc = n; return o.apply(this, a); }; return 0; });
@@ -560,6 +562,7 @@ await touch("touchEnd", []);
 check("Settings toggle shows the joystick", joyOn);
 check("Multi-touch: move thumb + attack thumb together", multi);
 await page.locator('.mbtn[data-tab="settings"]').tap();
+await page.locator('[data-act="su-tab"][data-t="sound"]').tap();
 await page.locator('[data-key="showJoystick"]').tap();
 await page.locator(".pclose").tap();
 
@@ -976,10 +979,10 @@ await ev(() => __ec.ui.close());
 {
   await tap('.mbtn[data-tab="settings"]');
   await wait(200);
-  await tap('[data-act="tab"][data-tab="guide"].gbtn');
+  await tap('[data-act="tab"][data-tab="guide"]'); // v1.64: the Settings Item Guide button is gone; the Guide tab at the top stays
   await wait(200);
   const g0 = await ev(() => ({ tab: __ec.ui.openTab, cards: document.querySelectorAll(".gcard").length, bases: __ec.data.ITEM_BASES.length, names: [...document.querySelectorAll(".gcard b")].map((b) => b.textContent) }));
-  check("Settings opens the Item Guide, listing every item class from the game data", g0.tab === "guide" && g0.cards === g0.bases && ["Sword", "Axe", "Mace", "Great Sword", "Armor", "Helm", "Shield", "Gloves", "Boots", "Belt", "Ring", "Amulet"].every((n) => g0.names.includes(n)), JSON.stringify(g0));
+  check("The Guide tab opens the Item Guide, listing every item class from the game data", g0.tab === "guide" && g0.cards === g0.bases && ["Sword", "Axe", "Mace", "Great Sword", "Armor", "Helm", "Shield", "Gloves", "Boots", "Belt", "Ring", "Amulet"].every((n) => g0.names.includes(n)), JSON.stringify(g0));
   await page.screenshot({ path: `${outDir}/guide.png` });
   // scroll the list with a finger
   const gb = await page.locator(".gbody").boundingBox();
@@ -1008,6 +1011,8 @@ await ev(() => __ec.ui.close());
   await wait(700);
   await tap('.mbtn[data-tab="settings"]');
   await wait(200);
+  await tap('[data-act="su-tab"][data-t="saves"]');
+  await wait(150);
   const ls = await ev(() => document.getElementById("lastsaved")?.textContent ?? "");
   check("Settings shows the last-saved time", /\d:\d\d/.test(ls), `("${ls}")`);
   await page.screenshot({ path: `${outDir}/settings-save.png` });
@@ -1275,6 +1280,8 @@ await page.close();
   const bx = async (pg, sel) => { const b = await pg.locator(sel).first().boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
   await pA.locator('.mbtn[data-tab="settings"]').tap();
   await pA.waitForTimeout(200);
+  await pA.locator('[data-act="su-tab"][data-t="saves"]').tap();
+  await pA.waitForTimeout(150);
   await pA.locator('[data-act="exp-copy"]').tap();
   await pA.waitForTimeout(300);
   const code = await pA.evaluate(async () => { try { return await navigator.clipboard.readText(); } catch { return document.getElementById("expcode")?.value ?? ""; } });
@@ -1289,6 +1296,8 @@ await page.close();
   await pB.evaluate((c) => navigator.clipboard.writeText(c), code);
   await pB.locator('.mbtn[data-tab="settings"]').tap();
   await pB.waitForTimeout(200);
+  await pB.locator('[data-act="su-tab"][data-t="saves"]').tap();
+  await pB.waitForTimeout(150);
   await pB.locator('[data-act="imp-open"]').tap();
   await pB.waitForTimeout(150);
   await pB.locator('[data-act="imp-paste"]').tap();

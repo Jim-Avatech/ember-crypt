@@ -264,9 +264,9 @@ describe("the Supabase migration", () => {
 });
 
 describe("entries and the admin tab", () => {
-  it("✉ in the menu's tab row and a button in Settings, both open the form", () => {
+  it("✉ in the menu's tab row opens the form (v1.64: the duplicate button in Settings is gone)", () => {
     expect(uiSrc).toMatch(/data-act="report" aria-label="Report or feedback"/);
-    expect(uiSrc).toMatch(/✉ Report \/ Feedback/);
+    expect(uiSrc).not.toMatch(/✉ Report \/ Feedback/);
     expect(uiSrc).toMatch(/case "report":/);
     expect(mainSrc).toMatch(/report: fbSvc \? \(\) => openFeedback\("bug"\)/);
   });

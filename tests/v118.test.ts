@@ -25,7 +25,7 @@ class Mem {
   key(i: number) { return [...this.m.keys()][i] ?? null; }
 }
 const cssSrc: string = readFileSync("src/styles.css", "utf8");
-const N = (version: string): PatchNote => ({ version, title: `T${version}`, notes: [`note ${version}`] });
+const N = (version: string): PatchNote => ({ version, date: "2026-11-30", title: `T${version}`, notes: [`note ${version}`] });
 const ALL = ["1.18", "1.17", "1.16", "1.15", "1.14", "1.13", "1.12", "1.11", "1.10", "1.9.2"].map(N);
 
 describe("v1.18 release", () => {

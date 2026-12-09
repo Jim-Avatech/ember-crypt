@@ -18,6 +18,7 @@ import { ACTS, ARTIFACTS, LEVELS_PER_ACT, SANCTUM_FLOOR, actDef, actOf, firstFlo
 import { MONSTERS } from "./data/monsters";
 import { SPELL_ELEM, SORC_IDS, casterSpellDmg } from "./data/sorc";
 import { SPELL_K, type SorcHost, masteryPct, spellDamageText } from "./spells";
+import { gAcc, gDanger, gFrame, gPatchBar, gStepper, gToggle } from "./gameui";
 import { ELEM_ICON, ELEM_WORD, RAGE_ICON, modsInUnlockOrder, modNext, modNow, skillNext, skillNow } from "./data/wizardPanel";
 
 const artUrl = new Map<string, string>();
@@ -41,6 +42,41 @@ export type PanelTab = "char" | "inv" | "skills" | "arts" | "guide" | "settings"
 
 const $ = <T extends HTMLElement = HTMLElement>(root: ParentNode, sel: string) => root.querySelector(sel) as T;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+
+type SuTab = "game" | "sound" | "saves" | "season" | "stats" | "about" | "danger";
+const SU_TABS: [SuTab, string, string][] = [
+  ["game", "⚔", "Game"],
+  ["sound", "🔊", "Sound & Screen"],
+  ["saves", "📁", "Saves"],
+  ["season", "👥", "Heroes & Season"],
+  ["stats", "📊", "Play Stats"],
+  ["about", "📜", "About"],
+  ["danger", "☠", "Danger Zone"],
+];
+/** How to play (Season 2: Wizard, Berserker, Wildlance), split into short topics */
+const HOW_TO: [string, string, string[]][] = [
+  ["move", "Moving & fighting", [
+    "Left side: put your thumb down anywhere and drag to move. Lift to stop.",
+    "Right side: tap or hold ⚔ to attack. The three small buttons use skills you learn: in Skills, pick a skill and tap 1–3 to put it on a button. ⌂ Town (top right) takes you back to camp.",
+    "Kill monsters for experience. Each level gives 1 skill point and 5 stat points.",
+  ]],
+  ["class", "Your class & skills", [
+    "Wizard: no mana. Basic spells build Arcane on each hit; Combat spells spend 50 Arcane. Berserker: Basic attacks build Fury on each hit; Combat skills spend 40 Fury. Wildlance: spear hits and throws build Surge; Combat skills spend 40 Surge. Tap the gem on the Surge bar to imbue your skills with fire, lightning or frost (poison joins at level 18).",
+    "Skills come in four tiers: Basic from level 1, Combat from level 6, Utility from level 12 and Ultimate from level 18. Each skill has three modifiers that open 6, 12 and 18 levels after it. Pick the modifier you like in the skill's page and put points in it.",
+    "+Basic, +Combat, +Utility and +Ultimate Skills on gear raise your skills of that tier.",
+  ]],
+  ["loot", "Loot & gear", [
+    "Tap an item's name on the ground to pick it up. In the Bag, drag items around the grid or onto a slot to equip. Brann the Runesmith (northwest of the campfire) adds a random affix to an item you tap, for gold, up to 4 affixes. A Berserker can put a one-handed weapon in the off-hand to dual wield; a Wizard can't: the Wizard's off-hand takes a shield or an orb. A two-handed weapon takes both hands.",
+  ]],
+  ["crypt", "The crypt & waypoints", [
+    "Kill the boss to open the stairs to the next level; the pale ↩ stairs by the entrance take you back up, to the spot you came down by. Each act has 20 levels; the 20th holds the act's final boss, who drops an artifact ✧ and opens the way to the next act. In camp, sell loot to Hilde and buy potions. The waypoint ✦ in camp takes you to any waypoint level you’ve reached: level 1 and every 5th level of each act, and every 5 floors of the Endless Tower (once it is open). Only those levels have a waypoint stone, so that’s where your progress is kept. Your best tower floor is saved with your hero, so you can return to a tower waypoint after a later visit.",
+  ]],
+  ["res", "Resists & town", [
+    "Some monsters hit with fire, cold, lightning or poison. Resist gear cuts that damage (up to 75%). Cold slows you, poison hurts over time.",
+    "Tap ⌂ Town (top right) any time in the crypt to return to camp. Stand still for a moment; monsters can’t interrupt it, walking cancels it. A blue portal ◎ in camp takes you back to the exact spot. Items never need identifying.",
+  ]],
+];
+
 
 /** Paper-doll layout in doll units: [x, y] of each slot's top-left; sizes come from EQUIP_SIZE. */
 const DOLL: Record<EquipSlot, [number, number, number, number]> = {
@@ -120,6 +156,9 @@ export interface UiHooks {
   newGame(): void;
   /** v1.0: open the hero select (change hero / new hero) */
   heroes(): void;
+  /** v1.63: open Classic (Season 1), and how many Classic-only heroes this device has (Settings → Heroes & Season) */
+  classic?(): void;
+  classicHeroes?(): number;
   click(): void;
   /** plays a chime (inside the tap) and returns the audio state */
   testSound(): string;
@@ -161,7 +200,6 @@ export class Ui {
   private sel: Sel | null = null;
   private lastHud = "";
   private toastT = 0;
-  private confirmReset = false;
   private openedAt = 0;
   private guideSec: GuideSec = "classes";
   private saveMsg = "";
@@ -542,7 +580,8 @@ export class Ui {
     this.viewAlt = false;
     if (tab === "shop") this.game().ensureVendorStock();
     this.openTab = tab;
-    this.confirmReset = false;
+    this.suConfirm = "";
+    this.suPatch = PATCH_NOTES[0].version; // Settings → About always opens with the newest patch note expanded
     this.sel = null;
     this.input.reset();
     this.input.enabled = false; // the game ignores touches while a panel is open
@@ -635,6 +674,8 @@ export class Ui {
     else if (tab === "arts") body = this.artsHtml();
     else if (tab === "guide") body = guideHtml(this.guideSec);
     else body = this.settingsHtml();
+    // Settings keeps its scroll position when a switch is tapped (the panel is redrawn on every tap)
+    const keep = tab === "settings" ? [...this.panel.querySelectorAll<HTMLElement>(".pbody-settings, #gu-pane")].map((e) => e.scrollTop) : null;
     this.panel.innerHTML = `
       <div class="pbox">
         <div class="ptabs">
@@ -642,11 +683,15 @@ export class Ui {
           ${this.hooks.report ? `<button class="prep" data-act="report" aria-label="Report or feedback" title="Report / Feedback">✉</button>` : ""}
           <button class="pclose" data-act="close" aria-label="Close">✕</button>
         </div>
-        <div class="pbody pbody-${tab}">${body}</div>
+        <div class="pbody pbody-${tab}${tab === "settings" ? " sui" : ""}">${body}</div>
         ${this.sheetHtml()}
         ${tab === "craft" ? this.craftOverlayHtml() : ""}
       </div>`;
     this.panel.querySelectorAll<HTMLElement>(".ccard").forEach((c) => Ui.markMore(c));
+    if (keep) {
+      const now = [...this.panel.querySelectorAll<HTMLElement>(".pbody-settings, #gu-pane")];
+      if (keep.length === now.length) now.forEach((e, i) => (e.scrollTop = keep[i]));
+    }
   }
 
   /** v0.8.2: show the "▾ more" fade on a compare card while there's more to scroll to. */
@@ -773,7 +818,8 @@ export class Ui {
         this.sel = null;
         this.craftAt = null;
         this.craftNew = null;
-        this.confirmReset = false;
+        this.suConfirm = "";
+        this.suPatch = PATCH_NOTES[0].version; // Settings → About always opens with the newest patch note expanded
         break;
       case "shop-tab":
         this.shopTab = Number(el.dataset.tabn) === 1 ? 1 : 0;
@@ -932,22 +978,54 @@ export class Ui {
         this.hooks.settingsChanged();
         break;
       }
-      case "notes":
-        this.panel.querySelector("#patchnotes")?.scrollIntoView({ block: "start", behavior: "smooth" });
+      case "su-tab":
+        this.suTab = el.dataset.t as SuTab;
+        this.suConfirm = "";
+        if (this.suTab === "about") this.suPatch = PATCH_NOTES[0].version; // newest note expanded every time About opens
+        this.mxMode = this.mxMode === "delete" ? "" : this.mxMode;
+        break;
+      case "su-acc": {
+        const k = el.dataset.k!;
+        if (!this.suAcc.delete(k)) this.suAcc.add(k);
+        break;
+      }
+      case "su-pn": {
+        const v = (el.dataset.k ?? "").replace(/^pn-/, "");
+        this.suPatch = this.suPatch === v ? "" : v;
+        break;
+      }
+      case "su-ask":
+        this.suConfirm = el.dataset.k!;
+        break;
+      case "su-no":
+        this.suConfirm = "";
+        break;
+      case "su-ok": {
+        const k = this.suConfirm;
+        this.suConfirm = "";
+        if (k === "reset") {
+          this.close();
+          this.hooks.newGame();
+          return;
+        }
+        if (k === "repair") {
+          this.suRepair();
+          return;
+        }
+        if (k === "clear") this.hooks.stats?.clear();
+        break;
+      }
+      case "hpset":
+        this.settings.autoHpAt = Math.max(5, Math.min(50, Number(el.dataset.v)));
+        this.hooks.settingsChanged();
+        break;
+      case "classic":
+        this.hooks.classic?.();
         return;
       case "heroes":
         this.close();
         this.hooks.heroes();
         return;
-      case "reset":
-        if (!this.confirmReset) this.confirmReset = true;
-        else {
-          this.confirmReset = false;
-          this.close();
-          this.hooks.newGame();
-          return;
-        }
-        break;
     }
     if (this.openTab) this.renderPanel();
   }
@@ -2110,105 +2188,173 @@ export class Ui {
       </div>`;
   }
 
-  // ------------------------------------------------------------ settings
-  private settingsHtml() {
-    const t = (key: keyof Settings, label: string, note: string) => `
-      <button class="toggle ${this.settings[key] ? "on" : ""}" data-act="toggle" data-key="${key}" role="switch" aria-checked="${this.settings[key]}">
-        <span class="tl">${label}<small>${note}</small></span><span class="sw"><i></i></span>
-      </button>`;
+  // ------------------------------------------------------------ settings (v1.64: left rail of categories, game-UI kit in gameui.ts)
+  private suTab: SuTab = "game";
+  private suAcc = new Set<string>();
+  /** the one open patch-note bar (version): the newest by default, "" = all collapsed (set again every time About opens) */
+  private suPatch = PATCH_NOTES[0].version;
+  private suConfirm = "";
+
+  /** the whole Settings tab: a left rail of categories (like the shop's) and one pane */
+  private settingsHtml(): string {
+    return `<nav class="gu-rail" role="tablist" aria-label="Settings">${SU_TABS.map(
+      ([k, ic, n]) => `<button class="gu-rt ${k === this.suTab ? "on" : ""} ${k === "danger" ? "danger" : ""}" role="tab" aria-selected="${k === this.suTab}" data-act="su-tab" data-t="${k}"><i>${ic}</i><span>${n}</span></button>`,
+    ).join("")}</nav>
+    <div class="gu-pane" id="gu-pane">${this.suPane(this.suTab)}</div>`;
+  }
+
+  private suPane(t: SuTab): string {
+    switch (t) {
+      case "game": return this.suGame();
+      case "sound": return this.suSound();
+      case "saves": return this.suSaves();
+      case "season": return this.suSeason();
+      case "stats": return this.suStats();
+      case "about": return this.suAbout();
+      default: return this.suDanger();
+    }
+  }
+
+  private suGame(): string {
+    const s = this.settings;
+    const g = this.game();
+    const pot =
+      gToggle("Auto health potion", `Drinks one at or below ${s.autoHpAt}% life`, s.autoHp, "toggle", "autoHp") +
+      gStepper("Drink at", s.autoHpAt, 5, 50, 5, { actStep: "hpat", actSet: "hpset", off: !s.autoHp }) +
+      (g.hasResourceBar() ? "" : gToggle("Auto mana potion", "Out of mana: hold a skill 0.3 s, or press it twice within 1.5 s", s.autoMp, "toggle", "autoMp"));
+    const town = g.inTown ? "" : gFrame("Town", `<button class="gbtn town" data-act="recall">⌂ Return to Town</button>`, { icon: "⌂" });
+    return gFrame("Potions", pot, { icon: "⚗" }) + town;
+  }
+
+  private suSound(): string {
+    const s = this.settings;
+    const snd = gToggle("Sound", "Sound effects", s.sound, "toggle", "sound") +
+      `<div class="gu-row gu-test"><button class="gbtn" data-act="testsnd">🔊 Test sound</button><small id="sndstate">${this.soundText(this.hooks.soundState())}</small></div>`;
+    const scr = gToggle("Screen shake", "Shake on big hits", s.shake, "toggle", "shake") + gToggle("Item labels", "Show item names on the ground", s.labels, "toggle", "labels");
+    const ctl = gToggle("Show joystick", "Draw the movement stick where your thumb lands", s.showJoystick, "toggle", "showJoystick") +
+      `<p class="gu-help">Left side: put a thumb down anywhere and drag to move. Right side: tap or hold ⚔ to attack; the three small buttons are your skills.</p>`;
+    return gFrame("Sound", snd, { icon: "🔊" }) + gFrame("Screen", scr, { icon: "◈" }) + gFrame("Touch controls", ctl, { icon: "☝", cls: "span2" });
+  }
+
+  private suSaves(): string {
     const sv = this.hooks.save;
     const last = sv.lastSaved();
-    const baks = sv.backups();
     const fileAt = sv.lastFileBackup();
-    let saveBox = `
-      <div class="savebox">
-        <b>Your save</b>
-        <div class="saved-at">${sv.canSave() ? `Last saved <span id="lastsaved">${last ? new Date(last).toLocaleTimeString() : "not yet"}</span>` : `<span class="bad">Saving paused: this device has a save from a newer version. Reload to update.</span>`}</div>
-        <div class="srow2 filebak">
-          <button class="gbtn hot" data-act="exp-share">📁 Back up to Files</button>
-          <label class="gbtn filebtn">Restore from file<input type="file" id="impfile"/></label>
-        </div>
-        <div class="saved-at" id="filebak-at">Last file backup: ${fileAt ? new Date(fileAt).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "never"}${fileAt && Date.now() - fileAt > 864e5 ? ` <span class="bad">· over a day ago</span>` : ""}</div>
-        <div class="srow2">
-          <button class="gbtn dim" data-act="exp-copy">Copy save code</button>
-          <button class="gbtn dim" data-act="imp-open">Paste a code…</button>
-        </div>`;
-    if (this.saveMsg) saveBox += `<div class="savemsg">${esc(this.saveMsg)}</div>`;
-    if (this.exportShown) saveBox += `<textarea id="expcode" class="codebox" readonly rows="3">${esc(this.exportShown)}</textarea>`;
+    const baks = sv.backups();
+    const when = (t: number) => new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    let main = `<div class="gu-line">${sv.canSave() ? `Last saved <b id="lastsaved">${last ? new Date(last).toLocaleTimeString() : "not yet"}</b>` : `<span class="bad">Saving paused: this device has a save from a newer version. Reload to update.</span>`}</div>
+      <div class="gu-btns"><button class="gbtn hot" data-act="exp-share">📁 Back up to Files</button><label class="gbtn filebtn">Restore from file<input type="file" id="impfile"/></label></div>
+      <div class="gu-line" id="filebak-at">Last file backup: <b>${fileAt ? when(fileAt) : "never"}</b>${fileAt && Date.now() - fileAt > 864e5 ? ` <span class="bad">· over a day ago</span>` : ""}</div>`;
+    let more = `<div class="gu-btns"><button class="gbtn dim" data-act="exp-copy">Copy save code</button><button class="gbtn dim" data-act="imp-open">Paste a code…</button></div>`;
+    if (this.saveMsg) more += `<div class="savemsg">${esc(this.saveMsg)}</div>`;
+    if (this.exportShown) more += `<textarea id="expcode" class="codebox" readonly rows="3">${esc(this.exportShown)}</textarea>`;
     if (this.importOpen) {
       const pend = this.importPending;
-      saveBox += pend
+      more += pend
         ? `<div class="savemsg">Replace your level ${this.game().player.level} hero with this level ${pend.player.level} hero (${pend.player.gold} gold, deepest ${whereLabel(pend.maxFloor)})? Your current hero goes into the backups.</div>
-           <div class="srow2"><button class="gbtn" data-act="imp-yes">Replace</button><button class="gbtn dim" data-act="imp-no">Cancel</button></div>`
+           <div class="gu-btns"><button class="gbtn" data-act="imp-yes">Replace</button><button class="gbtn dim" data-act="imp-no">Cancel</button></div>`
         : `<textarea id="impcode" class="codebox" rows="3" placeholder="Paste a save code here">${esc(this.importText)}</textarea>
-           <div class="srow2"><button class="gbtn" data-act="imp-paste">Paste</button><button class="gbtn" data-act="imp-go">Load this code</button></div>`;
+           <div class="gu-btns"><button class="gbtn" data-act="imp-paste">Paste</button><button class="gbtn" data-act="imp-go">Load this code</button></div>`;
     }
-    if (baks.length)
-      saveBox += `<div class="baks">Backups: ${baks
-        .map((b) => `<button class="gbtn dim bak" data-act="bak" data-key="${b.key}">Lv ${b.level} · ${b.savedAt ? new Date(b.savedAt).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "?"}</button>`)
-        .join("")}</div>`;
+    if (baks.length) more += `<div class="gu-baks"><span>Backups on this device</span>${baks.map((b) => `<button class="gbtn dim bak" data-act="bak" data-key="${b.key}">Lv ${b.level} · ${b.savedAt ? when(b.savedAt) : "?"}</button>`).join("")}</div>`;
+    const why = gAcc("why-backup", "Why back up?", this.suAcc.has("why-backup"), `<p class="gu-help">Your hero saves on this device after every change and when you leave the app. On iPhone, add the game to your Home Screen so Safari doesn’t clear it, and tap Back up to Files now and then (Save to Files → iCloud Drive) so your hero survives a lost or reset phone.</p>`);
+    let out = gFrame("Your hero's save", main + why, { icon: "📁" }) + gFrame("Codes & backups", more, { icon: "⌗" });
     const cl = sv.cloud;
     if (cl) {
-      saveBox += `<div class="cloudbox"><b>☁ Cloud save</b>`;
+      let c = "";
       if (cl.signedIn())
-        saveBox += `<div class="saved-at">Signed in as ${esc(cl.email())} · <span id="cloudstat">${esc(cl.status())}</span></div>
-          <div class="srow2"><button class="gbtn" data-act="cloud-sync">Sync now</button><button class="gbtn dim" data-act="cloud-out">Sign out</button></div>`;
+        c += `<div class="gu-line">Signed in as ${esc(cl.email())} · <span id="cloudstat">${esc(cl.status())}</span></div><div class="gu-btns"><button class="gbtn" data-act="cloud-sync">Sync now</button><button class="gbtn dim" data-act="cloud-out">Sign out</button></div>`;
       else if (this.cloudStep === "code")
-        saveBox += `<div class="saved-at">We emailed a 6-digit code to ${esc(this.cloudEmail)}.</div>
-          <div class="srow2"><input id="cloud-code" class="codebox" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="123456"/><button class="gbtn" data-act="cloud-verify">Sign in</button><button class="gbtn dim" data-act="cloud-back">Back</button></div>`;
+        c += `<div class="gu-line">We emailed a 6-digit code to ${esc(this.cloudEmail)}.</div><div class="gu-btns"><input id="cloud-code" class="codebox" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="123456"/><button class="gbtn" data-act="cloud-verify">Sign in</button><button class="gbtn dim" data-act="cloud-back">Back</button></div>`;
       else
-        saveBox += `<div class="saved-at">Sign in with your email to keep your hero in sync across devices.</div>
-          <div class="srow2"><input id="cloud-email" class="codebox" type="email" autocomplete="email" placeholder="you@example.com" value="${esc(this.cloudEmail)}"/><button class="gbtn" data-act="cloud-send">Email me a code</button></div>`;
-      if (this.cloudMsg) saveBox += `<div class="savemsg">${esc(this.cloudMsg)}</div>`;
-      saveBox += `</div>`;
+        c += `<div class="gu-line">Sign in with your email to keep your hero in sync across devices.</div><div class="gu-btns"><input id="cloud-email" class="codebox" type="email" autocomplete="email" placeholder="you@example.com" value="${esc(this.cloudEmail)}"/><button class="gbtn" data-act="cloud-send">Email me a code</button></div>`;
+      if (this.cloudMsg) c += `<div class="savemsg">${esc(this.cloudMsg)}</div>`;
+      out += gFrame("Cloud save", c, { icon: "☁", cls: "span2" });
     }
-    saveBox += `<small class="savenote">Saves on this device after every change and when you leave the app. On iPhone, add the game to your Home Screen so Safari doesn&rsquo;t clear it, and tap 📁 Back up to Files now and then (Save to Files → iCloud Drive) so your hero survives a lost or reset phone.</small></div>`;
+    return out;
+  }
+
+  private suSeason(): string {
+    const n = this.hooks.classicHeroes?.() ?? 0;
+    const g = this.game();
+    const p = g.player;
+    const cur = `<div class="gu-hero"><b>${esc(p.name)}</b><span>Level ${p.level} ${CLASS_NAME[p.cls]} · ${floorLabel(g.floor)}</span></div>
+      <div class="gu-btns"><button class="gbtn hot" data-act="heroes">👥 Change hero / New hero</button></div>`;
+    const seas = `<div class="gu-season"><span class="gu-pill">Season 2</span><span>Wizard · Berserker · Wildlance</span></div>
+      <p class="gu-help">Season 2 heroes and the stash chest are kept apart from Classic. ${n ? `Your ${n} Barbarian, Amazon or Sorceress hero${n === 1 ? " is" : "es are"} in Classic.` : "The stash chest in camp is shared by all your Season 2 heroes."}</p>
+      <div class="gu-btns"><button class="gbtn sp-classicbtn" data-act="classic">Classic <small>Season 1 ›</small></button></div>`;
+    return gFrame("Current hero", cur, { icon: "♞" }) + gFrame("Season", seas, { icon: "✦" });
+  }
+
+  private suStats(): string {
     const st = this.hooks.stats;
-    const statsBox = st
-      ? `<div class="statsbox"><b>📊 Play stats</b>
-          <button class="toggle ${st.enabled() ? "on" : ""}" data-act="stats-toggle" role="switch" aria-checked="${st.enabled()}">
-            <span class="tl">Share my play stats<small>${st.enabled() ? "On: shared with the developer under your nickname" : "Off: nothing is recorded or sent"}</small></span><span class="sw"><i></i></span>
-          </button>
-          <div class="saved-at">Part of playing: the game records how you play (time played, floors, deaths, kills, crafts, gold, your gear and skills) and shares it with the developer under a nickname, so the game can be balanced. No email, name or location. Turn it off any time; that also wipes what was stored here.</div>
-          ${st.enabled() ? `<div class="saved-at" id="statsinfo">${esc(st.info())}</div><div class="srow2"><button class="gbtn dim" data-act="stats-clear">Clear stored stats</button></div>` : ""}
-          ${st.share ? this.shareHtml(st.share) : `<div class="mxbox"><b>Nickname and dashboard</b><div class="srow2"><button class="gbtn hot" data-act="mx-dash">📊 Dashboard</button></div></div>`}
-        </div>`
-      : "";
-    return `
-      <div class="set-col">
-        ${this.game().inTown ? "" : `<button class="gbtn town" data-act="recall">⌂ Return to Town</button>`}
-        <div class="srow2"><button class="gbtn guide" data-act="tab" data-tab="guide">📖 Item Guide</button><button class="gbtn arts" data-act="tab" data-tab="arts">✧ Artifacts ${this.game().player.artifacts.length}/${ARTIFACTS.length}</button></div>
-        ${this.hooks.report ? `<button class="gbtn" data-act="report">✉ Report / Feedback</button>` : ""}
-        <button class="gbtn hot" data-act="mx-dash">📊 Dashboard</button>
-        ${t("autoHp", "Auto health potion", `Drinks one when life is at or below ${this.settings.autoHpAt}%`)}
-        ${this.settings.autoHp ? `<div class="stepper"><span>Auto health at</span><button class="gbtn" data-act="hpat" data-d="-5" aria-label="Lower">−</button><b>${this.settings.autoHpAt}%</b><button class="gbtn" data-act="hpat" data-d="5" aria-label="Higher">+</button></div>` : ""}
-        ${this.game().hasResourceBar() ? "" : t("autoMp", "Auto mana potion", "Out of mana: keep holding a skill for 0.3 s, or press it again within 1.5 s, to drink one")}
-        ${t("showJoystick", "Show joystick", "Debug: draw the movement stick where your thumb lands")}
-        ${t("sound", "Sound", "Sound effects")}
-        <div class="sndrow"><button class="gbtn" data-act="testsnd">🔊 Test sound</button><small id="sndstate">${this.soundText(this.hooks.soundState())}</small></div>
-        ${t("shake", "Screen shake", "Shake on big hits")}
-        ${t("labels", "Item labels", "Show item names on the ground")}
-        <button class="gbtn hot" data-act="heroes">👥 Change hero / New hero</button>
-        <button class="gbtn dim" data-act="notes">📜 Patch notes · v${GAME_VERSION}</button>
-        <button class="gbtn danger" data-act="reset">${this.confirmReset ? "Tap again to start this hero over (old hero goes to backups)" : "Start this hero over"}</button>
-      </div>
-      <div class="set-col help">
-        ${saveBox}
-        ${statsBox}
-        <div class="notesbox" id="patchnotes">
-          <b>📜 Patch notes</b>
-          ${PATCH_NOTES.map((r) => `<div class="pnote"><div class="pnv">v${r.version} <span>${esc(r.title)}</span></div><ul>${r.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></div>`).join("")}
-        </div>
-        <b>How to play</b>
-        <p>Left side: put your thumb down anywhere and drag to move. Lift to stop.</p>
-        <p>Right side: tap or hold ⚔ to attack. The three small buttons use skills you learn: in Skills, pick a skill and tap 1–3 to put it on a button. ⌂ Town (top right) takes you back to camp.</p>
-        <p>Kill monsters for experience. Each level gives 1 skill point and 5 stat points.</p>
-        <p>Tap an item's name on the ground to pick it up. In the Bag, drag items around the grid or onto a slot to equip. Brann the Runesmith (northwest of the campfire) adds a random affix to an item you tap, for gold, up to 4 affixes. A Barbarian can put a one-handed weapon in the off-hand to dual wield; an Amazon, Sorceress or Wizard can't (like Diablo II): the Amazon's off-hand takes a shield, or a quiver with a bow; the Sorceress's and the Wizard's a shield or an orb.</p>
-        <p>Kill the boss to open the stairs to the next level; the pale ↩ stairs by the entrance take you back up, to the spot you came down by. Each act has 20 levels; the 20th holds the act's final boss, who drops an artifact ✧ and opens the way to the next act. In camp, sell loot to Hilde and buy potions. The waypoint ✦ in camp takes you to any waypoint level you’ve reached: level 1 and every 5th level of each act, and every 5 floors of the Endless Tower (once it is open). Only those levels have a waypoint stone, so that’s where your progress is kept. Your best tower floor is saved with your hero, so you can return to a tower waypoint after a later visit.</p>
-        <p>Some monsters hit with fire, cold, lightning or poison. Resist gear cuts that damage (up to 75%). Cold slows you, poison hurts over time.</p>
-        <p>Tap ⌂ Town (top right) any time in the crypt to return to camp. Stand still for a moment; monsters can’t interrupt it, walking cancels it. A blue portal ◎ in camp takes you back to the exact spot. Items never need identifying.</p>
-        <p class="ver">Ember Crypt v${GAME_VERSION} · all art made in code for this game</p>
-      </div>`;
+    let s = "";
+    if (st) {
+      s += gToggle("Share my play stats", st.enabled() ? "On: shared with the developer under your nickname" : "Off: nothing is recorded or sent", st.enabled(), "stats-toggle");
+      if (st.enabled()) s += `<div class="gu-line" id="statsinfo">${esc(st.info())}</div>`;
+      s += gAcc("what-shared", "What is shared?", this.suAcc.has("what-shared"), `<p class="gu-help">Part of playing: the game records how you play (time played, floors, deaths, kills, crafts, gold, your gear and skills) and shares it with the developer under a nickname, so the game can be balanced. No email, name or location. Turn it off any time; that also wipes what was stored here.</p>`);
+    }
+    const nick = st?.share ? this.suNick(st.share) : `<div class="gu-line">Open the player stats dashboard.</div><div class="gu-btns"><button class="gbtn hot" data-act="mx-dash">📊 Dashboard</button></div>`;
+    return (st ? gFrame("Play stats", s, { icon: "📊" }) : "") + gFrame("Nickname & dashboard", nick, { icon: "✎" });
+  }
+
+  /** nickname + dashboard (the delete lives in the Danger Zone) */
+  private suNick(sh: NonNullable<NonNullable<UiHooks["stats"]>["share"]>): string {
+    const s = sh.state();
+    const busy = this.mxBusy ? " disabled" : "";
+    let h = "";
+    if (this.mxMode === "nick")
+      h += `<div class="gu-line">${s.joined ? "Pick a new nickname." : "Your stats are shared under a nickname."} 2 to 20 letters, numbers, spaces or . _ -</div>
+        <div class="gu-btns mxform"><input id="mx-nick" class="codebox" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="20" placeholder="Nickname" aria-label="Nickname" value="${esc(s.joined ? s.nickname : "")}"/></div>
+        <div class="gu-btns"><button class="gbtn" data-act="mx-save"${busy}>Save nickname</button><button class="gbtn dim" data-act="mx-cancel"${busy}>Cancel</button></div>`;
+    else
+      h += `<div class="gu-line">${s.joined ? `Nickname: <b>${esc(s.nickname)}</b>` : "No nickname yet. Stats wait on this device until you choose one."}</div>
+        <div class="gu-btns"><button class="gbtn${s.joined ? " dim" : ""}" data-act="mx-open">${s.joined ? "Change nickname" : "Choose a nickname"}</button><button class="gbtn hot" data-act="mx-dash">📊 Dashboard</button></div>`;
+    if (this.mxMsg) h += `<div class="savemsg">${esc(this.mxMsg)}</div>`;
+    return h;
+  }
+
+  private suAbout(): string {
+    const ver = gFrame(`Ember Crypt v${GAME_VERSION}`, `<div class="gu-line">Season 2 · all art made in code for this game.</div>`, { icon: "✦" });
+    // James (Dec 8): the full running list, every version as its own bar, all collapsed until tapped; one bar open at a time
+    const notes = PATCH_NOTES.map((r) =>
+      gPatchBar(r.version, r.date ?? "", this.suPatch === r.version, () => `<div class="gu-pnt">${esc(r.title)}</div><ul class="gu-ul">${r.notes.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`),
+    ).join("");
+    const how = HOW_TO.map(([k, t, body]) => gAcc(`htp-${k}`, t, this.suAcc.has(`htp-${k}`), body.map((x) => `<p class="gu-help">${x}</p>`).join(""))).join("");
+    // the notes sit in the right column from the top, so the open newest note is on screen the moment About opens
+    return `<div class="gu-col">${ver}${gFrame("How to play", how, { icon: "❓" })}</div>` + gFrame(`Patch notes · ${PATCH_NOTES.length} versions`, notes, { icon: "📜", cls: "gu-notes" });
+  }
+
+  private suDanger(): string {
+    const st = this.hooks.stats;
+    const c = this.suConfirm;
+    const rows =
+      gDanger("reset", "Start this hero over", "Your level, gear and skills are wiped. The old hero goes into Backups (Saves).", "Start over…", c === "reset", "Yes, start over") +
+      gDanger("repair", "Repair & reload", "Clears this app's cached game files and reloads. Your saves are not touched.", "Repair…", c === "repair", "Yes, repair and reload");
+    let data = "";
+    if (st) {
+      const sh = st.share?.state();
+      if (st.enabled()) data += gDanger("clear", "Clear stored stats", "Deletes the play stats waiting on this device. Nothing already sent is touched.", "Clear…", c === "clear", "Yes, clear them");
+      if (sh?.joined) {
+        data += this.mxMode === "delete"
+          ? `<div class="gu-confirm" role="alertdialog"><b>Delete my shared data?</b><p>Deletes everything shared under <b>${esc(sh.nickname)}</b> from the stats server and stops sharing. Your hero and saves on this device are not touched.</p><div class="gu-btns"><button class="gu-dbtn hot" data-act="mx-del"${this.mxBusy ? " disabled" : ""}>Yes, delete and stop</button><button class="gbtn dim" data-act="mx-cancel"${this.mxBusy ? " disabled" : ""}>Keep sharing</button></div></div>`
+          : `<div class="gu-row gu-drow"><span class="gu-tl">Delete my shared data<small>Removes everything shared under ${esc(sh.nickname)} and turns sharing off.</small></span><button class="gu-dbtn" data-act="mx-del">Delete…</button></div>`;
+      }
+    }
+    return gFrame("This hero & this app", rows, { icon: "☠", cls: "danger" }) + (data ? gFrame("Your stats data", data, { icon: "☠", cls: "danger" }) : "");
+  }
+
+  /** the boot screen's Repair & reload, for the Danger Zone: Season 2's own worker and caches only (never Classic's) */
+  private suRepair() {
+    const go = () => location.replace(location.pathname + "?r=" + Date.now());
+    const p: Promise<unknown>[] = [];
+    try {
+      if (navigator.serviceWorker) p.push(navigator.serviceWorker.getRegistrations().then((rs) => Promise.all(rs.filter((r) => !/\/classic\/$/.test(r.scope)).map((r) => r.unregister()))));
+    } catch { /* no worker */ }
+    try {
+      if (window.caches) p.push(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.indexOf("ember-crypt-classic-") !== 0).map((k) => caches.delete(k)))));
+    } catch { /* no cache API */ }
+    void Promise.all(p).then(go, go);
   }
 
   /** Update the "Last saved" time without redrawing the panel. */
@@ -2306,24 +2452,6 @@ export class Ui {
   private mxMode: "" | "nick" | "delete" = "";
   private mxMsg = "";
   private mxBusy = false;
-  private shareHtml(sh: NonNullable<NonNullable<UiHooks["stats"]>["share"]>): string {
-    const s = sh.state();
-    const busy = this.mxBusy ? " disabled" : "";
-    let h = `<div class="mxbox"><b>Nickname and dashboard</b>`;
-    if (this.mxMode === "nick") {
-      h += `<div class="saved-at">${s.joined ? "Pick a new nickname." : "Your stats are shared under a nickname."} 2 to 20 letters, numbers, spaces or . _ -</div>
-        <div class="srow2 mxform"><input id="mx-nick" class="codebox" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="20" placeholder="Nickname" aria-label="Nickname" value="${esc(s.joined ? s.nickname : "")}"/></div>
-        <div class="srow2"><button class="gbtn" data-act="mx-save"${busy}>Save nickname</button><button class="gbtn dim" data-act="mx-cancel"${busy}>Cancel</button></div>`;
-    } else if (this.mxMode === "delete") {
-      h += `<div class="saved-at">Delete everything shared under <b>${esc(s.nickname)}</b> and stop sharing? Your hero and the saves on this device are not touched.</div>
-        <div class="srow2"><button class="gbtn danger" data-act="mx-del"${busy}>Yes, delete and stop</button><button class="gbtn dim" data-act="mx-cancel"${busy}>Cancel</button></div>`;
-    } else {
-      h += `<div class="saved-at">${s.joined ? `Nickname: <b>${esc(s.nickname)}</b>` : "No nickname yet. Stats wait on this device until you choose one."}</div>
-        <div class="srow2"><button class="gbtn${s.joined ? " dim" : ""}" data-act="mx-open">${s.joined ? "Change nickname" : "Choose a nickname"}</button>${s.joined ? `<button class="gbtn dim" data-act="mx-del">Delete my shared data</button>` : ""}<button class="gbtn hot" data-act="mx-dash">📊 Dashboard</button></div>`;
-    }
-    if (this.mxMsg) h += `<div class="savemsg">${esc(this.mxMsg)}</div>`;
-    return h + `</div>`;
-  }
   private async shareAction(act: string, el: HTMLElement) {
     void el;
     if (act === "mx-dash") {

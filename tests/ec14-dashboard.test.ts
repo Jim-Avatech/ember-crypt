@@ -6,21 +6,22 @@ import heroesSrc from "../src/heroes.ts?raw";
 import mainSrc from "../src/main.ts?raw";
 import adminSrc from "../src/admin.ts?raw";
 
-const settingsReturn = uiSrc.match(/return `\s*<div class="set-col">[\s\S]*?<div class="set-col help">/)?.[0] ?? "";
+// v1.64: Settings is tabs now; the one Dashboard button lives in Play Stats → "Nickname & dashboard"
+const statsTab = uiSrc.match(/private suStats\(\)[\s\S]*?^  \}/m)?.[0] ?? "";
 const shareAction = uiSrc.match(/private async shareAction[\s\S]*?^  \}/m)?.[0] ?? "";
-const shareHtml = uiSrc.match(/private shareHtml[\s\S]*?^  \}/m)?.[0] ?? "";
+const nickBox = uiSrc.match(/private suNick\([\s\S]*?^  \}/m)?.[0] ?? "";
 const heroOnClick = heroesSrc.match(/private onClick[\s\S]*?^  \}/m)?.[0] ?? "";
 
 describe("EC-14 dashboard entry points", () => {
-  it("Settings always has a visible Dashboard button in the left column, not only inside Play stats", () => {
-    expect(settingsReturn.length).toBeGreaterThan(200);
-    expect(settingsReturn).toMatch(/data-act="mx-dash">📊 Dashboard/);
-    expect(settingsReturn).not.toMatch(/st\.share/);
+  it("Settings has a Dashboard button in Play Stats that shows even when there is no share server", () => {
+    expect(statsTab.length).toBeGreaterThan(200);
+    expect(statsTab).toMatch(/gFrame\("Nickname & dashboard", nick/); // always drawn, whether or not there is a stats server
+    expect(statsTab).toMatch(/data-act="mx-dash">📊 Dashboard/);
   });
 
   it("Play stats still has a Dashboard button, and it still appears when there is no share/stats server", () => {
-    expect(shareHtml).toMatch(/data-act="mx-dash">📊 Dashboard/);
-    expect(uiSrc).toMatch(/st\.share \? this\.shareHtml\(st\.share\) : `[\s\S]*data-act="mx-dash">📊 Dashboard/);
+    expect(nickBox).toMatch(/data-act="mx-dash">📊 Dashboard/);
+    expect(statsTab).toMatch(/st\?\.share \? this\.suNick\(st\.share\) : `[\s\S]*data-act="mx-dash">📊 Dashboard/);
   });
 
   it("tapping Dashboard from Settings opens the dashboard even if share is missing", () => {
