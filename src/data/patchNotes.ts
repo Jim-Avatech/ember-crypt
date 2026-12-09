@@ -12,6 +12,18 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.66",
+    date: "2026-12-09",
+    title: "One look for every screen",
+    notes: [
+      "Character, Skills, Waypoint, hero select, item cards and the other pop-ups now share the gold-trimmed look from the shop and Settings.",
+      "Tabs all look the same now, and so do the buttons: the blue Waypoint and Classic buttons are gold.",
+      "Skills text is a little larger so it reads more easily.",
+      "The Town, Char, Bag and Skills menu buttons are trimmed in gold. The round attack, skill and potion buttons are unchanged.",
+      "Your saves are safe.",
+    ],
+  },
+  {
     version: "1.65",
     date: "2026-12-08",
     title: "Cleaner shop, stash and inventory",

@@ -392,8 +392,9 @@ describe("Classic back-button (Dec 7): \"Season 2 ›\" on Classic's hero select
     expect(h).toMatch(/data-hact="dash">📊 Dashboard<\/button>\$\{SEASON2_BTN\}\$\{this\.closable/);
     expect(h).toMatch(/data-hact="dash">📊 Dashboard<\/button>\$\{SEASON2_BTN\}`\}/);
     expect(h).toMatch(/a === "season2"\) \{[\s\S]*window\.dispatchEvent\(new Event\("pagehide"\)\);[\s\S]*new URL\("\.\.\/", location\.origin \+ import\.meta\.env\.BASE_URL\)/);
-    const s2Look = viteCssSrc.match(/\.sp-classicbtn \{([^}]*)\}/)![1];
-    expect(patchClassicCss(classicCssSrc).match(/\.sp-s2btn \{([^}]*)\}/)![1]).toBe(s2Look);
+    // v1.66: Season 2's own Classic button is gold (kit); the frozen Classic's back button keeps the blue-grey look it shipped with
+    expect(viteCssSrc).toMatch(/\.sp-classicbtn \{[^}]*\}/);
+    expect(patchClassicCss(classicCssSrc).match(/\.sp-s2btn \{([^}]*)\}/)![1]).toBe(" display: inline-flex; align-items: center; gap: 6px; color: #c9d6ec !important; border-color: #5a6a8a !important; ");
     expect(() => patchClassicHeroes(h)).toThrow(); // applied once only
   });
   it("Season 2 itself keeps its own cache name (v1.63 was v100; v1.64 is v101)", () => {
