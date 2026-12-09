@@ -1,5 +1,5 @@
 // art/kit-panels-mocks: panel shots at 852x393 (Chromium; BOTH=1 adds WebKit), plus a layout audit
-// (tiny tap targets, overflow, font sizes). usage: node scripts/kit-panels-mocks.mjs <baseUrl> <outDir>
+// (tiny tap targets, overflow, font sizes). usage: node scripts/kit-panels-after.mjs <baseUrl> <outDir> [kit=1|empty for old UI]
 import { chromium, webkit } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 const base = process.argv[2] ?? "http://127.0.0.1:5211/ember-crypt/";
