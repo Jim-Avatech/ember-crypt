@@ -2326,3 +2326,136 @@ body.portrait #rotate {
 .kit .kitside .gu-btns .gbtn { min-height: 40px; }
 .kit .idetail { gap: 6px; }
 .kit .kitside .gu-btns .gbtn { white-space: nowrap; }
+
+/* ===== art/kit-all-mocks (?kit=2): EVERY screen on the game-UI kit. MOCKS ONLY: every rule is under .k2, so without the flag nothing changes ===== */
+.k2 {
+  --k2-edge: #5a4a32;
+  --k2-frame: linear-gradient(#18120c, #0d0906);
+  --k2-tab-on: linear-gradient(90deg, #4a2a12, #1c130b);
+  --k2-btn: linear-gradient(#4a3018, #1e140a);
+}
+/* one frame look (shared by the panels' own boxes) */
+.k2 .pbox, .k2 .cmpsheet, .k2 .ccard, .k2 .annbox, .k2 .nickprompt .nbox, .k2 .fbform .nbox, .k2 .hbox.hframe, .k2 .death-box, .k2 .wpage, .k2 .wpact, .k2 .wpcamp, .k2 .gcard, .k2 .sdetail, .k2 .craftov {
+  border: 1px solid var(--k2-edge);
+  border-radius: 3px;
+  background: var(--k2-frame);
+  box-shadow: inset 0 0 0 1px #000, inset 0 0 0 2px #2a2016, 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+.k2 .pbox { border-width: 1px; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #000, inset 0 0 0 2px #2a2016, 0 8px 30px #000; }
+/* ---- tabs: ONE look (top bar, skill-tier rail, guide rail, classic skill tabs); the settings/shop/stash rails already have it ---- */
+.k2 .ptabs { background: linear-gradient(#120d08, #0a0705); border-bottom: 1px solid #4a3c28; box-shadow: inset 0 -1px 0 #000; }
+.k2 .ptab { font: 600 12px/1 var(--serif); letter-spacing: 0.07em; text-transform: uppercase; color: #a08c64; border-right: 1px solid #241a10; height: 44px; }
+.k2 .ptab.on { color: var(--gold2); background: linear-gradient(180deg, #4a2a12, #1c130b); box-shadow: inset 0 -3px 0 var(--gu-ember); }
+.k2 .prep { border-right: 1px solid #241a10; color: #c7a050; }
+.k2 .pclose { background: linear-gradient(#4a140c, #2a0c08); border-left: 1px solid #5a1e14; color: #ffb8a0; }
+.k2 .wtrees { width: 90px; padding: 0; margin: 0 6px 0 0; gap: 0; align-self: stretch; border: 1px solid #4a3c28; border-radius: 3px; background: linear-gradient(#120d08, #0a0705); box-shadow: inset 0 0 0 1px #000; overflow: hidden; }
+.k2 .wtree { flex: 1; min-height: 44px; margin: 0; border: none; border-bottom: 1px solid #241a10; border-radius: 0; background: transparent; box-shadow: none; color: #a08c64; font: 13px/1.1 var(--serif); letter-spacing: 0.02em; padding: 4px 6px; }
+.k2 .wtree:last-child { border-bottom: none; }
+.k2 .wtree.on { margin: 0; color: var(--gold2); background: var(--k2-tab-on); box-shadow: inset 3px 0 0 var(--gu-ember); }
+.k2 .wtree .lvl { font-size: 11px; }
+.k2 .gnav { gap: 0; width: 150px; border: 1px solid #4a3c28; border-radius: 3px; background: linear-gradient(#120d08, #0a0705); box-shadow: inset 0 0 0 1px #000; }
+.k2 .gsec { border: none; border-bottom: 1px solid #241a10; border-radius: 0; background: transparent; font: 13px/1.1 var(--serif); }
+.k2 .gsec.on { color: var(--gold2); background: var(--k2-tab-on); box-shadow: inset 3px 0 0 var(--gu-ember); }
+.k2 .stab { height: 40px; border: none; border-bottom: 1px solid #241a10; border-radius: 0; background: transparent; font: 13px var(--serif); color: #a08c64; }
+.k2 .stab.on { color: var(--gold2); background: linear-gradient(180deg, #4a2a12, #1c130b); box-shadow: inset 0 -3px 0 var(--gu-ember); }
+/* ---- buttons: ONE look (gold) for every action; hot = ember edge, dim = quiet, danger = red ---- */
+.k2 .gbtn, .k2 .wprow, .k2 .sp-classicbtn, .k2 .slotb { min-height: 44px; border: 1px solid #a8803e !important; border-radius: 3px; background: var(--k2-btn); color: #ffe2a0 !important; font-family: var(--serif); box-shadow: inset 0 1px 0 rgba(255, 230, 180, 0.18), inset 0 0 0 1px #000, 0 2px 4px #000; }
+.k2 .gbtn.hot { border-color: #ffb050 !important; background: linear-gradient(#6a3c14, #2a1606); color: #fff0c0 !important; box-shadow: inset 0 1px 0 rgba(255, 230, 180, 0.28), inset 0 0 0 1px #000, 0 0 8px rgba(255, 138, 42, 0.35), 0 2px 4px #000; }
+.k2 .gbtn.dim { border-color: #4a3c2a !important; background: linear-gradient(#2a2218, #15100b); color: #b8a888 !important; }
+.k2 .gbtn:disabled { opacity: 0.45; font-size: 13px; }
+.k2 .gbtn.danger, .k2 .gbtn.hdanger { border-color: #c03a20 !important; background: linear-gradient(#8a1e10, #4a0c06); color: #fff0e8 !important; }
+.k2 .slotb { min-height: 36px; min-width: 36px; }
+/* ---- character ---- */
+.k2 .pbody-char { overflow: hidden; padding: 6px; gap: 8px; }
+.k2 .k2col { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; border: 1px solid var(--k2-edge); border-radius: 3px; background: var(--k2-frame); box-shadow: inset 0 0 0 1px #000, inset 0 0 0 2px #2a2016, 0 2px 6px rgba(0, 0, 0, 0.6); }
+.k2 .k2col::before, .k2 .k2col::after { content: ""; position: absolute; width: 5px; height: 5px; background: #8a6a3a; transform: rotate(45deg); top: -3px; box-shadow: 0 0 2px #000; z-index: 2; }
+.k2 .k2col::before { left: -3px; }
+.k2 .k2col::after { right: -3px; }
+.k2 .k2body { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; padding: 4px 10px 8px; }
+.k2 .k2col .kithead { flex: none; }
+.k2 .k2col .kithead-r { margin-left: auto; color: #fff0c0; font: 600 13px var(--serif); letter-spacing: 0.04em; text-transform: none; }
+.k2 .char-xp { margin: 0 0 4px; }
+.k2 .srow { padding: 4px 0; }
+.k2 .sname { font-size: 15px; }
+.k2 .sname small { font-size: 11.5px; color: #9a8868; }
+.k2 .splus { width: 46px; height: 40px; border-color: #a8803e; background: var(--k2-btn); }
+.k2 .sminus { width: 40px; height: 40px; }
+.k2 .kv { padding: 5px 2px; }
+.k2 .kv small { font-size: 11.5px; }
+/* ---- skills (the tier rail above; readability first: bigger names and level tags, same rarity/element colours) ---- */
+.k2 .pbody-skills:has(.wpanel) { padding: 6px; gap: 0; }
+.k2 .wpage { margin-left: 0; padding: 6px; }
+.k2 .wpage.edge-first, .k2 .wpage.edge-mid, .k2 .wpage.edge-last { border-radius: 3px; }
+.k2 .wrow { border-color: #3a2e1e; border-radius: 3px; background: rgba(0, 0, 0, 0.3); }
+.k2 .wrow.on { border-color: #8a6a3a; background: rgba(74, 42, 18, 0.35); box-shadow: inset 3px 0 0 var(--gu-ember); }
+.k2 .wskill .sn { font-size: 12.5px; line-height: 1.15; }
+.k2 .wmod .nm { font-size: 11.5px; line-height: 1.12; }
+.k2 .wmod .meta { font-size: 11px; }
+.k2 .wskill .sl.need { font-size: 10px; }
+.k2 .wmod .sl, .k2 .wskill .sl { font-size: 11px; }
+.k2 .sdetail { padding: 0 8px 8px; }
+.k2 .wdetail .spts { margin: 0 -8px 6px; padding: 6px 10px 5px; font: 600 12.5px/1.2 var(--serif); letter-spacing: 0.14em; text-transform: uppercase; color: #a89878; background: linear-gradient(90deg, #3a2412, rgba(58, 36, 18, 0) 85%); border-bottom: 1px solid #3a2a18; }
+.k2 .wdetail .spts.has { color: #ffd84a; }
+.k2 .wdetail .ibtns .gbtn { flex: 1 1 100px; }
+.k2 .wdetail .sblurb, .k2 .wdetail .seff, .k2 .wdetail .sreq, .k2 .wdetail .itype { font-size: 13px; }
+/* ---- item cards / compare sheet: trim only, the rarity colours and every stat line are untouched ---- */
+.k2 .cmpsheet { border-radius: 3px; }
+.k2 .ccard { padding: 0 8px 6px; font-size: 12.5px; border-color: #3a2e1e; }
+.k2 .ccard.selc { border-color: #c7a050; }
+.k2 .chead { margin: 0 -8px 4px; padding: 4px 8px 3px; font: 600 11.5px/1.2 var(--serif); letter-spacing: 0.12em; color: #a89878; background: linear-gradient(90deg, #3a2412, rgba(58, 36, 18, 0) 85%); border-bottom: 1px solid #3a2a18; position: sticky; top: 0; z-index: 1; }
+.k2 .ccard.selc .chead { color: var(--gu-gold); }
+.k2 .craftov { padding: 8px; }
+.k2 .craftov .ccard { background: rgba(0, 0, 0, 0.35); }
+/* ---- waypoint: gold buttons (no more blue), each act in a frame ---- */
+.k2 .pbody-wp { padding: 6px; gap: 6px; }
+.k2 .wpcamp { padding: 6px 8px; }
+.k2 .wpact { padding: 0 6px 6px; gap: 5px; }
+.k2 .wph { margin: 0 -6px; padding: 5px 8px 4px; font: 600 11.5px/1.2 var(--serif); letter-spacing: 0; color: var(--gu-gold); background: linear-gradient(90deg, #3a2412, rgba(58, 36, 18, 0) 85%); border-bottom: 1px solid #3a2a18; overflow: hidden; text-overflow: ellipsis; }
+.k2 .wpact.locked { opacity: 0.8; }
+.k2 .wpact.locked .wph { color: #7a6a52; }
+.k2 .wprow { text-align: left; }
+.k2 .wprow.here { opacity: 1; border-color: #4a3c2a !important; background: linear-gradient(90deg, #4a2a12, #1c130b); box-shadow: inset 3px 0 0 var(--gu-ember), inset 0 0 0 1px #000; color: #ffe2a0 !important; }
+.k2 .wprow .wpg { color: var(--gu-ember); }
+/* ---- hero select / new hero ---- */
+.k2 .hbox.hframe { padding: 0 8px 10px; gap: 10px; overflow-y: auto; }
+.k2 .htitle { margin: 0 -8px; padding: 7px 12px 6px; text-align: left; font: 600 14px/1.2 var(--serif); letter-spacing: 0.14em; text-transform: uppercase; color: var(--gu-gold); text-shadow: none; background: linear-gradient(90deg, #3a2412, rgba(58, 36, 18, 0) 85%); border-bottom: 1px solid #3a2a18; }
+.k2 .hcard, .k2 .hcls { border-color: #3a2e1e; border-radius: 3px; background: linear-gradient(#18120c, #0d0906); box-shadow: inset 0 0 0 1px #000, 0 2px 4px rgba(0, 0, 0, 0.6); }
+.k2 .hcard.cur, .k2 .hcls.on { border-color: #e0b050; background: var(--k2-tab-on); box-shadow: inset 3px 0 0 var(--gu-ember), inset 0 0 0 1px #000, 0 2px 6px #000; }
+.k2 .hdelb { width: 44px; height: 44px; top: 0; right: 0; border-radius: 3px; background: linear-gradient(#3a1410, #1e0806); }
+.k2 .hrow .hcard { padding-right: 50px; }
+.k2 .hdel.hbox { border-color: #7a2a1a; background: linear-gradient(#2a0e0a, #120604); box-shadow: inset 0 0 0 1px #000, inset 0 0 0 2px #3a0e08, 0 4px 18px #000; }
+.k2 .hdel .htitle { background: linear-gradient(90deg, #5a1e14, rgba(90, 30, 20, 0) 85%); color: #ffb8a0; border-bottom-color: #5a1e14; }
+.k2 .hname input, .k2 .nickprompt input, .k2 .fbform textarea, .k2 .hdeltext input { border: 1px solid #5a4a32; border-radius: 3px; background: #0a0705; box-shadow: inset 0 2px 4px #000; }
+.k2 .sp-classicbtn small { font-family: var(--serif); }
+/* ---- HUD menu buttons: the kit's trim; the round play buttons stay as they are ---- */
+.k2 .mbtn { border: 1px solid #8a6a3a; border-radius: 3px; background: linear-gradient(#3a2412, #15100b); box-shadow: inset 0 1px 0 rgba(255, 230, 180, 0.18), inset 0 0 0 1px #000, 0 2px 4px rgba(0, 0, 0, 0.6); font-family: var(--serif); letter-spacing: 0.04em; }
+.k2 .mbtn.town { color: #cfe4ff; border-color: #8a6a3a; background: linear-gradient(#3a2412, #15100b); }
+.k2 .mbtn.town .ti { color: #8cc4ff; }
+.k2 .mbtn.town.channel { background: linear-gradient(#1a3050, #0c1628); border-color: #5aa8ff; }
+/* ---- death ---- */
+.k2 #death { gap: 0; }
+.k2 .death-box { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 18px 36px 16px; border-color: #7a2a1a; background: linear-gradient(#240c08, #0e0504); box-shadow: inset 0 0 0 1px #000, inset 0 0 0 2px #3a0e08, 0 0 40px rgba(120, 10, 0, 0.35), 0 6px 24px #000; }
+.k2 .death-title { font-size: 40px; }
+.k2 #btn-respawn { min-width: 220px; min-height: 52px; font-size: 20px; }
+.k2 .death-sub { font-size: 13px; }
+/* ---- overlays: What's new, nickname, report ---- */
+.k2 .annbox { border-radius: 3px; }
+.k2 .annhead { padding: 0; border-bottom: 1px solid #3a2a18; background: linear-gradient(90deg, #3a2412, rgba(58, 36, 18, 0) 85%); }
+.k2 .annhead b { display: block; padding: 8px 14px 6px; font: 600 14px/1.2 var(--serif); letter-spacing: 0.12em; text-transform: uppercase; color: var(--gu-gold); }
+.k2 .annfoot { background: #0c0906; border-top: 1px solid #3a2a18; }
+.k2 .annver h3 { font: 600 15px var(--serif); letter-spacing: 0.04em; }
+.k2 .nickprompt .nbox, .k2 .fbform .nbox { border-radius: 3px; }
+.k2 .nickprompt .nbox > b, .k2 .fbform .nbox > b { display: block; margin: -12px -14px 4px; padding: 7px 14px 6px; font: 600 13.5px/1.2 var(--serif); letter-spacing: 0.12em; text-transform: uppercase; color: var(--gu-gold); background: linear-gradient(90deg, #3a2412, rgba(58, 36, 18, 0) 85%); border-bottom: 1px solid #3a2a18; }
+.k2 .fbform .nbox .fbcat { border-radius: 3px; }
+.k2 #toast { border: 1px solid #8a6a3a; border-radius: 3px; background: linear-gradient(#18120c, #0d0906); box-shadow: inset 0 0 0 1px #000, 0 2px 8px #000; font-family: var(--serif); }
+.k2 .tut-left, .k2 .tut-right { border-radius: 3px; border-color: #8a6a3a; background: linear-gradient(#18120c, #0d0906); box-shadow: inset 0 0 0 1px #000; font-family: var(--serif); }
+/* ---- guide + artifacts ---- */
+.k2 .pbody-guide, .k2 .pbody-arts { padding: 6px; gap: 6px; }
+.k2 .gcard { border-color: #3a2e1e; }
+.k2 .gbody h4 { font: 600 13px var(--serif); letter-spacing: 0.1em; text-transform: uppercase; color: var(--gu-gold); }
+.k2 .fbcard, .k2 .fbtoast, .k2 .sndhint { border: 1px solid #8a6a3a; border-radius: 3px; background: linear-gradient(#18120c, #0d0906); box-shadow: inset 0 0 0 1px #000, 0 2px 8px #000; font-family: var(--serif); }
+.k2 #rotate { background: radial-gradient(ellipse at 50% 40%, #1c130b, #070605); font-family: var(--serif); color: var(--gu-gold); }
+.k2 .annfoot .annplay { min-height: 54px; }
+.k2 .sp-classicbtn { min-width: 141px; justify-content: center; }
+.k2 .hbtns .gbtn { min-width: 141px; }
+.k2 .wpcamp .wprow { min-width: 200px; }

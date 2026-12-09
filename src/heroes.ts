@@ -4,6 +4,7 @@
  * v1.63 Season 2: New hero offers only the Wizard, Berserker and Wildlance; a "Classic · Season 1 ›" button beside Dashboard opens
  * the frozen Classic build (all six classes, its own heroes and stash) at /classic/.
  */
+import { K2 } from "./kit2";
 import { CLASS_NAME, SEASON_CLASSES, type HeroClass } from "./data/skills";
 import { type Look, getFrame, heroModel, lookKey } from "./sprites/puppet";
 import { actDef, levelInAct } from "./data/acts";
@@ -114,7 +115,7 @@ export class HeroSelect {
         .map((c) => `<button class="hcls ${c === this.cls ? "on" : ""}" data-hact="cls" data-cls="${c}"><img src="${portrait(c, START_LOOK[c])}" alt=""/><b>${CLASS_NAME[c]}</b><small>${CLASS_BLURB[c]}</small></button>`)
         .join("");
       this.el.innerHTML = `
-        <div class="hbox">
+        <div class="hbox${K2 ? " hframe" : ""}">
           <div class="htitle">New hero</div>
           <div class="hclasses">${cards}</div>
           <div class="hname"><label for="hero-name">Name</label><input id="hero-name" maxlength="16" autocomplete="off" placeholder="${CLASS_NAME[this.cls]}" value="${esc(this.name)}"/></div>
@@ -164,7 +165,7 @@ export class HeroSelect {
       .join("");
     const canNew = this.h.canCreate();
     this.el.innerHTML = `
-      <div class="hbox">
+      <div class="hbox${K2 ? " hframe" : ""}">
         <div class="htitle">Choose your hero <small class="hcount">${heroes.length}/${MAX_HEROES}</small></div>
         <div class="hlist">${list}
           <button class="hcard new" data-hact="new" ${canNew ? "" : "disabled"}><span class="plus">+</span><span class="hinfo"><b>New hero</b><small>${canNew ? "Wizard, Berserker or Wildlance" : `All ${MAX_HEROES} hero slots are used: delete one (🗑) to make room`}</small></span></button>

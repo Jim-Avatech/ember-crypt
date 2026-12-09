@@ -1,3 +1,4 @@
+import { K2 } from "./kit2";
 import { GAME_VERSION, PATCH_NOTES } from "./data/patchNotes";
 import { MAX_AFFIXES, modText } from "./data/affixes";
 import { RES_LABEL, RES_ORDER, modLine } from "./tints";
@@ -263,9 +264,11 @@ export class Ui {
       <div id="toast"></div>
       <div id="panel" hidden></div>
       <div id="death" hidden>
+        ${K2 ? `<div class="death-box">` : ""}
         <div class="death-title">You have died</div>
         <button id="btn-respawn" class="gbtn">Wake in camp</button>
         <div class="death-sub">You'll return to Ember Camp. You lose 10% of your gold.</div>
+        ${K2 ? `</div>` : ""}
       </div>
       <div id="rotate"><div class="phone"></div><div>Turn your phone sideways to play</div></div>
     `,
@@ -1428,17 +1431,21 @@ export class Ui {
     const fz = p.frenzy.stacks
       ? `<div class="kv"><span>Frenzy</span><b class="frz">×${p.frenzy.stacks} · +${Math.round(d.ias * 100)}% attack speed</b></div>`
       : "";
+    const heroName = esc(p.name && p.name !== CLASS_NAME[p.cls] ? `${p.name}, ${CLASS_NAME[p.cls]}` : CLASS_NAME[p.cls]);
+    const k2h = (title: string, icon: string, right = "") => `<header class="gu-fh kithead"><i>${icon}</i><span>${title}</span>${right ? `<span class="kithead-r">${right}</span>` : ""}</header>`;
     return `
-      <div class="char-left">
-        <div class="char-head"><b>${esc(p.name && p.name !== CLASS_NAME[p.cls] ? `${p.name}, ${CLASS_NAME[p.cls]}` : CLASS_NAME[p.cls])}</b> · Level ${p.level}</div>
+      <div class="char-left${K2 ? " k2col" : ""}">
+        ${K2 ? k2h(heroName, "✦", `Level ${p.level}`) : `<div class="char-head"><b>${heroName}</b> · Level ${p.level}</div>`}
+${K2 ? `<div class="k2body">` : ""}
         <div class="char-xp">Experience ${p.xp.toLocaleString()} / ${next.toLocaleString()}</div>
         ${row("str", "Strength", dmgNote.str)}
         ${row("dex", "Dexterity", dmgNote.dex)}
         ${row("vit", "Vitality", `+${CLASS_DEF[p.cls].lifePerVit} life each`)}
         ${row("ene", "Energy", g.hasResourceBar() ? "more spell damage" : `+${CLASS_DEF[p.cls].manaPerEne} mana each · more spell damage`)}
         <div class="spoints ${p.statPoints ? "has" : ""}">${p.statPoints ? `${p.statPoints} stat points to spend` : "Gain 5 stat points each level"}</div>
-      </div>
-      <div class="char-right">
+      ${K2 ? "</div>" : ""}</div>
+      <div class="char-right${K2 ? " k2col" : ""}">
+        ${K2 ? `${k2h("Combat &amp; gear", "⚔")}<div class="k2body">` : ""}
         ${(() => {
           // v1.7: every hero has a base spell damage: character level + Energy + caster items (wand, orb, battle staff)
           const sp = g.spellBaseParts();
@@ -1463,7 +1470,7 @@ export class Ui {
         ${d.gf || d.mf ? `<div class="kv"><span>Gold find · magic find</span><b class="mod">+${d.gf}% · +${d.mf}%</b></div>` : ""}
         <div class="kv"><span>Gold</span><b class="gold">${p.gold.toLocaleString()}</b></div>
         <div class="kv"><span>Kills · deepest level</span><b>${p.kills} · ${whereLabel(g.maxFloor)}</b></div>
-      </div>`;
+      ${K2 ? "</div>" : ""}</div>`;
   }
 
   // ------------------------------------------------------------ items
