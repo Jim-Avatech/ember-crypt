@@ -51,6 +51,17 @@ const SUI: "" | "a" | "b" = (() => {
     return "";
   }
 })();
+/**
+ * art/kit-panels-mocks: ?kit=1 draws Hilde's shop, the town stash and the Inventory / Brann pages with the game-UI kit
+ * (gold-trimmed section frames, kit rail, full-size buttons). Without it every panel is today's screen.
+ */
+const KIT: boolean = (() => {
+  try {
+    return new URLSearchParams(location.search).get("kit") === "1";
+  } catch {
+    return false;
+  }
+})();
 type SuTab = "game" | "sound" | "saves" | "season" | "stats" | "about" | "danger";
 const SU_TABS: [SuTab, string, string][] = [
   ["game", "⚔", "Game"],
@@ -619,8 +630,12 @@ export class Ui {
     } else if (this.openTab === "shop") {
       this.C = Math.max(16, Math.min(30, Math.floor((W - 190 - 30) / 18.6), Math.floor((H - 60) / GRID_H)));
       this.VC = Math.max(14, Math.min(26, Math.floor(this.C * 0.86), Math.floor((H - 24) / VENDOR_H)));
+      // kit mock: the gold-trimmed frames and the shop rail add ~30px of chrome; take it from the cells, not from the side column
+      if (KIT) this.VC = Math.max(14, this.VC - 2);
     } else {
-      this.C = Math.max(18, Math.min(34, Math.floor((W - 200 - 28) / (10 + DOLL_W * 0.9)), Math.floor((H - 6) / (DOLL_H * 0.9)), Math.floor((H - 60) / GRID_H)));
+      // kit mock (inventory / Brann): the spanning frame header takes ~26px of height; shrink the cells so the belt line stays inside
+      const kitH = KIT && this.itemsTab() ? 26 : 0;
+      this.C = Math.max(18, Math.min(34, Math.floor((W - 200 - 28) / (10 + DOLL_W * 0.9)), Math.floor((H - 6 - kitH) / (DOLL_H * 0.9)), Math.floor((H - 60 - kitH) / GRID_H)));
       this.U = Math.round(this.C * 0.9);
     }
   }
@@ -687,7 +702,7 @@ export class Ui {
           ${this.hooks.report ? `<button class="prep" data-act="report" aria-label="Report or feedback" title="Report / Feedback">✉</button>` : ""}
           <button class="pclose" data-act="close" aria-label="Close">✕</button>
         </div>
-        <div class="pbody pbody-${tab}${tab === "settings" && SUI ? ` sui sui-${SUI}` : ""}">${body}</div>
+        <div class="pbody pbody-${tab}${tab === "settings" && SUI ? ` sui sui-${SUI}` : ""}${KIT && ["shop", "stash", "inv", "craft"].includes(tab) ? " kit" : ""}">${body}</div>
         ${this.sheetHtml()}
         ${tab === "craft" ? this.craftOverlayHtml() : ""}
       </div>`;
@@ -1363,13 +1378,17 @@ export class Ui {
   /** v1.14: Brann's page is your Inventory page: worn gear and backpack (weapon sets I / II too); a tap opens the overlay */
   private craftHtml(): string {
     const p = this.game().player;
-    return `
+    const body = `
       ${this.dollHtml()}
       <div class="bagwrap">
-        <div class="bagtop"><span>Brann the Runesmith</span>${this.setTabs()}<span class="gold">${p.gold.toLocaleString()} gold${p.stashGold ? ` <small>(+${p.stashGold.toLocaleString()} in stash)</small>` : ""}</span></div>
+        ${KIT ? this.kitHead("Brann the Runesmith", "🔨", `${this.setTabs()}<span class="gold">${p.gold.toLocaleString()} gold${p.stashGold ? ` <small>(+${p.stashGold.toLocaleString()} in stash)</small>` : ""}</span>`) : `<div class="bagtop"><span>Brann the Runesmith</span>${this.setTabs()}<span class="gold">${p.gold.toLocaleString()} gold${p.stashGold ? ` <small>(+${p.stashGold.toLocaleString()} in stash)</small>` : ""}</span></div>`}
         <div class="dnd">${this.bagGrid()}</div>
-      </div>
-      <div class="idetail craftintro"><b>Tap a piece of gear</b> to have Brann add one random affix for gold.<br/>normal → magic (1) → magic (2) → rare (3) → rare (4); ${MAX_AFFIXES} is the most an item can hold. Worn gear and your backpack are both here; weapon set II is under I | II.</div>`;
+      </div>`;
+    const intro = KIT ? gFrame("How Brann works", `<div class="gu-help"><b>Tap a piece of gear</b> to have Brann add one random affix for gold.<br/>normal → magic (1) → magic (2) → rare (3) → rare (4); ${MAX_AFFIXES} is the most an item can hold. Worn gear and your backpack are both here; weapon set II is under I | II.</div>`, { icon: "🔨", cls: "kitside" }) : `<b>Tap a piece of gear</b> to have Brann add one random affix for gold.<br/>normal → magic (1) → magic (2) → rare (3) → rare (4); ${MAX_AFFIXES} is the most an item can hold. Worn gear and your backpack are both here; weapon set II is under I | II.`;
+    return KIT ? `<div class="kititems kcol"><div class="kitspan">${this.kitHead("Brann the Runesmith", "🔨", `${this.setTabs()}<span class="gold">${p.gold.toLocaleString()} gold${p.stashGold ? ` <small>(+${p.stashGold.toLocaleString()} in stash)</small>` : ""}</span>`)}</div><div class="kitrow">${this.dollHtml()}<div class="bagwrap"><div class="dnd">${this.bagGrid()}</div></div></div></div>
+      <div class="idetail craftintro">${intro}</div>` : `${body}
+      <div class="idetail craftintro">${intro}</div>`;
+
   }
   private craftOverlayHtml(): string {
     if (!this.craftAt) return "";
@@ -1729,13 +1748,15 @@ export class Ui {
 
   private invHtml() {
     const p = this.game().player;
-    return `
+    const body = `
       ${this.dollHtml()}
       <div class="bagwrap">
-        <div class="bagtop"><span>Backpack</span>${this.setTabs()}<span class="sgbtns"><span class="gold">${p.gold.toLocaleString()} gold</span><button class="gbtn" data-act="bag-sort" title="Pack items to free the most space">Sort</button></span></div>
+        ${KIT ? this.kitHead("Backpack", "", `${this.setTabs()}<span class="gold">${p.gold.toLocaleString()} gold</span>`) : `<div class="bagtop"><span>Backpack</span>${this.setTabs()}<span class="sgbtns"><span class="gold">${p.gold.toLocaleString()} gold</span><button class="gbtn" data-act="bag-sort" title="Pack items to free the most space">Sort</button></span></div>`}
         <div class="dnd">${this.bagGrid()}</div>
         ${this.beltLine()}
-      </div>
+      </div>`;
+    return KIT ? `<div class="kititems kcol"><div class="kitspan">${this.kitHead("Worn gear &amp; backpack", "", `${this.setTabs()}<span class="gold">${p.gold.toLocaleString()} gold</span>`)}</div><div class="kitrow">${this.dollHtml()}<div class="bagwrap"><div class="dnd">${this.bagGrid()}</div>${this.beltLine()}</div></div></div>
+      <div class="idetail">${this.kitInvSide()}</div>` : `${body}
       <div class="idetail">${this.detailHtml(false)}</div>`;
   }
 
@@ -1745,6 +1766,50 @@ export class Ui {
     const p = g.player;
     const total = g.respecFunds();
     return `${total.toLocaleString()} gold${g.inTown && p.stashGold ? ` <small>(${p.gold.toLocaleString()} carried + ${p.stashGold.toLocaleString()} stash)</small>` : ""}`;
+  }
+
+  // ------------------------------------------------------------ kit panels (art/kit-panels-mocks, ?kit=1)
+  /** a gold-trimmed frame header, the kit's section header, used as the title bar of a shop / stash / bag column */
+  private kitHead(title: string, icon = "", right = ""): string {
+    return `<header class="gu-fh kithead">${icon ? `<i>${icon}</i>` : ""}<span>${title}</span>${right ? `<span class="kithead-r">${right}</span>` : ""}</header>`;
+  }
+
+  /** a folded "How it works" row for the help text that used to sit open in the side column (state: this.suAcc) */
+  private kitHelp(key: string, title: string, body: string): string {
+    return gAcc(key, title, this.suAcc.has(key), `<div class="gu-help">${body}</div>`);
+  }
+
+  private kitShopSide(): string {
+    const s = this.sel;
+    const it = this.selItem();
+    if (s && it && !this.sheetShown()) return gFrame("Item", `<div class="kititem">${this.detailHtml(true)}</div>`, { cls: "kitside" });
+    const help = this.kitHelp("kit-shop-help", "How trading works", "Tap an item to see its price. Drag your items onto Hilde's stock to sell (or tap and Sell). Drag hers into your bag to buy. Tap again to deselect.");
+    return `${gFrame("Buy back", this.buybackRow(), { icon: "↩", cls: "kitside" })}${gFrame("Help", help, { cls: "kitside kithelp" })}`;
+  }
+
+  private kitStashSide(): string {
+    const g = this.game();
+    const p = g.player;
+    const s = this.sel;
+    const it = this.selItem();
+    if (s && it && !this.sheetShown()) return gFrame("Item", `<div class="kititem">${this.detailHtml(false)}</div>`, { cls: "kitside" });
+    const gold = `<div class="kitgold">
+        <div class="kg-row"><span>In the stash <small>safe if you die</small></span><b class="gold">${p.stashGold.toLocaleString()}</b></div>
+        <div class="kg-row"><span>Carried</span><b class="gold">${p.gold.toLocaleString()}</b></div>
+        <div class="gu-btns"><button class="gbtn" data-act="sg-in" ${p.gold ? "" : "disabled"}>Deposit</button><button class="gbtn" data-act="sg-out" ${p.stashGold ? "" : "disabled"}>Take all</button></div>
+      </div>`;
+    const sort = `<div class="gu-btns"><button class="gbtn" data-act="stash-sort" title="Pack this tab to free the most space">Sort stash</button><button class="gbtn" data-act="bag-sort" title="Pack your backpack to free the most space">Sort backpack</button></div>`;
+    const help = this.kitHelp("kit-stash-help", "How the stash works", "Your town stash keeps items safe in camp, and every hero shares it. Tabs are down its left side; more open as your highest hero levels up. Drag items between the stash and your backpack, or tap an item and use To stash / To backpack. Sort packs a tab or your backpack. Tap an item again to deselect.");
+    return `${gFrame("Stash gold", gold, { icon: "◉", cls: "kitside" })}${gFrame("Tidy up", sort, { cls: "kitside" })}${gFrame("Help", help, { cls: "kitside kithelp" })}`;
+  }
+
+  private kitInvSide(): string {
+    const s = this.sel;
+    const it = this.selItem();
+    if (s && it && !this.sheetShown()) return gFrame("Item", `<div class="kititem">${this.detailHtml(false)}</div>`, { cls: "kitside" });
+    const sort = `<div class="gu-btns"><button class="gbtn" data-act="bag-sort" title="Pack items to free the most space">Sort backpack</button></div>`;
+    const help = this.kitHelp("kit-inv-help", "How items work", "Tap an item to see it and compare; tap it again to deselect. Equip with the button, by dragging onto a slot, or tap the item then a slot. Drag out of the window to drop.");
+    return `${gFrame("Tidy up", sort, { cls: "kitside" })}${gFrame("Help", help, { cls: "kitside kithelp" })}`;
   }
 
   /** v1.62 Hilde's second tab (variant A, a left rail like the stash): 0 Gear (plain bases), 1 Magic */
@@ -1762,15 +1827,15 @@ export class Ui {
     const rail = `<div class="stabstrip shoprail" role="tablist" aria-label="Hilde's tabs">${tabs.map(([n, c], i) => `<button type="button" class="stabn ${i === this.shopTab ? "on" : ""}" data-act="shop-tab" data-tabn="${i}" role="tab" aria-selected="${i === this.shopTab}" aria-label="${n} tab, ${c} item${c === 1 ? "" : "s"}"><span class="shopvt">${n}</span><span class="shopcnt">${c}</span></button>`).join("")}</div>`;
     return `
       <div class="vendwrap">
-        <div class="bagtop"><span>Hilde's wares</span><span class="muted">tap to inspect</span></div>
+        ${KIT ? this.kitHead("Hilde's wares", "⚖") : `<div class="bagtop"><span>Hilde's wares</span><span class="muted">tap to inspect</span></div>`}
         <div class="stashrow">${rail}${grid}</div>
       </div>
       <div class="bagwrap">
-        <div class="bagtop"><span>Your backpack</span><span class="gold shopgold" data-total="${g.respecFunds()}">${this.goldTotalHtml()}</span></div>
+        ${KIT ? this.kitHead("Your backpack", "", `<span class="gold shopgold" data-total="${g.respecFunds()}">${g.respecFunds().toLocaleString()} gold</span>`) : `<div class="bagtop"><span>Your backpack</span><span class="gold shopgold" data-total="${g.respecFunds()}">${this.goldTotalHtml()}</span></div>`}
         <div class="dnd">${this.bagGrid()}</div>
         ${this.beltLine()}
       </div>
-      <div class="idetail">${this.detailHtml(true)}</div>`;
+      <div class="idetail">${KIT ? this.kitShopSide() : this.detailHtml(true)}</div>`;
   }
 
   /** v1.1: the last 8 things you sold, newest first; tap one to buy it back */
@@ -1786,7 +1851,7 @@ export class Ui {
       const sel = this.sel?.src === "buyback" && this.sel.uid === it.uid;
       cells.push(`<div class="bbc gi q-${qualityOf(it)} ${sel ? "sel" : ""}" data-src="buyback" data-uid="${it.uid}" data-price="${sellPrice(it)}"><img src="${itemIconUrl(it)}" alt="${esc(BASE_BY_ID[it.baseId].name)}" draggable="false"/></div>`);
     }
-    return `<div class="bbwrap"><div class="bagtop"><span>Buy back</span><span class="muted">${g.buyback.length ? "your last sales" : "items you sell show here"}</span></div><div class="dnd bbrow" data-bb>${cells.join("")}</div></div>`;
+    return `<div class="bbwrap">${KIT && this.openTab === "shop" ? "" : `<div class="bagtop"><span>Buy back</span><span class="muted">${g.buyback.length ? "your last sales" : "items you sell show here"}</span></div>`}<div class="dnd bbrow" data-bb>${cells.join("")}</div></div>`;
   }
 
   /** v1.52: the town stash's tab rail: 10 tabs shared by every hero; locked ones show a lock */
@@ -1816,20 +1881,20 @@ export class Ui {
     const grid = `<div class="dnd"><div class="grid sgrid2" data-grid="stash" style="--c:${C}px;width:${STASH_W * C}px;height:${STASH_H * C}px">${items}</div></div>`;
     return `
       <div class="vendwrap">
-        <div class="bagtop sgold"><span>Town stash <span class="muted">· tab ${g.stashTab + 1} · ${p.stash.length} item${p.stash.length === 1 ? "" : "s"}</span></span>
+        ${KIT ? this.kitHead("Town stash", "▣", `<span class="gu-hsub">tab ${g.stashTab + 1} · ${p.stash.length} item${p.stash.length === 1 ? "" : "s"}</span>`) : `<div class="bagtop sgold"><span>Town stash <span class="muted">· tab ${g.stashTab + 1} · ${p.stash.length} item${p.stash.length === 1 ? "" : "s"}</span></span>
           <span class="sgbtns">
             <span class="gold" title="${esc(p.name)}'s own gold, safe if you die">${p.stashGold.toLocaleString()} gold</span>
             <button class="gbtn" data-act="sg-in" ${p.gold ? "" : "disabled"}>Deposit</button>
             <button class="gbtn" data-act="sg-out" ${p.stashGold ? "" : "disabled"}>Take</button>
             <button class="gbtn" data-act="stash-sort" title="Pack this tab to free the most space">Sort</button>
-          </span></div>
+          </span></div>`}
         <div class="stashrow">${this.stashTabStrip()}${grid}</div>
       </div>
       <div class="bagwrap">
-        <div class="bagtop"><span>Your backpack</span><span class="sgbtns"><span class="gold">${p.gold.toLocaleString()} gold</span><button class="gbtn" data-act="bag-sort" title="Pack your backpack to free the most space">Sort</button></span></div>
+        ${KIT ? this.kitHead("Your backpack", "", `<span class="gold">${p.gold.toLocaleString()} gold</span>`) : `<div class="bagtop"><span>Your backpack</span><span class="sgbtns"><span class="gold">${p.gold.toLocaleString()} gold</span><button class="gbtn" data-act="bag-sort" title="Pack your backpack to free the most space">Sort</button></span></div>`}
         <div class="dnd">${this.bagGrid()}</div>
       </div>
-      <div class="idetail">${this.detailHtml(false)}</div>`;
+      <div class="idetail">${KIT ? this.kitStashSide() : this.detailHtml(false)}</div>`;
   }
 
   /** Waypoint: camp, then each act's levels in a column. Acts you haven't reached are locked. */

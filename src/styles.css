@@ -2383,3 +2383,76 @@ body.portrait #rotate {
 .gu-pnc { padding: 4px 12px 6px 34px; }
 .gu-pnt { font-size: 14px; color: var(--gu-gold); margin: 2px 0 2px; }
 .gu-notes .gu-fb { padding: 6px 6px 4px; }
+
+/* ===== art/kit-panels-mocks (?kit=1): the game-UI kit on Hilde's shop, the town stash and Inventory / Brann ===== */
+.kit .vendwrap, .kit .bagwrap, .kit .idetail { position: relative; border: 1px solid #5a4a32; border-radius: 3px; background: linear-gradient(#18120c, #0d0906); box-shadow: inset 0 0 0 1px #000, inset 0 0 0 2px #2a2016, 0 2px 6px rgba(0, 0, 0, 0.6); }
+.kit .vendwrap::before, .kit .vendwrap::after, .kit .bagwrap::before, .kit .bagwrap::after, .kit .idetail::before, .kit .idetail::after { content: ""; position: absolute; width: 5px; height: 5px; background: #8a6a3a; transform: rotate(45deg); top: -3px; box-shadow: 0 0 2px #000; z-index: 2; pointer-events: none; }
+.kit .vendwrap::before, .kit .bagwrap::before, .kit .idetail::before { left: -3px; }
+.kit .vendwrap::after, .kit .bagwrap::after, .kit .idetail::after { right: -3px; }
+.kit .kithead { padding: 4px 8px 3px; min-height: 24px; box-sizing: border-box; }
+.kit .kithead-r { margin-left: auto; display: flex; align-items: center; gap: 6px; letter-spacing: 0; text-transform: none; font-size: 12px; color: #d8c8a0; }
+.kit .gu-hsub { font-size: 11px; color: #a89878; letter-spacing: 0.02em; text-transform: none; }
+.kit .vendwrap .stashrow, .kit .bagwrap > .dnd { margin: 5px 5px 4px; }
+.kit .vendwrap .stashrow { margin-left: 4px; }
+.kit .bagwrap .beltline { margin: 4px 8px 5px; }
+/* side column: stacked kit frames */
+.kit .idetail { display: flex; flex-direction: column; gap: 7px; border: none; background: none; box-shadow: none; padding: 2px 3px 3px; }
+.kit .idetail::before, .kit .idetail::after { display: none; }
+.kit .idetail > .gu-frame { width: 100%; box-sizing: border-box; flex: none; }
+.kit .idetail > .kitside { border: 1px solid #5a4a32; border-radius: 3px; background: linear-gradient(#18120c, #0d0906); box-shadow: inset 0 0 0 1px #000, inset 0 0 0 2px #2a2016, 0 2px 6px rgba(0, 0, 0, 0.6); }
+.kit .kitside .gu-fb { padding: 5px 6px 6px; }
+.kit .bbwrap { margin-top: 0; }
+.kit .bbrow { grid-template-columns: repeat(4, 1fr); }
+.kit .bbc { width: auto; height: 38px; }
+.kit .kitgold .kg-row { display: flex; justify-content: space-between; align-items: baseline; padding: 3px 2px; border-bottom: 1px solid #241a10; font-size: 13px; color: #b8a888; }
+.kit .kitgold .kg-row small { display: block; font-size: 10.5px; color: #8f7d5c; }
+.kit .kitgold .kg-row b { font-weight: normal; font-size: 15px; }
+.kit .kitgold .gu-btns { margin-top: 6px; }
+.kit .kitside .gu-btns .gbtn { flex: 1 1 70px; min-height: 44px; padding: 4px 6px; font-size: 13.5px; }
+.kit .kithelp .gu-acc { border-top: none; }
+.kit .kithelp .gu-fh { display: none; }
+.kit .kithelp { border-style: dashed !important; }
+.kit .kititem .hint { width: auto; flex: none; }
+/* left rails in the kit look: kit rail colours, ember marker on the open tab */
+.kit .stabstrip { border: 1px solid #4a3c28; border-radius: 3px; background: linear-gradient(#120d08, #0a0705); box-shadow: inset 0 0 0 1px #000; padding: 2px; box-sizing: border-box; gap: 2px; }
+.kit .stabstrip .stabn { border-color: transparent; background: transparent; border-radius: 2px; font-family: var(--serif); font-size: 12px; }
+.kit .stabstrip .stabn.on { color: var(--gold2); background: linear-gradient(90deg, #4a2a12, #1c130b); box-shadow: inset 3px 0 0 var(--gu-ember); }
+/* weapon set I | II: bigger touch target */
+.kit .wset { min-width: 36px; height: 26px; position: relative; }
+.kit .wset::before { content: ""; position: absolute; inset: -6px -3px; }
+/* keep column widths driven by the grids, not by a long header line */
+.kit .kithead { width: 0; min-width: 100%; white-space: nowrap; overflow: hidden; }
+.kit .kithead-r { white-space: nowrap; }
+.kit .idetail { min-width: 150px; }
+.kit.pbody-shop, .kit.pbody-stash, .kit.pbody-inv, .kit.pbody-craft { gap: 8px; }
+.kit .vendwrap .stashrow, .kit .bagwrap > .dnd { margin: 4px 4px 4px; }
+/* shop / stash: keep the side column at least 176 px (today's width) by tightening the gap and the frames' inner margins */
+.kit.pbody-shop, .kit.pbody-stash { gap: 6px; padding-left: 8px; padding-right: 8px; }
+.kit.pbody-shop .vendwrap .stashrow, .kit.pbody-shop .bagwrap > .dnd, .kit.pbody-stash .vendwrap .stashrow, .kit.pbody-stash .bagwrap > .dnd { margin-left: 3px; margin-right: 3px; }
+/* inventory / Brann: one framed column holding the doll and the backpack; the backpack header carries Weapons I | II and gold */
+.kit .kititems { position: relative; display: flex; align-items: flex-start; gap: 8px; flex: 0 0 auto; padding: 4px 5px 4px; border: 1px solid #5a4a32; border-radius: 3px; background: linear-gradient(#18120c, #0d0906); box-shadow: inset 0 0 0 1px #000, inset 0 0 0 2px #2a2016, 0 2px 6px rgba(0, 0, 0, 0.6); }
+.kit .kititems::before, .kit .kititems::after { content: ""; position: absolute; width: 5px; height: 5px; background: #8a6a3a; transform: rotate(45deg); top: -3px; box-shadow: 0 0 2px #000; z-index: 2; pointer-events: none; }
+.kit .kititems::before { left: -3px; }
+.kit .kititems::after { right: -3px; }
+.kit .kititems > .bagwrap { border: none; background: none; box-shadow: none; }
+.kit .kititems > .bagwrap::before, .kit .kititems > .bagwrap::after { display: none; }
+.kit .kititems .doll { margin-top: 26px; }
+.kit .kititems > .bagwrap > .dnd { margin-left: 0; margin-right: 0; }
+.kit.pbody-inv .idetail, .kit.pbody-craft .idetail { flex: 1 1 auto; }
+
+.kit .kititems.kcol { flex-direction: column; align-items: stretch; gap: 0; padding: 0 5px 4px; }
+.kit .kitspan { margin: 0 -5px 4px; }
+.kit .kitrow { display: flex; align-items: flex-start; gap: 8px; }
+.kit .kitrow .doll { margin-top: 0; }
+/* corner rivets on the side-column frames (the kit's frame rivets are scoped to Settings' .sui) */
+.kit .idetail > .kitside::before, .kit .idetail > .kitside::after { content: ""; position: absolute; display: block; width: 5px; height: 5px; background: #8a6a3a; transform: rotate(45deg); top: -3px; box-shadow: 0 0 2px #000; z-index: 2; pointer-events: none; }
+.kit .idetail > .kitside::before { left: -3px; }
+.kit .idetail > .kitside::after { right: -3px; }
+.kit .idetail > .kitside { position: relative; }
+
+/* stash side column: tighter gold frame so the folded Help row stays above the fold on 852x393 */
+.kit .kitgold .kg-row { padding: 2px 2px; }
+.kit .kitgold .gu-btns { margin-top: 4px; }
+.kit .kitside .gu-btns .gbtn { min-height: 40px; }
+.kit .idetail { gap: 6px; }
+.kit .kitside .gu-btns .gbtn { white-space: nowrap; }
