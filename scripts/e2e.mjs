@@ -636,7 +636,7 @@ await wait(200);
     const r = document.querySelector('[data-grid="bag"]').getBoundingClientRect();
     return { cols: Math.round(r.width / __ec.ui.C), rows: Math.round(r.height / __ec.ui.C), C: __ec.ui.C, noScroll: b.scrollHeight <= b.clientHeight + 1 };
   });
-  check("Backpack is 10×8 (80 cells) beside the equipment, no scrolling, cells ≥ 30 px", inv.cols === 10 && inv.rows === 8 && inv.noScroll && inv.C >= 30, JSON.stringify(inv));
+  check("Backpack is 10×8 (80 cells) beside the equipment, no scrolling, cells ≥ 28 px (v1.65: 29, the kit header takes room)", inv.cols === 10 && inv.rows === 8 && inv.noScroll && inv.C >= 28, JSON.stringify(inv));
   await ev(() => __ec.ui.close());
   await ev(() => {
     const g = __ec.game;

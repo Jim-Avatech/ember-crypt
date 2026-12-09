@@ -1,0 +1,302 @@
+// v1.65 live-style check: a local static server mimicking GitHub Pages (/ember-crypt/), Chromium + WebKit at 852x393.
+//  1. The kit panels: Hilde's shop, the town stash, Inventory and Brann: every control, overflow, cell size, screenshots
+//  2. SW upgrade path: the live v1.64 app (cache v101) -> this build (cache v102); saves kept; Repair & reload (Season 2 only)
+//  3. Classic (/classic/) still works with its "Season 2 ›" button and untouched saves, also offline
+// usage: node scripts/v165-live.mjs <newDir> <oldDir> <outDir>
+//   newDir = this build (dist + classic/ + .nojekyll), oldDir = the live gh-pages tree (v1.64), outDir = screenshots
+import { chromium, webkit } from "@playwright/test";
+import { createServer } from "node:http";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { extname, join, normalize } from "node:path";
+const [newDir, oldDir, out] = process.argv.slice(2);
+mkdirSync(out, { recursive: true });
+const served = "/tmp/ec165-served";
+const swap = (d) => { rmSync(served, { recursive: true, force: true }); cpSync(d, served, { recursive: true }); };
+const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png", ".mp3": "audio/mpeg", ".svg": "image/svg+xml", ".map": "application/json" };
+const srv = createServer((req, res) => {
+  const u = new URL(req.url, "http://x");
+  if (!u.pathname.startsWith("/ember-crypt/")) { res.writeHead(404); res.end(); return; }
+  let p = normalize(join(served, decodeURIComponent(u.pathname.slice("/ember-crypt/".length))));
+  if (!p.startsWith(served)) { res.writeHead(403); res.end(); return; }
+  if (existsSync(p) && statSync(p).isDirectory()) p = join(p, "index.html");
+  if (!existsSync(p)) { res.writeHead(404); res.end("nope"); return; }
+  res.writeHead(200, { "content-type": MIME[extname(p)] ?? "application/octet-stream", "cache-control": "no-cache" });
+  res.end(readFileSync(p));
+});
+await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+const url = `http://127.0.0.1:${srv.address().port}/ember-crypt/`;
+const classic = `${url}classic/`;
+let fail = 0;
+const check = (n, ok, i = "") => { if (!ok) fail++; console.log(ok ? "PASS" : "FAIL", n, i); };
+const q = (base, e = "") => `${base}?debug${e}&cb=${Date.now()}`;
+const TABS = ["game", "sound", "saves", "season", "stats", "about", "danger"];
+const skipDialogs = async (page) => { for (const s of ["#np-later", "#ann-play"]) { try { await page.locator(s).click({ timeout: 1200 }); } catch {} } };
+const heroNames = (page) => page.evaluate(() => [...document.querySelectorAll("#heroes .hcard:not(.new) .hinfo b")].map((x) => x.textContent));
+async function create(page, cls, name) {
+  const nw = page.locator('#heroes [data-hact="new"]');
+  if (await nw.count()) { await nw.first().click(); await page.waitForTimeout(500); }
+  await page.locator(`#heroes .hcls[data-cls="${cls}"]`).click();
+  await page.waitForTimeout(300);
+  await page.locator("#hero-name").fill(name);
+  await page.locator('#heroes [data-hact="create"]').click();
+  await page.waitForTimeout(1800);
+  await skipDialogs(page);
+}
+
+for (const [engine, ename] of [[chromium, "chromium"], [webkit, "webkit"]].filter(([, n]) => !process.env.ONLY || n === process.env.ONLY)) {
+  const sfx = ename === "webkit" ? "-webkit" : "";
+  const br = await engine.launch();
+  const opts = { viewport: { width: 852, height: 393 }, deviceScaleFactor: 2, hasTouch: true, isMobile: ename === "chromium" };
+  const C = (n, ok, i) => check(`[${ename}] ${n}`, ok, i);
+  swap(newDir);
+
+  // ================= 1. the kit panels: shop, stash, Inventory, Brann =================
+  {
+    const ctx = await br.newContext({ ...opts, serviceWorkers: "block" });
+    await ctx.route(/mockmockmock\.supabase\.co/, (r) => r.abort());
+    const page = await ctx.newPage();
+    const errs = [];
+    page.on("pageerror", (e) => errs.push(e.message));
+    const ev = (fn, a) => page.evaluate(fn, a);
+    const shot = (n) => page.screenshot({ path: `${out}/${n}${sfx}.png` });
+    const hideToast = () => ev(() => { const t = document.getElementById("toast"); if (t) { t.classList.remove("on"); t.style.transition = "none"; t.style.opacity = "0"; } });
+    const tapSel = async (sel) => { const l = page.locator(sel).first(); await l.tap({ timeout: 4000 }).catch(() => l.click()); await page.waitForTimeout(300); };
+    const tapItem = async (sel, n = 0) => { const bb = await page.locator(sel).nth(n).boundingBox(); if (!bb) return false; await page.touchscreen.tap(bb.x + bb.width / 2, bb.y + bb.height / 2); await page.waitForTimeout(350); return true; };
+    const open = async (tab) => { await ev((t) => window.__ec.ui.open(t), tab); await page.waitForTimeout(450); await hideToast(); };
+    const close = async () => { await ev(() => window.__ec.ui.close()); await page.waitForTimeout(200); };
+    const overflow = () => ev(() => { const pb = document.querySelector(".pbody"); const box = document.querySelector(".pbox").getBoundingClientRect(); return { sw: pb.scrollWidth, cw: pb.clientWidth, sh: pb.scrollHeight, ch: pb.clientHeight, right: Math.round(box.right), bottom: Math.round(box.bottom) }; });
+    const cellPx = () => ev(() => { const c = document.querySelector(".bagwrap .grid"); return c ? parseFloat(getComputedStyle(c).getPropertyValue("--c")) : 0; });
+    await page.goto(q(url, "&select&kit=1"));
+    await ev(() => { localStorage.clear(); localStorage.setItem("ember-crypt-settings-v1", JSON.stringify({ tutorialSeen: true })); });
+    await page.goto(q(url, "&select"));
+    await page.waitForTimeout(1200);
+    await create(page, "berserker", "Ember");
+    await ev(() => {
+      const g = window.__ec.game;
+      const { makeItem } = window.__ec.items;
+      const put = (list, baseId, x, y, q) => list.push({ item: Object.assign(makeItem(baseId, 22), q ? { q } : {}), x, y });
+      g.player.bag.length = 0;
+      put(g.player.bag, "armor", 0, 0, "rare"); put(g.player.bag, "sword", 3, 0, "magic"); put(g.player.bag, "ring", 5, 0, "magic");
+      put(g.player.bag, "boots", 6, 2); put(g.player.bag, "amulet", 8, 0, "rare"); put(g.player.bag, "hp_potion", 9, 4); put(g.player.bag, "gloves", 0, 4); put(g.player.bag, "helm", 2, 5, "magic");
+      g.player.stash.length = 0;
+      for (let i = 1; i < 10; i++) g.stashTabs[i] = [];
+      put(g.player.stash, "great_sword", 7, 5, "rare"); put(g.player.stash, "axe", 0, 0, "magic"); put(g.player.stash, "shield", 2, 0); put(g.player.stash, "helm", 5, 2, "magic"); put(g.player.stash, "boots", 8, 0); put(g.player.stash, "wand", 4, 6, "rare");
+      g.buyback.length = 0;
+      for (const b of ["sword", "helm", "ring"]) g.buyback.push(Object.assign(makeItem(b, 20), { q: "magic" }));
+      g.player.gold = 24860; g.player.stashGold = 12400; g.player.level = 25; g.maxFloor = 12; g.stashUnlockLevel = 25;
+      g.events.changed();
+    });
+    await page.waitForTimeout(300);
+    const noOld = () => ev(() => document.querySelectorAll(".pbody .bagtop, .pbody .sgold").length === 0 && !!document.querySelector(".pbody.kit"));
+    const cellsIn = {};
+
+    // ---- shop
+    await open("shop");
+    C("shop: kit frames, none of the old headers", await noOld());
+    let o = await overflow(); C("shop: no sideways or vertical overflow", o.sw <= o.cw + 1 && o.sh <= o.ch + 1 && o.right <= 852 && o.bottom <= 393, JSON.stringify(o));
+    cellsIn.shop = await cellPx();
+    C("shop: gold shows the one total, no breakdown", (await page.locator(".shopgold").textContent()).trim() === "37,260 gold", await page.locator(".shopgold").textContent());
+    C("shop: Buy back is in the right column with 3 sales; folded help", (await page.locator(".idetail .gu-frame .bbc.gi").count()) === 3 && (await page.locator('.idetail [data-act="su-acc"][data-k="kit-shop-help"]').count()) === 1);
+    await shot("01-shop-gear");
+    await tapSel('.shoprail .stabn[data-tabn="1"]');
+    C("shop: Magic tab switches", await ev(() => document.querySelector('.shoprail .stabn[data-tabn="1"]').classList.contains("on")));
+    const vendBefore = await ev(() => window.__ec.game.vendorStock.length);
+    await tapItem(".vgrid .gi", 0);
+    C("shop: tapping an item opens its card in the right column (or the compare sheet)", (await page.locator('.idetail [data-act="buy"]').count()) > 0 || (await page.locator(".cmpsheet").count()) > 0);
+    await shot("01-shop-magic-selected");
+    const buyBtn = page.locator('.cmpsheet [data-act="buy"], .idetail [data-act="buy"]').first();
+    if (await buyBtn.count()) { await buyBtn.tap().catch(() => buyBtn.click()); await page.waitForTimeout(300); }
+    C("shop: Buy works", (await ev(() => window.__ec.game.vendorStock.length)) < vendBefore);
+    await close(); await open("shop");
+    await tapSel('.shoprail .stabn[data-tabn="0"]');
+    await tapSel('[data-act="su-acc"][data-k="kit-shop-help"]');
+    C("shop: How trading works opens", (await page.locator(".kithelp .gu-acc.open").count()) === 1);
+    await shot("01-shop-help-open");
+    await tapSel('[data-act="su-acc"][data-k="kit-shop-help"]');
+    const bb0 = await ev(() => window.__ec.game.buyback.length);
+    await tapItem(".bagwrap .grid .gi", 1);
+    const sell = page.locator('[data-act="sell"]').first();
+    if (await sell.count()) { await sell.tap().catch(() => sell.click()); await page.waitForTimeout(300); }
+    C("shop: Sell works and lands in Buy back", (await ev(() => window.__ec.game.buyback.length)) > bb0 || bb0 >= 6);
+    const bbb = page.locator('.idetail .bbc.gi').first();
+    await bbb.tap().catch(() => bbb.click()); await page.waitForTimeout(350);
+    const rb = page.locator('[data-act="buyback"]').first();
+    const bagBefore = await ev(() => window.__ec.game.player.bag.length);
+    if (await rb.count()) { await rb.tap().catch(() => rb.click()); await page.waitForTimeout(300); }
+    C("shop: Buy back returns the item to the backpack", (await ev(() => window.__ec.game.player.bag.length)) === bagBefore + 1);
+    await close();
+
+    // ---- stash
+    await open("stash");
+    C("stash: kit frames, none of the old headers", await noOld());
+    o = await overflow(); C("stash: no overflow", o.sw <= o.cw + 1 && o.sh <= o.ch + 1 && o.right <= 852 && o.bottom <= 393, JSON.stringify(o));
+    cellsIn.stash = await cellPx();
+    C("stash: Deposit, Take all, Sort stash and Sort backpack all sit in the right column", (await page.locator('.idetail [data-act="sg-in"], .idetail [data-act="sg-out"], .idetail [data-act="stash-sort"], .idetail [data-act="bag-sort"]').count()) === 4 && (await page.locator('.vendwrap [data-act="sg-in"], .bagwrap [data-act="sg-in"]').count()) === 0);
+    await shot("03-stash");
+    const g0 = await ev(() => ({ gold: window.__ec.game.player.gold, stash: window.__ec.game.player.stashGold }));
+    await tapSel('[data-act="sg-in"]');
+    const g1 = await ev(() => ({ gold: window.__ec.game.player.gold, stash: window.__ec.game.player.stashGold }));
+    C("stash: Deposit moves carried gold into the stash", g1.gold === 0 && g1.stash === g0.gold + g0.stash, JSON.stringify({ g0, g1 }));
+    await tapSel('[data-act="sg-out"]');
+    const g2 = await ev(() => ({ gold: window.__ec.game.player.gold, stash: window.__ec.game.player.stashGold }));
+    C("stash: Take all moves it back", g2.stash === 0 && g2.gold === g1.stash, JSON.stringify(g2));
+    await tapSel('[data-act="stash-sort"]'); await hideToast();
+    await tapSel('[data-act="bag-sort"]'); await hideToast();
+    C("stash: both Sort buttons run without errors", errs.length === 0, errs.join("|"));
+    await tapSel('.stabstrip .stabn[data-tabn="1"]');
+    C("stash: tab 2 opens", (await ev(() => window.__ec.game.stashTab)) === 1);
+    await tapSel('.stabstrip .stabn[data-tabn="0"]');
+    await tapSel('[data-act="su-acc"][data-k="kit-stash-help"]');
+    C("stash: How the stash works opens", (await page.locator(".kithelp .gu-acc.open").count()) === 1);
+    await shot("03-stash-help-open");
+    await tapItem(".sgrid2 .gi", 0);
+    await shot("03-stash-item-selected");
+    const take = page.locator('[data-act="stash-take"]').first();
+    const bagB = await ev(() => window.__ec.game.player.bag.length);
+    if (await take.count()) { await take.tap().catch(() => take.click()); await page.waitForTimeout(300); }
+    C("stash: To backpack moves the item", (await ev(() => window.__ec.game.player.bag.length)) === bagB + 1);
+    await close();
+
+    // ---- inventory
+    await open("inv");
+    C("inventory: kit frame, none of the old headers", await noOld());
+    o = await overflow(); C("inventory: no overflow", o.sw <= o.cw + 1 && o.sh <= o.ch + 1 && o.right <= 852 && o.bottom <= 393, JSON.stringify(o));
+    cellsIn.inv = await cellPx();
+    await shot("04-inventory");
+    const ws0 = await ev(() => document.querySelector(".wset.on")?.dataset.set);
+    await tapSel('.wset[data-set="1"]');
+    const ws1 = await ev(() => document.querySelector(".wset.on")?.dataset.set);
+    C("inventory: weapon set I | II tabs switch", ws0 !== ws1, `${ws0} -> ${ws1}`);
+    await tapSel('.wset[data-set="0"]');
+    await tapSel('[data-act="bag-sort"]'); await hideToast();
+    await tapItem(".bagwrap .grid .gi", 0);
+    C("inventory: tapping an item opens its card or the compare sheet", (await page.locator(".idetail .iname").count()) > 0 || (await page.locator(".cmpsheet").count()) > 0);
+    await shot("04-inventory-selected");
+    await close();
+
+    // ---- Brann
+    await open("craft");
+    C("Brann: kit frames, none of the old headers", await noOld());
+    o = await overflow(); C("Brann: no overflow", o.sw <= o.cw + 1 && o.sh <= o.ch + 1 && o.right <= 852 && o.bottom <= 393, JSON.stringify(o));
+    cellsIn.craft = await cellPx();
+    await shot("02-craft");
+    await tapItem(".bagwrap .grid .gi", 1);
+    C("Brann: tapping gear opens the craft confirm", (await page.locator(".craftov").count()) === 1);
+    await shot("02-craft-confirm");
+    await close();
+    C("bag cells about 9% smaller than v1.64 (32 -> 29 inv/Brann, 25 -> 23 shop)", cellsIn.inv >= 28 && cellsIn.inv <= 30 && cellsIn.craft >= 28 && cellsIn.craft <= 30, JSON.stringify(cellsIn));
+    // ?kit=1 is gone: ignored, nothing special
+    await page.goto(q(url, "&kit=1"));
+    await page.waitForTimeout(2000);
+    await skipDialogs(page);
+    await open("stash");
+    C("?kit=1 is no longer a switch (panels are the same with or without it)", await noOld());
+    await close();
+    // the other panels are untouched
+    for (const t of ["char", "skills", "arts", "guide", "wp", "settings"]) { await open(t); C(`${t}: still opens, no overflow`, (await ev(() => { const pb = document.querySelector(".pbody"); return !!pb && pb.scrollWidth <= pb.clientWidth + 1; }))); await close(); }
+    C("no page errors", errs.length === 0, errs.slice(0, 3).join(" | "));
+    await ctx.close();
+  }
+
+  // ================= 2. upgrade v1.64 (cache v101) -> v1.65 (cache v102), Repair, Classic =================
+  {
+    swap(oldDir);
+    const ctx = await br.newContext({ ...opts, serviceWorkers: "allow" });
+    await ctx.route(/mockmockmock\.supabase\.co/, (r) => r.abort());
+    const errs = [];
+    let page = await ctx.newPage();
+    page.on("pageerror", (e) => errs.push(e.message));
+    await page.goto(q(url, "&select"));
+    await page.waitForTimeout(2500);
+    await page.evaluate(() => { localStorage.clear(); localStorage.setItem("ember-crypt-settings-v1", '{"tutorialSeen":true}'); localStorage.setItem("ember-crypt-last-seen-ver", "1.64"); });
+    await page.goto(q(url, "&select"));
+    await page.waitForTimeout(2000);
+    await create(page, "wildlance", "Upgr");
+    await page.evaluate(() => { const g = window.__ec.game; g.player.level = 17; g.player.gold = 4321; g.events.changed(); });
+    await page.waitForTimeout(1000);
+    const old = await page.evaluate(async () => ({ sw: navigator.serviceWorker.controller?.scriptURL ?? null, caches: (await caches.keys()).sort() }));
+    C("live v1.64 app installed (v101 worker controls the page)", !!old.sw && old.caches.includes("ember-crypt-shell-v101"), JSON.stringify(old.caches));
+    await page.close();
+    // a Classic hero (so Classic has its own saves to protect)
+    page = await ctx.newPage();
+    page.on("pageerror", (e) => errs.push(e.message));
+    await page.goto(q(classic, "&select"));
+    await page.waitForTimeout(2500);
+    await create(page, "amazon", "Ama");
+    await page.waitForTimeout(800);
+    const classicKeys0 = await page.evaluate(() => Object.fromEntries(Object.keys(localStorage).filter((k) => /^ember-crypt-(save|stash|last-slot)/.test(k)).map((k) => { let v = localStorage.getItem(k); try { const d = JSON.parse(v); delete d.savedAt; v = JSON.stringify(d); } catch {} return [k, v.length]; })));
+    await page.close();
+
+    swap(newDir);
+    for (let i = 1; i <= 2; i++) {
+      page = await ctx.newPage();
+      page.on("pageerror", (e) => errs.push(e.message));
+      await page.goto(q(url, "&select"));
+      await page.waitForTimeout(3000);
+      if (i < 2) await page.close();
+    }
+    const s2 = await page.evaluate(async () => ({ heroes: [...document.querySelectorAll("#heroes .hcard:not(.new) .hinfo b")].map((x) => x.textContent), caches: (await caches.keys()).sort(), regs: (await navigator.serviceWorker.getRegistrations()).map((r) => new URL(r.scope).pathname).sort(), v: [...document.querySelectorAll("script[src]")].map((s) => s.src).join() }));
+    C("upgrade: v101 cache gone, v102 in charge, Classic's caches kept", !s2.caches.includes("ember-crypt-shell-v101") && s2.caches.includes("ember-crypt-shell-v102") && s2.caches.some((k) => k.startsWith("ember-crypt-classic-")), JSON.stringify(s2.caches));
+    C("upgrade: the Season 2 hero is still there", s2.heroes.includes("Upgr"), JSON.stringify(s2.heroes));
+    await page.evaluate(() => window.__ec?.ui?.close?.());
+    await page.locator('#heroes .hcard:not(.new)').first().click().catch(() => {});
+    await page.waitForTimeout(1500);
+    await skipDialogs(page);
+    await page.goto(q(url));
+    await page.waitForTimeout(2500);
+    await skipDialogs(page);
+    await page.locator('.mbtn[data-tab="settings"]').click();
+    await page.waitForTimeout(500);
+    C("upgraded app opens the new Settings (tab rail)", (await page.locator(".gu-rt").count()) === 7);
+    // ---- Repair & reload from the Danger Zone
+    const hero = await page.evaluate(() => ({ lvl: window.__ec.game.player.level, gold: window.__ec.game.player.gold }));
+    C("upgrade: the hero keeps level 17 and 4,321 gold", hero.lvl === 17 && hero.gold === 4321, JSON.stringify(hero));
+    await page.locator('.gu-rt[data-t="danger"]').click(); await page.waitForTimeout(300);
+    await page.locator('[data-act="su-ask"][data-k="repair"]').click(); await page.waitForTimeout(300);
+    const pre = await page.evaluate(async () => ({ caches: (await caches.keys()).sort(), regs: (await navigator.serviceWorker.getRegistrations()).map((r) => new URL(r.scope).pathname).sort() }));
+    await Promise.all([page.waitForURL(/\?r=\d+/, { timeout: 15000 }).catch(() => {}), page.locator('[data-act="su-ok"]').click()]);
+    await page.waitForTimeout(3500);
+    const post = await page.evaluate(async () => ({ href: location.href, caches: (await caches.keys()).sort(), regs: (await navigator.serviceWorker.getRegistrations()).map((r) => new URL(r.scope).pathname).sort(), heroes: !!window.__ec }));
+    C("Repair reloads the page (?r=…)", /\?r=\d+/.test(post.href), post.href.replace(/^.*ember-crypt\//, ""));
+    C("Repair keeps Classic's worker and caches", pre.caches.filter((k) => k.startsWith("ember-crypt-classic-")).every((k) => post.caches.includes(k)) && pre.regs.filter((r) => /\/classic\/$/.test(r)).every((r) => post.regs.includes(r)), `before ${pre.caches.join()} after ${post.caches.join()}`);
+    C("Repair rebuilds Season 2's own cache (v102)", post.caches.includes("ember-crypt-shell-v102"), post.caches.join());
+    await page.goto(q(url, "&select"));
+    await page.waitForTimeout(2000);
+    C("Repair leaves the Season 2 hero and save alone", (await heroNames(page)).includes("Upgr"), JSON.stringify(await heroNames(page)));
+    await page.close();
+
+    // ---- Classic: opens, its Season 2 button, saves untouched, offline
+    page = await ctx.newPage();
+    page.on("pageerror", (e) => errs.push(e.message));
+    await page.goto(q(classic, "&select"));
+    await page.waitForTimeout(2500);
+    const cbtn = await page.evaluate(() => { const b = document.querySelector('#heroes [data-hact="season2"]'); return b ? b.textContent.replace(/\s+/g, " ").trim() : null; });
+    C("Classic opens with its 'Season 2 ›' button", cbtn === "Season 2 ›", String(cbtn));
+    C("Classic hero list intact", (await heroNames(page)).includes("Ama"), JSON.stringify(await heroNames(page)));
+    await page.screenshot({ path: `${out}/50-classic-season2-button${sfx}.png` });
+    const classicKeys1 = await page.evaluate(() => Object.fromEntries(Object.keys(localStorage).filter((k) => /^ember-crypt-(save|stash|last-slot)/.test(k)).map((k) => { let v = localStorage.getItem(k); try { const d = JSON.parse(v); delete d.savedAt; v = JSON.stringify(d); } catch {} return [k, v.length]; })));
+    const ck = (o) => JSON.stringify(Object.keys(o).sort().map((k) => [k, o[k]]));
+    C("Classic saves untouched by the upgrade and Repair", ck(classicKeys0) === ck(classicKeys1), JSON.stringify(classicKeys1) + " vs " + JSON.stringify(classicKeys0));
+    await page.locator('#heroes [data-hact="season2"]').click();
+    await page.waitForURL((u) => u.pathname === new URL(url).pathname, { timeout: 8000 }).catch(() => {});
+    await page.waitForTimeout(1500);
+    C("'Season 2 ›' goes to Season 2", new URL(page.url()).pathname === new URL(url).pathname, page.url());
+    await page.close();
+    await ctx.setOffline(true);
+    page = await ctx.newPage();
+    let off = null;
+    try {
+      await page.goto(classic, { timeout: 15000 });
+      await page.waitForTimeout(2500);
+      off = await page.evaluate(() => ({ canvas: !!document.querySelector("canvas"), btn: !!document.querySelector('#heroes [data-hact="season2"]'), scripts: [...document.querySelectorAll("script[src]")].map((s) => new URL(s.src).pathname).join() }));
+    } catch (e) { off = { error: String(e).slice(0, 120) }; }
+    C("offline: Classic still opens, with the Season 2 button", !!off?.canvas && /\/classic\//.test(off.scripts ?? "") && off.btn, JSON.stringify(off));
+    await ctx.setOffline(false);
+    C("no page errors", errs.filter((e) => !/update|service ?worker/i.test(e)).length === 0, errs.join(" | "));
+    await ctx.close();
+  }
+  await br.close();
+}
+srv.close();
+console.log(fail ? `FAILED ${fail}` : "ALL PASS");
+process.exit(fail ? 1 : 0);

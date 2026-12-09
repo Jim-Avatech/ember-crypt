@@ -313,8 +313,8 @@ describe("v1.44 shop gold: carried plus stash, spendable like Brann", () => {
     g.player.gold = 0;
     g.player.stashGold = 0;
     expect(g.buy(pot.item.uid!)).toBe("Not enough gold");
-    expect(uiSrc).toMatch(/goldTotalHtml\(\)/);
-    expect(uiSrc).toMatch(/carried \+ \$\{p\.stashGold/);
+    // v1.65: the shop header shows the one total (carried plus stash), no breakdown
+    expect(uiSrc).toMatch(/shopgold" data-total="\$\{g\.respecFunds\(\)\}">\$\{g\.respecFunds\(\)\.toLocaleString\(\)\} gold/);
   });
 });
 

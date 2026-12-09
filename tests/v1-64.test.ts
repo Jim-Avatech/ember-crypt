@@ -12,9 +12,9 @@ import heroesSrc from "../src/heroes.ts?raw";
 const fn = (name: string) => uiSrc.match(new RegExp(`private ${name}\\([\\s\\S]*?^  \\}`, "m"))?.[0] ?? "";
 
 describe("v1.64 release", () => {
-  it("version 1.64, dated patch note on top in plain words, cache v101, save version unchanged (8)", () => {
-    expect(GAME_VERSION).toBe("1.64");
-    const n = PATCH_NOTES[0];
+  it("version 1.64 or newer, its dated patch note in plain words, cache v101 or newer, save version unchanged (8)", () => {
+    expect(Number(GAME_VERSION)).toBeGreaterThanOrEqual(1.64);
+    const n = PATCH_NOTES.find((x) => x.version === "1.64")!;
     expect(n.version).toBe("1.64");
     expect(n.date).toBe("2026-12-08");
     const t = n.notes.join(" ");
@@ -22,7 +22,7 @@ describe("v1.64 release", () => {
     expect(t).toMatch(/Danger Zone/);
     expect(t).toMatch(/Wizard, the Berserker and the Wildlance/);
     expect(t).toMatch(/saves are safe/i);
-    expect(swSrc).toMatch(/const SHELL = "ember-crypt-shell-v101"/);
+    expect(swSrc).toMatch(/const SHELL = "ember-crypt-shell-v(?:\d{4}|[1-9]\d{2})"/);
     expect(SAVE_VERSION).toBe(8);
   });
   it("every version has a ship date, and dates never go backwards from newest to oldest", () => {
@@ -140,7 +140,7 @@ describe("Settings screen (left tab rail)", () => {
     const h = bars(PATCH_NOTES[0].version);
     expect(h.filter((x) => x.includes('aria-expanded="true"')).length).toBe(1);
     expect(h[0]).toContain('aria-expanded="true"');
-    expect(h[0]).toContain("v1.64");
+    expect(h[0]).toContain(`v${PATCH_NOTES[0].version}`);
     expect(h.slice(1).every((x) => x.includes('aria-expanded="false"'))).toBe(true);
   });
   it("How to play describes Wizard, Berserker and Wildlance, not the Classic classes' Season 1 text", () => {

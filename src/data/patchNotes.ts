@@ -12,6 +12,19 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.65",
+    date: "2026-12-08",
+    title: "Cleaner shop, stash and inventory",
+    notes: [
+      "Hilde's shop, the town stash, your Inventory and Brann's page now share the new gold-trimmed look from Settings.",
+      "Stash: Deposit, Take all and the sort buttons moved into a column on the right. Sort stash and Sort backpack are now clearly labelled.",
+      "Shop: your gold shows as one total. Buy back sits in the right column, with a folded How trading works.",
+      "Backpack squares are a little smaller (about 9%) so everything fits on one screen.",
+      "Tap an item and its card opens in the right column, as before. Weapon sets I | II still sit on the Inventory and Brann headers.",
+      "Your saves are safe.",
+    ],
+  },
+  {
     version: "1.64",
     date: "2026-12-08",
     title: "Settings, cleaned up",
