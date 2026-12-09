@@ -40,3 +40,19 @@ export function gDanger(key: string, title: string, desc: string, btn: string, a
     return `<div class="gu-confirm" role="alertdialog"><b>${title}?</b><p>${desc}</p><div class="gu-btns"><button class="gu-dbtn hot" data-act="${okAct}" data-k="${key}">${okBtn}</button><button class="gbtn dim" data-act="su-no">Keep playing</button></div></div>`;
   return `<div class="gu-row gu-drow"><span class="gu-tl">${title}<small>${desc}</small></span><button class="gu-dbtn" data-act="su-ask" data-k="${key}">${btn}</button></div>`;
 }
+
+/** "2026-12-07" → "Dec 7, 2026" (the string is already a Denver calendar day, so no time zone maths here) */
+export function gDate(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const mon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m - 1] ?? "";
+  return `${mon} ${d}, ${y}`;
+}
+
+/** one patch note as a gold-trimmed bar: chevron, version, date. The body is only built when the bar is open. */
+export function gPatchBar(version: string, date: string | undefined, open: boolean, body: () => string): string {
+  const k = `pn-${version}`;
+  const when = date ? gDate(date) : "";
+  return `<div class="gu-pn ${open ? "open" : ""}"><button class="gu-pnb" data-act="su-pn" data-k="${k}" aria-expanded="${open}" aria-controls="${k}-b">
+      <i class="gu-chev" aria-hidden="true">▸</i><b class="gu-pnv">v${esc(version)}</b>${when ? `<time class="gu-pnd" datetime="${esc(date ?? "")}">${when}</time>` : ""}
+    </button>${open ? `<div class="gu-pnc" id="${k}-b">${body()}</div>` : ""}</div>`;
+}

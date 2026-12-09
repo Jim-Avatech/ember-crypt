@@ -18,7 +18,7 @@ import { ACTS, ARTIFACTS, LEVELS_PER_ACT, SANCTUM_FLOOR, actDef, actOf, firstFlo
 import { MONSTERS } from "./data/monsters";
 import { SPELL_ELEM, SORC_IDS, casterSpellDmg } from "./data/sorc";
 import { SPELL_K, type SorcHost, masteryPct, spellDamageText } from "./spells";
-import { gAcc, gDanger, gFrame, gStepper, gToggle } from "./gameui";
+import { gAcc, gDanger, gFrame, gPatchBar, gStepper, gToggle } from "./gameui";
 import { ELEM_ICON, ELEM_WORD, RAGE_ICON, modsInUnlockOrder, modNext, modNow, skillNext, skillNow } from "./data/wizardPanel";
 
 const artUrl = new Map<string, string>();
@@ -991,6 +991,11 @@ export class Ui {
       case "su-acc": {
         const k = el.dataset.k!;
         if (!this.suAcc.delete(k)) this.suAcc.add(k);
+        break;
+      }
+      case "su-pn": {
+        const v = (el.dataset.k ?? "").replace(/^pn-/, "");
+        this.suPatch = this.suPatch === v ? "" : v;
         break;
       }
       case "su-ask":
@@ -2306,7 +2311,9 @@ export class Ui {
 
   // ------------------------------------------------------------ settings mocks (art/settings-mocks, ?sui=a|b)
   private suTab: SuTab = "game";
-  private suAcc = new Set<string>(["pn-latest"]);
+  private suAcc = new Set<string>();
+  /** the one open patch-note bar (version), "" = all collapsed */
+  private suPatch = "";
   private suConfirm = "";
 
   /** the whole Settings tab in the proposed layout: A = left rail + one pane, B = one scrolling page with a sticky section bar */
@@ -2442,15 +2449,12 @@ export class Ui {
 
   private suAbout(): string {
     const ver = gFrame(`Ember Crypt v${GAME_VERSION}`, `<div class="gu-line">Season 2 · all art made in code for this game.</div>`, { icon: "✦" });
-    const row = (r: (typeof PATCH_NOTES)[number], i: number) => {
-      const k = i === 0 ? "pn-latest" : `pn-${r.version}`;
-      return gAcc(k, `v${r.version}`, this.suAcc.has(k), `<ul class="gu-ul">${r.notes.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`, esc(r.title));
-    };
-    const SHOW = 3;
-    const older = PATCH_NOTES.slice(SHOW);
-    const notes = PATCH_NOTES.slice(0, SHOW).map(row).join("") + (older.length ? gAcc("pn-older", `Older versions (${older.length})`, this.suAcc.has("pn-older"), older.map((r, i) => row(r, i + SHOW)).join("")) : "");
+    // James (Dec 8): the full running list, every version as its own bar, all collapsed until tapped; one bar open at a time
+    const notes = PATCH_NOTES.map((r) =>
+      gPatchBar(r.version, r.date ?? "", this.suPatch === r.version, () => `<div class="gu-pnt">${esc(r.title)}</div><ul class="gu-ul">${r.notes.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`),
+    ).join("");
     const how = HOW_TO.map(([k, t, body]) => gAcc(`htp-${k}`, t, this.suAcc.has(`htp-${k}`), body.map((x) => `<p class="gu-help">${x}</p>`).join(""))).join("");
-    return ver + gFrame("How to play", how, { icon: "❓" }) + gFrame("Patch notes", notes, { icon: "📜", cls: "span2 gu-notes" });
+    return ver + gFrame("How to play", how, { icon: "❓" }) + gFrame(`Patch notes · ${PATCH_NOTES.length} versions`, notes, { icon: "📜", cls: "span2 gu-notes" });
   }
 
   private suDanger(): string {
