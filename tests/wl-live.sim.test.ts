@@ -16,6 +16,7 @@ vi.mock("../src/data/wildlance", async (orig) => {
   return { ...o, ...P(o), ...extraWL() };
 });
 if (ENV.WL_BAL && !ENV.WL_PROP) Object.assign(BAL, JSON.parse(ENV.WL_BAL));
+if (ENV.WL_BASES) for (const [id, v] of Object.entries(JSON.parse(ENV.WL_BASES) as Record<string, object>)) Object.assign(BASE_BY_ID[id] as object, v);
 if (ENV.WL_PROP) {
   Object.assign(BAL, PROPOSAL_BAL, ENV.WL_BAL ? JSON.parse(ENV.WL_BAL) : {});
   for (const [id, v] of Object.entries(PROPOSAL_BASES)) Object.assign(BASE_BY_ID[id] as object, v);
@@ -41,7 +42,7 @@ it("live archetypes", () => {
     for (const L of LV) {
       const sc = {} as Record<LiveScn, Live>;
       for (const s of SC) {
-        const rs = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((sd) => liveFight(L, b, s, sd, opt));
+        const rs = Array.from({ length: Number(ENV.WL_SEEDS || 10) }, (_, i) => i + 1).map((sd) => liveFight(L, b, s, sd, opt));
         sc[s] = { t: avg(rs.map((r) => r.t)), lostPct: avg(rs.map((r) => r.lostPct)), shoves: avg(rs.map((r) => r.shoves)), chillS: avg(rs.map((r) => r.chillS)), kiteS: avg(rs.map((r) => r.kiteS)), walkS: avg(rs.map((r) => r.walkS)), hits: avg(rs.map((r) => r.hits)), refills: avg(rs.map((r) => r.refills)), deaths: avg(rs.map((r) => r.deaths)) };
       }
       const fight = SC.reduce((a, s) => a + LIVE_FLOOR[s] * sc[s].t, 0);

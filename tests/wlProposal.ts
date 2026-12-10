@@ -19,7 +19,7 @@ export function extraWL(): Record<string, unknown> {
   if (!env.WL_X) return {};
   const x = JSON.parse(env.WL_X) as Record<string, number | number[]>;
   const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(x)) out[k] = Array.isArray(v) ? (k === "prismDmg" ? (m: number) => v[0] + v[1] * (Math.min(m, 20) - 1) : lin(v[0], v[1])) : v;
+  for (const [k, v] of Object.entries(x)) out[k] = Array.isArray(v) ? (k === "prismDmg" ? (m: number) => v[0] + v[1] * (Math.min(m, 20) - 1) : v.length > 2 ? (m: number) => Math.min(v[2], lin(v[0], v[1])(m)) : lin(v[0], v[1])) : v;
   return out;
 }
 export function PROPOSAL_WL(o: Record<string, any>): Record<string, unknown> {
@@ -51,3 +51,16 @@ export function PROPOSAL_WL(o: Record<string, any>): Record<string, unknown> {
 /** Round-2 candidates from the live-enemy sim (NOT in PROPOSAL_*; tested with WL_X / WL_BAL in tests/wl-live.sim.test.ts):
  *  WL_BAL='{"steadyShove":0,"steadyChill":0.5,"wlFieldFollow":1,"wlFxMax":2}' WL_X='{"sweepDmg":[50,12],"novaDmg":[140,20],"fieldPct":[40,2]}' */
 export const LIVE_R2 = { bal: { wlFieldFollow: 1, wlFxMax: 2 }, wl: { sweepDmg: [50, 12], novaDmg: [140, 20], fieldPct: [40, 2] } };
+
+/** Dec 9 night: the moving-enemy retune ON TOP OF v1.68 (James approved v1.68; built on release/v1.68-shield, not merged).
+ *  Run: python3 scripts/live-tune.py <tag> '{"wlFieldFollow":1,"wlFxMax":2}' '<R3_X as JSON>'  (25 seeds: WL_SEEDS=25)
+ *  Result (balance-results/wl-live-current-t2-s25.json): all four archetypes within ±10% seconds per floor at L30/50/70. */
+export const R3_BAL = { wlFieldFollow: 1, wlFxMax: 2 };
+export const R3_X = {
+  FIELD_R: 4, // Spearfield radius 3 -> 4 tiles
+  fieldPct: [170, 3], // Spearfield pulse 40%+2 -> 170%+3 per rank of a weapon hit (v1.67 made it true %; it now moves with her)
+  novaDmg: [220, 45], // Resonant Nova (and Mega Slam) 70%+12 -> 220%+45 per rank
+  sweepDmg: [90, 20], // Sweeping Arc 10%+8 -> 90%+20 per rank
+  flurryPct: [42, 1, 55], // Flurry Jab stabs 50%+1.5 (cap 75) -> 42%+1 (cap 55)
+  tempestDmg: [32, 5], // Tempest of Spears 45%+7 -> 32%+5 per rank
+};

@@ -1,0 +1,770 @@
+{
+ "A1-thrower": {
+  "30": {
+   "sc": {
+    "pack": {
+     "t": 1.2950000000000002,
+     "lostPct": 1.016949152542373,
+     "shoves": 0,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0,
+     "hits": 0.5,
+     "refills": 0,
+     "deaths": 0
+    },
+    "champ": {
+     "t": 2.1866666666666665,
+     "lostPct": 0,
+     "shoves": 0,
+     "chillS": 0,
+     "kiteS": 0.04666666666666666,
+     "walkS": 0,
+     "hits": 0,
+     "refills": 0,
+     "deaths": 0
+    },
+    "boss": {
+     "t": 4.790000000000001,
+     "lostPct": 0,
+     "shoves": 0,
+     "chillS": 0,
+     "kiteS": 0.09333333333333332,
+     "walkS": 0,
+     "hits": 0,
+     "refills": 0,
+     "deaths": 0
+    }
+   },
+   "fight": 22.113333333333337,
+   "lostPct": 10.16949152542373,
+   "refills": 0,
+   "deaths": 0,
+   "eff": 22.113333333333337
+  },
+  "50": {
+   "sc": {
+    "pack": {
+     "t": 1.4016666666666668,
+     "lostPct": 5.8192090395480225,
+     "shoves": 0,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0,
+     "hits": 0.9,
+     "refills": 0,
+     "deaths": 0
+    },
+    "champ": {
+     "t": 2.7383333333333337,
+     "lostPct": 20.24482109227872,
+     "shoves": 0.9,
+     "chillS": 0,
+     "kiteS": 0.45166666666666677,
+     "walkS": 0,
+     "hits": 0.9,
+     "refills": 0,
+     "deaths": 0
+    },
+    "boss": {
+     "t": 7.8566666666666665,
+     "lostPct": 0,
+     "shoves": 0,
+     "chillS": 0,
+     "kiteS": 1.3033333333333337,
+     "walkS": 0,
+     "hits": 0,
+     "refills": 0,
+     "deaths": 0
+    }
+   },
+   "fight": 27.35,
+   "lostPct": 98.68173258003766,
+   "refills": 0,
+   "deaths": 0,
+   "eff": 27.35
+  },
+  "70": {
+   "sc": {
+    "pack": {
+     "t": 1.1716666666666666,
+     "lostPct": 6.213720316622691,
+     "shoves": 0,
+     "chillS": 0.17833333333333334,
+     "kiteS": 0,
+     "walkS": 0,
+     "hits": 0.6,
+     "refills": 0,
+     "deaths": 0
+    },
+    "champ": {
+     "t": 3.456666666666666,
+     "lostPct": 18.984168865435354,
+     "shoves": 0.8,
+     "chillS": 0,
+     "kiteS": 0.5133333333333334,
+     "walkS": 0.009999999999999998,
+     "hits": 0.8,
+     "refills": 0,
+     "deaths": 0
+    },
+    "boss": {
+     "t": 11.121666666666666,
+     "lostPct": 7.440633245382585,
+     "shoves": 0,
+     "chillS": 0,
+     "kiteS": 2.3333333333333295,
+     "walkS": 0,
+     "hits": 0.3,
+     "refills": 0,
+     "deaths": 0
+    }
+   },
+   "fight": 29.751666666666665,
+   "lostPct": 107.54617414248021,
+   "refills": 0,
+   "deaths": 0,
+   "eff": 29.751666666666665
+  }
+ },
+ "A1-thr-jav": {
+  "30": {
+   "sc": {
+    "pack": {
+     "t": 1.2516666666666665,
+     "lostPct": 0.7303370786516854,
+     "shoves": 0,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0,
+     "hits": 0.4,
+     "refills": 0,
+     "deaths": 0
+    },
+    "champ": {
+     "t": 2.6316666666666664,
+     "lostPct": 0,
+     "shoves": 0,
+     "chillS": 0,
+     "kiteS": 0.12333333333333332,
+     "walkS": 0,
+     "hits": 0,
+     "refills": 0,
+     "deaths": 0
+    },
+    "boss": {
+     "t": 5.57,
+     "lostPct": 0,
+     "shoves": 0,
+     "chillS": 0,
+     "kiteS": 0.23333333333333345,
+     "walkS": 0,
+     "hits": 0,
+     "refills": 0,
+     "deaths": 0
+    }
+   },
+   "fight": 23.349999999999998,
+   "lostPct": 7.3033707865168545,
+   "refills": 0,
+   "deaths": 0,
+   "eff": 23.349999999999998
+  },
+  "50": {
+   "sc": {
+    "pack": {
+     "t": 1.2683333333333333,
+     "lostPct": 4.299242424242425,
+     "shoves": 0,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0,
+     "hits": 0.7,
+     "refills": 0,
+     "deaths": 0
+    },
+    "champ": {
+     "t": 2.8533333333333335,
+     "lostPct": 12.916666666666666,
+     "shoves": 0,
+     "chillS": 0,
+     "kiteS": 0.43500000000000005,
+     "walkS": 0,
+     "hits": 0.7,
+     "refills": 0,
+     "deaths": 0
+    },
+    "boss": {
+     "t": 8.156666666666665,
+     "lostPct": 0,
+     "shoves": 0,
+     "chillS": 0,
+     "kiteS": 1.2300000000000006,
+     "walkS": 0,
+     "hits": 0,
+     "refills": 0,
+     "deaths": 0
+    }
+   },
+   "fight": 26.546666666666667,
+   "lostPct": 68.82575757575758,
+   "refills": 0,
+   "deaths": 0,
+   "eff": 26.546666666666667
+  },
+  "70": {
+   "sc": {
+    "pack": {
+     "t": 1.2733333333333334,
+     "lostPct": 3.583662714097497,
+     "shoves": 0,
+     "chillS": 0.20666666666666672,
+     "kiteS": 0.034999999999999996,
+     "walkS": 0,
+     "hits": 0.6,
+     "refills": 0,
+     "deaths": 0
+    },
+    "champ": {
+     "t": 3.708333333333333,
+     "lostPct": 18.52437417654809,
+     "shoves": 0,
+     "chillS": 0,
+     "kiteS": 0.5600000000000003,
+     "walkS": 0,
+     "hits": 0.9,
+     "refills": 0,
+     "deaths": 0
+    },
+    "boss": {
+     "t": 11.363333333333333,
+     "lostPct": 8.722002635046113,
+     "shoves": 0,
+     "chillS": 0,
+     "kiteS": 2.078333333333331,
+     "walkS": 0,
+     "hits": 0.3,
+     "refills": 0,
+     "deaths": 0
+    }
+   },
+   "fight": 31.513333333333332,
+   "lostPct": 81.60737812911727,
+   "refills": 0,
+   "deaths": 0,
+   "eff": 31.513333333333332
+  }
+ },
+ "A2-reaver": {
+  "30": {
+   "sc": {
+    "pack": {
+     "t": 1.1183333333333334,
+     "lostPct": 1.2146892655367232,
+     "shoves": 0,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0.3483333333333333,
+     "hits": 0.5,
+     "refills": 0,
+     "deaths": 0
+    },
+    "champ": {
+     "t": 2.9716666666666667,
+     "lostPct": 7.5141242937853105,
+     "shoves": 0,
+     "chillS": 0.19333333333333327,
+     "kiteS": 0,
+     "walkS": 0.21833333333333335,
+     "hits": 0.9,
+     "refills": 0,
+     "deaths": 0
+    },
+    "boss": {
+     "t": 8.804999999999998,
+     "lostPct": 88.67231638418079,
+     "shoves": 0,
+     "chillS": 5.729999999999985,
+     "kiteS": 0,
+     "walkS": 0.3,
+     "hits": 5.4,
+     "refills": 0.5,
+     "deaths": 0
+    }
+   },
+   "fight": 25.931666666666665,
+   "lostPct": 115.84745762711864,
+   "refills": 0.5,
+   "deaths": 0,
+   "eff": 27.931666666666665
+  },
+  "50": {
+   "sc": {
+    "pack": {
+     "t": 1.1833333333333333,
+     "lostPct": 6.421845574387947,
+     "shoves": 0.1,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0.39666666666666683,
+     "hits": 0.8,
+     "refills": 0,
+     "deaths": 0
+    },
+    "champ": {
+     "t": 3.47,
+     "lostPct": 43.38983050847458,
+     "shoves": 1.3,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0.20999999999999996,
+     "hits": 2.2,
+     "refills": 0,
+     "deaths": 0
+    },
+    "boss": {
+     "t": 12.516666666666667,
+     "lostPct": 169.02071563088515,
+     "shoves": 0,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0.2766666666666666,
+     "hits": 10.3,
+     "refills": 1.5,
+     "deaths": 0
+    }
+   },
+   "fight": 31.29,
+   "lostPct": 320.0188323917138,
+   "refills": 1.5,
+   "deaths": 0,
+   "eff": 37.29
+  },
+  "70": {
+   "sc": {
+    "pack": {
+     "t": 1.2549999999999997,
+     "lostPct": 11.16094986807388,
+     "shoves": 0.2,
+     "chillS": 0.25333333333333335,
+     "kiteS": 0,
+     "walkS": 0.4633333333333335,
+     "hits": 1,
+     "refills": 0,
+     "deaths": 0
+    },
+    "champ": {
+     "t": 3.0616666666666665,
+     "lostPct": 40.23746701846966,
+     "shoves": 1.3,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0.22833333333333333,
+     "hits": 1.8,
+     "refills": 0,
+     "deaths": 0
+    },
+    "boss": {
+     "t": 17.508333333333336,
+     "lostPct": 260.44179785986523,
+     "shoves": 0,
+     "chillS": 13.846666666666925,
+     "kiteS": 0,
+     "walkS": 0.27,
+     "hits": 14.1,
+     "refills": 2.6,
+     "deaths": 0.1
+    }
+   },
+   "fight": 36.18166666666667,
+   "lostPct": 452.52623057754334,
+   "refills": 2.6,
+   "deaths": 0.1,
+   "eff": 49.58166666666667
+  }
+ },
+ "A3-warden": {
+  "30": {
+   "sc": {
+    "pack": {
+     "t": 3.0949999999999998,
+     "lostPct": 2.668539325842696,
+     "shoves": 0,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0.631666666666667,
+     "hits": 1.6,
+     "refills": 0,
+     "deaths": 0
+    },
+    "champ": {
+     "t": 3.6,
+     "lostPct": 0.7022471910112359,
+     "shoves": 0,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0.29,
+     "hits": 0.1,
+     "refills": 0,
+     "deaths": 0
+    },
+    "boss": {
+     "t": 7.731666666666667,
+     "lostPct": 45.42134831460674,
+     "shoves": 0,
+     "chillS": 1.828333333333332,
+     "kiteS": 0,
+     "walkS": 0.3666666666666667,
+     "hits": 3.6,
+     "refills": 0,
+     "deaths": 0
+    }
+   },
+   "fight": 45.88166666666667,
+   "lostPct": 73.51123595505616,
+   "refills": 0,
+   "deaths": 0,
+   "eff": 45.88166666666667
+  },
+  "50": {
+   "sc": {
+    "pack": {
+     "t": 3.0883333333333334,
+     "lostPct": 14.128787878787879,
+     "shoves": 0,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0.6250000000000003,
+     "hits": 2.4,
+     "refills": 0,
+     "deaths": 0
+    },
+    "champ": {
+     "t": 3.5583333333333327,
+     "lostPct": 20.587121212121215,
+     "shoves": 0,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0.13166666666666665,
+     "hits": 1.3,
+     "refills": 0,
+     "deaths": 0
+    },
+    "boss": {
+     "t": 9.413333333333332,
+     "lostPct": 60.83333333333333,
+     "shoves": 0,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0.3483333333333334,
+     "hits": 5.6,
+     "refills": 0,
+     "deaths": 0
+    }
+   },
+   "fight": 47.413333333333334,
+   "lostPct": 243.29545454545456,
+   "refills": 0,
+   "deaths": 0,
+   "eff": 47.413333333333334
+  },
+  "70": {
+   "sc": {
+    "pack": {
+     "t": 3.2599999999999993,
+     "lostPct": 15.955204216073781,
+     "shoves": 0,
+     "chillS": 0.9566666666666668,
+     "kiteS": 0,
+     "walkS": 0.7000000000000004,
+     "hits": 2.4,
+     "refills": 0,
+     "deaths": 0
+    },
+    "champ": {
+     "t": 3.7049999999999996,
+     "lostPct": 21.620553359683793,
+     "shoves": 0,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0.205,
+     "hits": 1.3,
+     "refills": 0,
+     "deaths": 0
+    },
+    "boss": {
+     "t": 10.98333333333333,
+     "lostPct": 75.08563899868248,
+     "shoves": 0,
+     "chillS": 3.1733333333333267,
+     "kiteS": 0,
+     "walkS": 0.35500000000000004,
+     "hits": 6.4,
+     "refills": 0,
+     "deaths": 0
+    }
+   },
+   "fight": 50.993333333333325,
+   "lostPct": 277.8787878787879,
+   "refills": 0,
+   "deaths": 0,
+   "eff": 50.993333333333325
+  }
+ },
+ "A3-wd-2h": {
+  "30": {
+   "sc": {
+    "pack": {
+     "t": 3.845,
+     "lostPct": 4.293785310734464,
+     "shoves": 0,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0.6566666666666671,
+     "hits": 2.4,
+     "refills": 0,
+     "deaths": 0
+    },
+    "champ": {
+     "t": 3.353333333333333,
+     "lostPct": 0,
+     "shoves": 0,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0.1983333333333333,
+     "hits": 0,
+     "refills": 0,
+     "deaths": 0
+    },
+    "boss": {
+     "t": 6.498333333333332,
+     "lostPct": 37.79661016949152,
+     "shoves": 0,
+     "chillS": 1.8899999999999977,
+     "kiteS": 0,
+     "walkS": 0.2899999999999999,
+     "hits": 2.7,
+     "refills": 0,
+     "deaths": 0
+    }
+   },
+   "fight": 51.655,
+   "lostPct": 80.73446327683615,
+   "refills": 0,
+   "deaths": 0,
+   "eff": 51.655
+  },
+  "50": {
+   "sc": {
+    "pack": {
+     "t": 3.7400000000000007,
+     "lostPct": 21.1864406779661,
+     "shoves": 0.7,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0.6800000000000005,
+     "hits": 3,
+     "refills": 0,
+     "deaths": 0
+    },
+    "champ": {
+     "t": 3.2916666666666665,
+     "lostPct": 26.252354048964218,
+     "shoves": 1.5,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0.07833333333333334,
+     "hits": 1.5,
+     "refills": 0,
+     "deaths": 0
+    },
+    "boss": {
+     "t": 7.906666666666666,
+     "lostPct": 51.80790960451977,
+     "shoves": 0,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0.24833333333333335,
+     "hits": 4.2,
+     "refills": 0,
+     "deaths": 0
+    }
+   },
+   "fight": 51.89000000000001,
+   "lostPct": 316.1770244821092,
+   "refills": 0,
+   "deaths": 0,
+   "eff": 51.89000000000001
+  },
+  "70": {
+   "sc": {
+    "pack": {
+     "t": 3.5583333333333327,
+     "lostPct": 21.2532981530343,
+     "shoves": 0.5,
+     "chillS": 1.833333333333331,
+     "kiteS": 0,
+     "walkS": 0.8983333333333341,
+     "hits": 2.6,
+     "refills": 0,
+     "deaths": 0
+    },
+    "champ": {
+     "t": 3.8200000000000003,
+     "lostPct": 28.3245382585752,
+     "shoves": 1.5,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0.16833333333333333,
+     "hits": 1.5,
+     "refills": 0,
+     "deaths": 0
+    },
+    "boss": {
+     "t": 9.716666666666667,
+     "lostPct": 82.41424802110818,
+     "shoves": 0,
+     "chillS": 5.02833333333332,
+     "kiteS": 0,
+     "walkS": 0.24666666666666667,
+     "hits": 5.6,
+     "refills": 0,
+     "deaths": 0
+    }
+   },
+   "fight": 52.94,
+   "lostPct": 351.59630606860156,
+   "refills": 0,
+   "deaths": 0,
+   "eff": 52.94
+  }
+ },
+ "A4-rh-tempest": {
+  "30": {
+   "sc": {
+    "pack": {
+     "t": 1.065,
+     "lostPct": 1.2429378531073447,
+     "shoves": 0,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0.36666666666666675,
+     "hits": 0.5,
+     "refills": 0,
+     "deaths": 0
+    },
+    "champ": {
+     "t": 2.708333333333333,
+     "lostPct": 13.135593220338984,
+     "shoves": 0,
+     "chillS": 0.4150000000000002,
+     "kiteS": 0,
+     "walkS": 0.205,
+     "hits": 1.6,
+     "refills": 0,
+     "deaths": 0
+    },
+    "boss": {
+     "t": 5.010000000000001,
+     "lostPct": 50.593220338983045,
+     "shoves": 0,
+     "chillS": 2.409999999999996,
+     "kiteS": 0,
+     "walkS": 0.28333333333333327,
+     "hits": 3,
+     "refills": 0,
+     "deaths": 0
+    }
+   },
+   "fight": 21.076666666666664,
+   "lostPct": 89.29378531073446,
+   "refills": 0,
+   "deaths": 0,
+   "eff": 21.076666666666664
+  },
+  "50": {
+   "sc": {
+    "pack": {
+     "t": 1.1583333333333334,
+     "lostPct": 6.817325800376648,
+     "shoves": 0.1,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0.37833333333333347,
+     "hits": 0.8,
+     "refills": 0,
+     "deaths": 0
+    },
+    "champ": {
+     "t": 2.7766666666666664,
+     "lostPct": 34.76459510357815,
+     "shoves": 1.3,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0.1833333333333333,
+     "hits": 1.9,
+     "refills": 0,
+     "deaths": 0
+    },
+    "boss": {
+     "t": 6.083333333333334,
+     "lostPct": 73.54048964218455,
+     "shoves": 0,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0.255,
+     "hits": 4.5,
+     "refills": 0,
+     "deaths": 0
+    }
+   },
+   "fight": 23.22,
+   "lostPct": 211.24293785310735,
+   "refills": 0,
+   "deaths": 0,
+   "eff": 23.22
+  },
+  "70": {
+   "sc": {
+    "pack": {
+     "t": 1.2166666666666666,
+     "lostPct": 9.116094986807388,
+     "shoves": 0.1,
+     "chillS": 0.28166666666666684,
+     "kiteS": 0,
+     "walkS": 0.43333333333333346,
+     "hits": 0.9,
+     "refills": 0,
+     "deaths": 0
+    },
+    "champ": {
+     "t": 2.8033333333333337,
+     "lostPct": 40.118733509234836,
+     "shoves": 1.3,
+     "chillS": 0.06666666666666671,
+     "kiteS": 0,
+     "walkS": 0.22166666666666662,
+     "hits": 1.8,
+     "refills": 0,
+     "deaths": 0
+    },
+    "boss": {
+     "t": 6.780000000000001,
+     "lostPct": 101.2137203166227,
+     "shoves": 0,
+     "chillS": 4.564999999999989,
+     "kiteS": 0,
+     "walkS": 0.2516666666666666,
+     "hits": 5.1,
+     "refills": 0.3,
+     "deaths": 0
+    }
+   },
+   "fight": 24.553333333333335,
+   "lostPct": 272.61213720316624,
+   "refills": 0.3,
+   "deaths": 0,
+   "eff": 25.753333333333334
+  }
+ }
+}
