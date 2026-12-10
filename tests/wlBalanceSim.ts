@@ -214,3 +214,92 @@ export function killT(L: number, b: WB, s: Scn, seed = 1, surge0 = 75, cap = 120
 /** seconds of fighting per floor: 8 trash packs (half bunched, half spread), 2 champion packs, the boss */
 export const FLOOR = { trash: 8, champ: 2, boss: 1 };
 export const floorSecs = (t: Record<Scn, number>) => FLOOR.trash * (t.tight6 + t.loose6) / 2 + FLOOR.champ * t.champ3 + FLOOR.boss * t.boss;
+
+// ---------------------------------------------------------------- v2 (Dec 9 evening): LIVE enemies
+// Monsters use the real AI, timings and damage: they walk in, crowd, charge (chargers 2.5-7 tiles away, 4 s cooldown,
+// a hit plus a 0.6-tile shove), shoot, explode, chill (cold hits: 1.5 s at -35% move speed), and bosses slam / nova.
+// She starts 5 tiles from the pack. Melee builds walk in and swing; throw builds (Skewer main) stand off and step back
+// when a melee monster gets within 1.8 tiles. Her life is effectively infinite so we can count what she takes.
+export interface Live { t: number; lostPct: number; shoves: number; chillS: number; kiteS: number; walkS: number; hits: number; refills: number; deaths: number }
+export type LiveScn = "pack" | "champ" | "boss";
+export interface LiveOpt { noShove?: boolean; noChill?: boolean; kite?: boolean }
+export function liveFight(L: number, b: WB, s: LiveScn, seed = 1, o: LiveOpt = {}, cap = 60): Live {
+  const realRandom = Math.random;
+  Math.random = seeded(seed * 733 + 29);
+  try {
+    const g = new Game(events, null, 31 + seed, { cls: "wildlance", name: "" });
+    const floor = floorFor(L);
+    g.goDungeon(floor);
+    setup(g, L, b);
+    const p = g.player;
+    p.resource = 75;
+    const { cx, cy } = bigRoom(g);
+    const rng = seeded(seed * 57 + 11);
+    const ml = mlvlOf(floor);
+    const ks = actDef(floor).monsters;
+    const melee = ks.filter((k) => MONSTERS[k].behavior === "melee" || MONSTERS[k].behavior === "charger");
+    const px = cx - 2.5, py = cy;
+    const ms: Monster[] = [];
+    const sp = (k: string, x: number, y: number) => (g as any).spawn(k, ml, x, y, 1) as Monster;
+    const jit = () => ({ x: px + 5 + (rng() - 0.5) * 2.4, y: py + (rng() - 0.5) * 2.4 });
+    if (s === "pack") for (let i = 0; i < 6; i++) { const q = jit(); ms.push(sp(ks[Math.floor(rng() * ks.length)], q.x, q.y)); }
+    if (s === "champ") for (let i = 0; i < 3; i++) { const q = jit(); const m = sp(melee[Math.floor(rng() * melee.length)], q.x, q.y); g.makeElite(m, 1, ["strong"], ""); ms.push(m); }
+    if (s === "boss") ms.push((g as any).spawnBoss(floor, px + 5, py, 1) as Monster);
+    for (const m of ms) { m.state = "chase"; (m as any).homeX = m.x; (m as any).homeY = m.y; m.cd = rng() * 2; }
+    g.monsters = ms; g.allies = []; g.projectiles = [];
+    (g as any).graceUntil = 0;
+    p.x = px; p.y = py; p.moveTarget = null;
+    const d0 = g.derived();
+    let lost = 0, shoves = 0, chillS = 0, kiteS = 0, hits = 0;
+    const orig = g.hurtPlayer.bind(g);
+    g.hurtPlayer = ((src: any, d: any, roll: boolean, how: any, from: any) => { const h0 = p.hp; orig(src, d, roll, how, from); if (h0 - p.hp > 0) { lost += h0 - p.hp; hits++; } }) as typeof g.hurtPlayer;
+    const om = (g as any).moveEntity.bind(g);
+    (g as any).moveEntity = (e: { x: number; y: number }, dx: number, dy: number, r: number) => {
+      if (e === p && Math.hypot(dx, dy) > 0.5) { shoves++; if (o.noShove) return; }
+      om(e, dx, dy, r);
+    };
+    const thrower = b.main === "wl_skewer";
+    const kite = o.kite ?? thrower;
+    const dt = 1 / 60;
+    let kiteT = 0, kx = 0, ky = 0;
+    let refills = 0, deaths = 0, walkS = 0;
+    p.hp = d0.maxHp;
+    const done = (t: number) => ({ t, lostPct: (100 * lost) / d0.maxHp, shoves, chillS, kiteS, walkS, hits, refills, deaths });
+    for (let f = 0; f * dt < cap; f++) {
+      // real life, real leech/regen. Below 35% she drinks / steps out (a refill, costs RECOVER_S); at 0 it is a death.
+      if (p.dead || p.hp <= 0) { deaths++; p.dead = false; p.hp = d0.maxHp; }
+      else if (p.hp < 0.35 * d0.maxHp) { refills++; p.hp = d0.maxHp; }
+      if (o.noChill) p.chillT = 0;
+      if (p.chillT > 0) chillS += dt;
+      const w = p.wl!;
+      if (b.util === "wl_tempo") w.tempo = 999;
+      if (b.util === "wl_ward") w.ward = 999;
+      const alive = ms.filter((m) => m.state !== "dead" && m.hp > 0);
+      if (!alive.length) return done(f * dt);
+      if (b.util === "wl_mark") { const big = [...alive].sort((a, c) => c.maxHp - a.maxHp)[0]; w.mark = 999; w.markId = big.id; }
+      let near = alive[0], nd = 1e9;
+      for (const m of alive) { const dd = Math.hypot(m.x - p.x, m.y - p.y); if (dd < nd) { nd = dd; near = m; } }
+      let mx = 0, my = 0, mag = 0, attack = true;
+      const threat = alive.filter((m) => m.def.behavior !== "ranged" && Math.hypot(m.x - p.x, m.y - p.y) < 1.8);
+      if (kite && kiteT <= 0 && threat.length) {
+        const ax = threat.reduce((a, m) => a + m.x, 0) / threat.length, ay = threat.reduce((a, m) => a + m.y, 0) / threat.length;
+        const l = Math.hypot(p.x - ax, p.y - ay) || 1;
+        kx = (p.x - ax) / l; ky = (p.y - ay) / l; kiteT = 0.45;
+      }
+      if (kiteT > 0) { kiteT -= dt; kiteS += dt; mx = kx; my = ky; mag = 1; attack = false; }
+      else if (nd > (thrower ? 7.5 : 5)) {
+        walkS += dt; const l = nd || 1; mx = (near.x - p.x) / l; my = (near.y - p.y) / l; mag = 1; attack = false; }
+      const res0 = p.resource ?? 0;
+      const ultOk = !!b.ult && L >= 18 && nd < 4.5;
+      if (p.action?.type === "approach") walkS += dt;
+      const tr = (globalThis as any).__trace as string[] | undefined;
+      if (tr && f % 12 === 0) tr.push(`${(f * dt).toFixed(1)} ${p.action?.type ?? "-"}:${(p.action as any)?.skill ?? ""} r${Math.round(p.resource ?? 0)} n${alive.length} hp${Math.round(alive.reduce((a, m) => a + m.hp, 0))} d${nd.toFixed(1)} ${alive.map((m) => String(m.def.kind ?? "?")[0] + String(m.state)[0]).join("")}`);
+      g.update(dt, { mx, my, mag, attack, skills: [attack && !!b.combat && res0 >= (b.spendAt ?? 40), attack && ultOk, false] });
+    }
+    return done(cap);
+  } finally { Math.random = realRandom; }
+}
+/** seconds lost per full life bar taken (drink, step out, wait for the potion): an assumption, see the Page */
+export const RECOVER_S = 4;
+export const DEATH_S = 30;
+export const LIVE_FLOOR = { pack: 10, champ: 2, boss: 1 };

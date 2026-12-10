@@ -702,6 +702,7 @@ export function updateWildlance(g: WlHost, dt: number, d: Derived) {
   const spawned: WlFx[] = [];
   for (const f of g.wlFx) {
     f.t += dt;
+    if (f.k === "field" && BAL.wlFieldFollow) { f.x = p.x; f.y = p.y; } // proposal knob: Spearfield moves with her (0 = live)
     if ((f.k === "fall" || f.k === "sky" || f.k === "storm" || f.k === "det") && !f.done) {
       if (f.target && alive(f.target) && f.t < f.life - 0.12) {
         f.x = f.target.x;

@@ -60,6 +60,10 @@ export const BAL = {
   charge: 1.0,
   /** seconds after you enter a floor in which nothing can start a charge */
   graceS: 3.5,
+  /** proposal knobs (balance/wl-proposal), live-neutral: with a shield, the share of a charger's shove and of chill time you still get */
+  steadyShove: 1,
+  steadyChill: 1,
+  wlFieldFollow: 0,
   /** exploder burst (was the monster's full damage) and each bolt of an act boss's fan (was 0.5-0.9 of a boss hit) */
   exploder: 0.55,
   fan: 0.7,

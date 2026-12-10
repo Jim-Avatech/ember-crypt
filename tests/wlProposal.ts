@@ -6,10 +6,22 @@ const L = (l: number) => Math.max(1, l);
 const lin = (a: number, b: number) => (l: number) => a + b * (L(l) - 1);
 export const PROPOSAL_BAL: Record<string, number> = {
   wlFieldTrue: 1, wlFxMax: 1, wlSplinterSurge: 0, wlSplinterN: 3, wlThrow2H: 1, wlThrowJav: 1.1, wlWardShieldIas: 0.05, wlWardShieldDef: 1.5,
+  // Dec 9 evening, CC pick "Steady": a shield (any class) stops the charger shove and halves chill (1.5 s -> 0.75 s)
+  steadyShove: 0,
+  steadyChill: 0.5,
 };
 export const PROPOSAL_BASES: Record<string, { speed?: number; dmgMul?: number }> = {
   javelin: { speed: 0.45, dmgMul: 1.25 },
 };
+/** extra overrides for experiments: WL_X='{"tempestDmg":[38,6],"CONV_T":2.5}' ([a,b] = lin(a,b)) */
+export function extraWL(): Record<string, unknown> {
+  const env = (globalThis as any).process?.env ?? {};
+  if (!env.WL_X) return {};
+  const x = JSON.parse(env.WL_X) as Record<string, number | number[]>;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(x)) out[k] = Array.isArray(v) ? (k === "prismDmg" ? (m: number) => v[0] + v[1] * (Math.min(m, 20) - 1) : lin(v[0], v[1])) : v;
+  return out;
+}
 export function PROPOSAL_WL(o: Record<string, any>): Record<string, unknown> {
   return {
     // Spearfield: ticks now really are X% of a weapon hit (was 100% + X%), 40+2/rank -> 25+1.5/rank, one field at a time (wlFxMax)
@@ -35,3 +47,7 @@ export function PROPOSAL_WL(o: Record<string, any>): Record<string, unknown> {
     convDmg: lin(25, 2.5),
   };
 }
+
+/** Round-2 candidates from the live-enemy sim (NOT in PROPOSAL_*; tested with WL_X / WL_BAL in tests/wl-live.sim.test.ts):
+ *  WL_BAL='{"steadyShove":0,"steadyChill":0.5,"wlFieldFollow":1,"wlFxMax":2}' WL_X='{"sweepDmg":[50,12],"novaDmg":[140,20],"fieldPct":[40,2]}' */
+export const LIVE_R2 = { bal: { wlFieldFollow: 1, wlFxMax: 2 }, wl: { sweepDmg: [50, 12], novaDmg: [140, 20], fieldPct: [40, 2] } };

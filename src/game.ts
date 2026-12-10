@@ -6028,7 +6028,9 @@ export class Game {
           m.atkT = m.def.atkInterval;
           this.monsterHit(m, d, BAL.charge);
           const l = dist || 1;
-          this.moveEntity(p, (dx / l) * 0.6, (dy / l) * 0.6, p.r);
+          // proposal knob (balance/wl-proposal): "Steady" - a shield cuts the charge shove (BAL.steadyShove = share kept; 1 = live)
+          const shove = 0.6 * (p.equip.off?.baseId === "shield" ? BAL.steadyShove : 1);
+          if (shove > 0) this.moveEntity(p, (dx / l) * shove, (dy / l) * shove, p.r);
         } else if (Math.hypot(m.x - ox, m.y - oy) < sp * mdt * 0.3) m.charging = 0;
         continue;
       }
@@ -6237,7 +6239,7 @@ export class Game {
       dmg = now;
       this.events.sound("poison");
     } else if (src.elem === "cold") {
-      p.chillT = 1.5;
+      p.chillT = 1.5 * (p.equip.off?.baseId === "shield" ? BAL.steadyChill : 1); // proposal knob "Steady" (1 = live)
       this.events.sound("chill");
     }
     // v1.6 Sorceress: cold armors strike back, Energy Shield takes its share from mana
