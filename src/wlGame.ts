@@ -10,7 +10,8 @@ import { lineOfSight } from "./map";
 import type { Elem } from "./data/monsters";
 import { rand } from "./rng";
 import { SKILL_BY_ID, openStances, type SkillDef, modOnSkill } from "./data/skills";
-import { meleeHitDist } from "./data/items";
+import { isTwoHanded, meleeHitDist } from "./data/items";
+import { BAL } from "./balance";
 import { type ClassResourceDef, resourceHitGain, spendAllInfo, type SpendAllInfo } from "./data/resources";
 import { startCooldown } from "./spells";
 import * as WL from "./data/wildlance";
@@ -177,7 +178,8 @@ export function wlDefense(g: WlHost): { def: number; res: number } {
   const w = g.player.wl;
   if (!w || !(w.ward > 0)) return { def: 0, res: 0 };
   const l = lvlOf(g, "wl_ward");
-  return { def: WL.wardDef(l) + (g.modOn("wl_ward", "wl_ward_hard") ? WL.hardenedDef(g.modLevel("wl_ward")) : 0), res: WL.wardRes(l) };
+  const sh = g.player.equip.off?.baseId === "shield" ? BAL.wlWardShieldDef : 1;
+  return { def: (WL.wardDef(l) + (g.modOn("wl_ward", "wl_ward_hard") ? WL.hardenedDef(g.modLevel("wl_ward")) : 0)) * sh, res: WL.wardRes(l) };
 }
 /** Wild Tempo / Ward · Fleet: attack speed and move speed (fractions) */
 export function wlSpeed(g: WlHost): { ias: number; move: number } {
@@ -191,6 +193,7 @@ export function wlSpeed(g: WlHost): { ias: number; move: number } {
     move += t + (g.modOn("wl_tempo", "wl_tempo_feet") ? WL.fleetFeet(g.modLevel("wl_tempo")) / 100 : 0);
   }
   if (w.ward > 0 && g.modOn("wl_ward", "wl_ward_fleet")) move += WL.fleetMove(g.modLevel("wl_ward")) / 100;
+  if (w.ward > 0 && BAL.wlWardShieldIas && g.player.equip.off?.baseId === "shield") ias += BAL.wlWardShieldIas;
   return { ias, move };
 }
 /** Surge on hit ×1.5 with Wild Tempo · Surge */
@@ -326,6 +329,21 @@ function throwSpear(g: WlHost, id: string, d: Derived, to: { x: number; y: numbe
   g.hitLog.push({ hand: 0, skill: id, t: g.time });
 }
 
+/** Dec 9 proposal: thrown skills' weapon factor (1 with the live defaults) */
+function throwMul(g: WlHost): number {
+  const it = g.player.equip.main;
+  if (!it) return 1;
+  return isTwoHanded(it) ? BAL.wlThrow2H : it.baseId === "javelin" ? BAL.wlThrowJav : 1;
+}
+/** Dec 9 proposal: keep only the newest `BAL.wlFxMax` Spearfields and Fallout patches (no limit at 0) */
+function capFx(g: WlHost) {
+  if (!(BAL.wlFxMax > 0)) return;
+  for (const k of ["field", "fallout"] as const) {
+    const mine = g.wlFx.filter((f) => f.k === k);
+    if (mine.length > BAL.wlFxMax) { const drop = new Set(mine.slice(0, mine.length - BAL.wlFxMax)); g.wlFx = g.wlFx.filter((f) => !drop.has(f)); }
+  }
+}
+
 /** the Wildlance's skills: Basics swing or throw (Surge on hit), Combat spends Surge, Utility is free, Ultimates share a cooldown */
 export function castWildlance(g: WlHost, id: string, s: SkillDef, lvl: number, d: Derived): boolean {
   const p = g.player;
@@ -396,7 +414,7 @@ export function castWildlance(g: WlHost, id: string, s: SkillDef, lvl: number, d
       const t = inPlace(g, id, WL.SKEWER_RANGE, d, 0.9);
       const pierce = g.modOn(id, "wl_skewer_pierce") ? WL.pierceCount(ml) : 0;
       const heavy = g.modOn(id, "wl_skewer_heavy") ? 1 + WL.heavyPct(ml) / 100 : 1;
-      throwSpear(g, id, d, t, WL.SKEWER_RANGE, { pct: WL.skewerDmg(lvl), mult: heavy, status: 1, pierce, elem, heavy: heavy > 1, wide: pierce > 0 }, []);
+      throwSpear(g, id, d, t, WL.SKEWER_RANGE, { pct: WL.skewerDmg(lvl), mult: heavy * throwMul(g), status: 1, pierce, elem, heavy: heavy > 1, wide: pierce > 0 }, []);
       return true;
     }
     case "wl_fall": {
@@ -405,8 +423,9 @@ export function castWildlance(g: WlHost, id: string, s: SkillDef, lvl: number, d
       const at = t ?? { x: p.x + p.fx * 4, y: p.y + p.fy * 4 };
       const r = WL.FALL_R + info.radius;
       const fallout = g.modOn(id, "wl_fall_fallout") ? { k: "fallout" as const, life: WL.FALLOUT_T, pct: WL.falloutPct(ml) } : undefined;
-      g.wlFx.push({ k: "fall", x: at.x, y: at.y, t: 0, life: WL.FALL_DELAY, r, elem, pct: WL.fallDmg(lvl), mult: info.ratio, status: info.status, vsElite: WL.fallVsElite(), target: t, then: fallout });
-      if (g.modOn(id, "wl_fall_twin")) g.wlFx.push({ k: "fall", x: at.x, y: at.y, t: 0, life: WL.FALL_DELAY + WL.TWIN_DELAY, r, elem, pct: WL.fallDmg(lvl), mult: (info.ratio * WL.twinPct(ml)) / 100, status: info.status, vsElite: WL.fallVsElite(), target: t });
+      const tm = throwMul(g);
+      g.wlFx.push({ k: "fall", x: at.x, y: at.y, t: 0, life: WL.FALL_DELAY, r, elem, pct: WL.fallDmg(lvl), mult: info.ratio * tm, status: info.status, vsElite: WL.fallVsElite(), target: t, then: fallout });
+      if (g.modOn(id, "wl_fall_twin")) g.wlFx.push({ k: "fall", x: at.x, y: at.y, t: 0, life: WL.FALL_DELAY + WL.TWIN_DELAY, r: r * BAL.wlTwinR, elem, pct: WL.fallDmg(lvl), mult: (info.ratio * tm * WL.twinPct(ml)) / 100, status: info.status, vsElite: WL.fallVsElite(), target: t });
       return true;
     }
     case "wl_nova": {
@@ -419,7 +438,7 @@ export function castWildlance(g: WlHost, id: string, s: SkillDef, lvl: number, d
         for (const m of g.monsters) if (alive(m) && Math.hypot(m.x - p.x, m.y - p.y) < R) g.applyPull(m, p.x, p.y);
       }
       novaAt(g, p.x, p.y, r, WL.novaDmg(lvl), info.ratio, info.status, elem, d.hands[0]);
-      if (g.modOn(id, "wl_nova_field")) g.wlFx.push({ k: "field", x: p.x, y: p.y, t: 0, life: WL.FIELD_T, r: WL.FIELD_R, elem, pct: WL.fieldPct(ml), mult: 1, status: 1, tick: WL.FIELD_TICK });
+      if (g.modOn(id, "wl_nova_field")) { g.wlFx.push({ k: "field", x: p.x, y: p.y, t: 0, life: WL.FIELD_T, r: WL.FIELD_R, elem, pct: BAL.wlFieldTrue ? 0 : WL.fieldPct(ml), mult: BAL.wlFieldTrue ? WL.fieldPct(ml) / 100 : 1, status: 1, tick: WL.FIELD_TICK }); capFx(g); }
       g.events.shake(Math.min(10, 4 + 2 * info.ratio));
       return true;
     }
@@ -427,7 +446,7 @@ export function castWildlance(g: WlHost, id: string, s: SkillDef, lvl: number, d
       const info = pay();
       const t = inPlace(g, id, WL.LANCE_RANGE, d, 1);
       const bolts = WL.LANCE_BOLTS + (sa ? WL.overchargeBolts(info.spent) : 0);
-      throwSpear(g, id, d, t, WL.LANCE_RANGE, { pct: WL.lanceDmg(lvl), mult: info.ratio, status: info.status, pierce: 0, elem, bolts });
+      throwSpear(g, id, d, t, WL.LANCE_RANGE, { pct: WL.lanceDmg(lvl), mult: info.ratio * throwMul(g), status: info.status, pierce: 0, elem, bolts });
       return true;
     }
     case "wl_ward":
@@ -621,10 +640,10 @@ export function wlProjHit(g: WlHost, q: Projectile, m: Monster): boolean {
     const ml = g.modLevel(sk);
     const hit = wlHit(g, m, h, { pct: o.pct, mult: o.mult, knock: o.heavy ? 2 : 1.2, elem: o.elem as WlElem }, q.bz);
     if (hit && g.modOn(sk, "wl_skewer_splinter")) {
-      const others = g.monsters.filter((x) => alive(x) && x !== m && Math.hypot(x.x - m.x, x.y - m.y) < WL.SPLINTER_R + x.def.radius).sort((a, b) => Math.hypot(a.x - m.x, a.y - m.y) - Math.hypot(b.x - m.x, b.y - m.y)).slice(0, 2);
+      const others = g.monsters.filter((x) => alive(x) && x !== m && Math.hypot(x.x - m.x, x.y - m.y) < WL.SPLINTER_R + x.def.radius).sort((a, b) => Math.hypot(a.x - m.x, a.y - m.y) - Math.hypot(b.x - m.x, b.y - m.y)).slice(0, BAL.wlSplinterN);
       for (const x of others) {
         g.zap(m.x, m.y, x.x, x.y);
-        wlHit(g, x, h, { pct: o.pct, mult: (o.mult * WL.splinterPct(ml)) / 100, sure: true, knock: 0.6, elem: o.elem as WlElem }, q.bz);
+        wlHit(g, x, h, { pct: o.pct, mult: (o.mult * WL.splinterPct(ml)) / 100, sure: true, knock: 0.6, elem: o.elem as WlElem }, BAL.wlSplinterSurge ? q.bz : undefined);
       }
     }
     if (o.pierce > 0) {
@@ -740,7 +759,7 @@ export function updateWildlance(g: WlHost, dt: number, d: Derived) {
       }
     }
   }
-  if (spawned.length) g.wlFx.push(...spawned);
+  if (spawned.length) { g.wlFx.push(...spawned); capFx(g); }
   g.wlFx = g.wlFx.filter((f) => (f.k === "fall" || f.k === "sky" || f.k === "storm" || f.k === "det" ? f.t < f.life + 0.35 : f.t < f.life));
 }
 

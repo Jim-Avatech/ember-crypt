@@ -20,6 +20,27 @@ export const BAL = {
   /** v1.59: the Wildlance AoE skills (Sweep, Resonant Nova / Mega Slam, Tempest) vs champions, uniques and bosses. Trash is unchanged. */
   wlAoeElite: 0.74,
   /**
+   * Dec 9 2026 PROPOSAL knobs (balance/wl-proposal, NOT live). Every default below keeps v1.66 behaviour exactly;
+   * the proposal sim (tests/wl-balance.sim.test.ts with WL_PROP=1) sets them.
+   * wlFieldTrue: Spearfield ticks deal fieldPct% of a weapon hit (as the text says) instead of 100% + fieldPct%.
+   * wlFxMax: at most this many Spearfields / Fallout patches of hers at once (0 = no limit).
+   * wlTwinR: Twin Fall's second spear lands in this share of Spearfall's radius.
+   * wlSplinterSurge: 1 = Splinter shards build Surge like a normal hit, 0 = they don't.
+   * wlThrow2H / wlThrowJav: thrown skills (Skewer, Spearfall, Splitting Lance) with a two-handed polearm / a javelin.
+   * wlWardShieldIas: attack speed while Elemental Ward is up and a shield is worn.
+   */
+  wlFieldTrue: 0,
+  wlFxMax: 0,
+  wlTwinR: 1,
+  wlSplinterSurge: 1,
+  /** Splinter shards per hit (live: 2) */
+  wlSplinterN: 2,
+  wlThrow2H: 1,
+  wlThrowJav: 1,
+  wlWardShieldIas: 0,
+  /** Elemental Ward's defense % is multiplied by this while a shield is worn (live: 1) */
+  wlWardShieldDef: 1,
+  /**
    * Monster damage curve: a multiplier on every monster's damage by floor (linear between the points, flat after the
    * last). It bends the old curve so a hit grows about as fast as a hero's life does, instead of ~8x faster.
    */

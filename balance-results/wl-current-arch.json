@@ -1,0 +1,1771 @@
+{
+ "label": "current",
+ "names": {
+  "A1-thrower": "Skirmisher (2H throws): Splinter Skewer + Twin Fall + Tempo·Surge + Tempest",
+  "A1-thr-jav": "Skirmisher on javelin + shield",
+  "A1-thr-lance": "Skirmisher with Seeking Lance",
+  "A2-reaver": "Reaver (2H melee): Full Sweep + Mega Slam + Tempo·Stoke + Tempest",
+  "A2-rv-field": "Reaver with Spearfield + Mark",
+  "A2-rv-sky": "Reaver: Third Beat Jab + Skybreak + Tempo·Stoke + Skypiercer",
+  "A3-warden": "Warden (javelin + shield): Flurry Jab + Spearfield + Ward·Hardened + Convergence·Prism",
+  "A3-wd-thorn": "Warden with Ward·Thorned",
+  "A3-wd-2h": "Warden build on a glaive (no shield)",
+  "A4-rhythm": "Rhythm (Basic-only): Flurry Jab + Tempo·Stoke + Convergence·Prism",
+  "A4-rh-tempest": "Rhythm with Tempest",
+  "A4-rh-splinter": "Rhythm, ranged: Splinter Skewer + Tempo·Stoke + Tempest"
+ },
+ "out": {
+  "A1-thrower": {
+   "30": {
+    "r": {
+     "boss": {
+      "dps": 1665.7666666666667,
+      "surgePerS": 48.10891975308512,
+      "ultPerMin": 10,
+      "combatPerMin": 71,
+      "hp": 7989
+     },
+     "champ3": {
+      "dps": 2225.8,
+      "surgePerS": 60.10830246913446,
+      "ultPerMin": 10,
+      "combatPerMin": 91,
+      "hp": 4578
+     },
+     "tight6": {
+      "dps": 4228.483333333334,
+      "surgePerS": 59.35830246913447,
+      "ultPerMin": 10,
+      "combatPerMin": 91,
+      "hp": 1734
+     },
+     "loose6": {
+      "dps": 2012.6833333333334,
+      "surgePerS": 62.35814814814682,
+      "ultPerMin": 10,
+      "combatPerMin": 96,
+      "hp": 1734
+     }
+    },
+    "power": 2533.9579732834986,
+    "kt": {
+     "boss": 4.822222222222222,
+     "champ3": 3.444444444444444,
+     "tight6": 0.8888888888888888,
+     "loose6": 1.7944444444444443
+    },
+    "floor": 22.444444444444443,
+    "surv": {
+     "hp": 354,
+     "def": 262,
+     "physDR": 0.29154302670623145,
+     "ehpPhys": 499.67748691099473,
+     "lostPctPerS": 18.418079096045197,
+     "maxHitPct": 15.536723163841808
+    }
+   },
+   "50": {
+    "r": {
+     "boss": {
+      "dps": 3829.15,
+      "surgePerS": 47.19616666666649,
+      "ultPerMin": 10,
+      "combatPerMin": 69,
+      "hp": 26774
+     },
+     "champ3": {
+      "dps": 5334.083333333334,
+      "surgePerS": 60.944833333333165,
+      "ultPerMin": 10,
+      "combatPerMin": 93,
+      "hp": 15576
+     },
+     "tight6": {
+      "dps": 10332.016666666666,
+      "surgePerS": 60.94488888888871,
+      "ultPerMin": 10,
+      "combatPerMin": 92,
+      "hp": 2704
+     },
+     "loose6": {
+      "dps": 4690.366666666667,
+      "surgePerS": 60.19488888888871,
+      "ultPerMin": 10,
+      "combatPerMin": 92,
+      "hp": 2704
+     }
+    },
+    "power": 6026.914008712789,
+    "kt": {
+     "boss": 7.077777777777778,
+     "champ3": 3.1611111111111114,
+     "tight6": 1.133333333333333,
+     "loose6": 2.327777777777778
+    },
+    "floor": 27.244444444444447,
+    "surv": {
+     "hp": 531,
+     "def": 461,
+     "physDR": 0.3174931129476584,
+     "ehpPhys": 778.0141271442986,
+     "lostPctPerS": 19.87758945386064,
+     "maxHitPct": 10.357815442561206
+    }
+   },
+   "70": {
+    "r": {
+     "boss": {
+      "dps": 6530.783333333333,
+      "surgePerS": 42.28375308642069,
+      "ultPerMin": 10,
+      "combatPerMin": 64,
+      "hp": 63600
+     },
+     "champ3": {
+      "dps": 10388.400000000001,
+      "surgePerS": 59.531746913581244,
+      "ultPerMin": 10,
+      "combatPerMin": 89,
+      "hp": 32916
+     },
+     "tight6": {
+      "dps": 20955.416666666664,
+      "surgePerS": 58.78166666666767,
+      "ultPerMin": 10,
+      "combatPerMin": 90,
+      "hp": 6428
+     },
+     "loose6": {
+      "dps": 9160.666666666668,
+      "surgePerS": 61.78142592592694,
+      "ultPerMin": 10,
+      "combatPerMin": 93,
+      "hp": 6428
+     }
+    },
+    "power": 11510.22553309927,
+    "kt": {
+     "boss": 9.477777777777776,
+     "champ3": 4.094444444444444,
+     "tight6": 1.1222222222222222,
+     "loose6": 2.0388888888888888
+    },
+    "floor": 30.31111111111111,
+    "surv": {
+     "hp": 758,
+     "def": 688,
+     "physDR": 0.3368146214099217,
+     "ehpPhys": 1142.9685039370079,
+     "lostPctPerS": 24.947229551451187,
+     "maxHitPct": 18.601583113456464
+    }
+   }
+  },
+  "A1-thr-jav": {
+   "30": {
+    "r": {
+     "boss": {
+      "dps": 1026.65,
+      "surgePerS": 46.1089506172827,
+      "ultPerMin": 10,
+      "combatPerMin": 70,
+      "hp": 7989
+     },
+     "champ3": {
+      "dps": 1347.6333333333332,
+      "surgePerS": 58.60839506172708,
+      "ultPerMin": 10,
+      "combatPerMin": 88,
+      "hp": 4578
+     },
+     "tight6": {
+      "dps": 2702.616666666667,
+      "surgePerS": 60.108333333331984,
+      "ultPerMin": 10,
+      "combatPerMin": 90,
+      "hp": 1734
+     },
+     "loose6": {
+      "dps": 1187.8666666666668,
+      "surgePerS": 57.10845679012213,
+      "ultPerMin": 10,
+      "combatPerMin": 86,
+      "hp": 1734
+     }
+    },
+    "power": 1562.3495383084828,
+    "kt": {
+     "boss": 8.45,
+     "champ3": 5,
+     "tight6": 1.1444444444444444,
+     "loose6": 2.511111111111111
+    },
+    "floor": 33.07222222222222,
+    "surv": {
+     "hp": 356,
+     "def": 336,
+     "physDR": 0.33689839572192515,
+     "ehpPhys": 536.8709677419355,
+     "lostPctPerS": 17.134831460674157,
+     "maxHitPct": 14.325842696629213
+    }
+   },
+   "50": {
+    "r": {
+     "boss": {
+      "dps": 2496.5666666666666,
+      "surgePerS": 48.19605555555538,
+      "ultPerMin": 10,
+      "combatPerMin": 71,
+      "hp": 26774
+     },
+     "champ3": {
+      "dps": 3374.0166666666664,
+      "surgePerS": 60.944833333333165,
+      "ultPerMin": 10,
+      "combatPerMin": 93,
+      "hp": 15576
+     },
+     "tight6": {
+      "dps": 6394.416666666666,
+      "surgePerS": 60.944833333333165,
+      "ultPerMin": 10,
+      "combatPerMin": 93,
+      "hp": 2704
+     },
+     "loose6": {
+      "dps": 2933.666666666667,
+      "surgePerS": 59.44499999999982,
+      "ultPerMin": 10,
+      "combatPerMin": 90,
+      "hp": 2704
+     }
+    },
+    "power": 3804.8570043894124,
+    "kt": {
+     "boss": 10.811111111111112,
+     "champ3": 5.172222222222222,
+     "tight6": 1.5944444444444443,
+     "loose6": 2.3777777777777778
+    },
+    "floor": 37.044444444444444,
+    "surv": {
+     "hp": 528,
+     "def": 596,
+     "physDR": 0.36519607843137253,
+     "ehpPhys": 831.7528957528958,
+     "lostPctPerS": 15.691287878787879,
+     "maxHitPct": 8.143939393939394
+    }
+   },
+   "70": {
+    "r": {
+     "boss": {
+      "dps": 4369.966666666667,
+      "surgePerS": 44.78351234567995,
+      "ultPerMin": 10,
+      "combatPerMin": 67,
+      "hp": 63600
+     },
+     "champ3": {
+      "dps": 6575.033333333333,
+      "surgePerS": 59.531746913581244,
+      "ultPerMin": 10,
+      "combatPerMin": 89,
+      "hp": 32916
+     },
+     "tight6": {
+      "dps": 13865.4,
+      "surgePerS": 61.03134567901338,
+      "ultPerMin": 9,
+      "combatPerMin": 94,
+      "hp": 6428
+     },
+     "loose6": {
+      "dps": 5760.05,
+      "surgePerS": 59.531666666667654,
+      "ultPerMin": 10,
+      "combatPerMin": 90,
+      "hp": 6428
+     }
+    },
+    "power": 7491.033964417553,
+    "kt": {
+     "boss": 15.333333333333334,
+     "champ3": 6.51111111111111,
+     "tight6": 1.0999999999999999,
+     "loose6": 3.15
+    },
+    "floor": 45.355555555555554,
+    "surv": {
+     "hp": 759,
+     "def": 894,
+     "physDR": 0.38578826237054087,
+     "ehpPhys": 1235.7302107728337,
+     "lostPctPerS": 18.44532279314888,
+     "maxHitPct": 13.70223978919631
+    }
+   }
+  },
+  "A1-thr-lance": {
+   "30": {
+    "r": {
+     "boss": {
+      "dps": 976.9833333333333,
+      "surgePerS": 45.109012345677755,
+      "ultPerMin": 10,
+      "combatPerMin": 68,
+      "hp": 7989
+     },
+     "champ3": {
+      "dps": 2577.416666666667,
+      "surgePerS": 58.60836419752954,
+      "ultPerMin": 10,
+      "combatPerMin": 89,
+      "hp": 4578
+     },
+     "tight6": {
+      "dps": 3349.55,
+      "surgePerS": 57.85836419752954,
+      "ultPerMin": 10,
+      "combatPerMin": 89,
+      "hp": 1734
+     },
+     "loose6": {
+      "dps": 2737.3166666666666,
+      "surgePerS": 57.10842592592459,
+      "ultPerMin": 10,
+      "combatPerMin": 87,
+      "hp": 1734
+     }
+    },
+    "power": 2233.7585875185796,
+    "kt": {
+     "boss": 8.166666666666666,
+     "champ3": 2.777777777777778,
+     "tight6": 0.9666666666666667,
+     "loose6": 1.1
+    },
+    "floor": 21.988888888888887,
+    "surv": {
+     "hp": 354,
+     "def": 262,
+     "physDR": 0.29154302670623145,
+     "ehpPhys": 499.67748691099473,
+     "lostPctPerS": 18.418079096045197,
+     "maxHitPct": 15.536723163841808
+    }
+   },
+   "50": {
+    "r": {
+     "boss": {
+      "dps": 2179.8,
+      "surgePerS": 44.696333333333165,
+      "ultPerMin": 10,
+      "combatPerMin": 66,
+      "hp": 26774
+     },
+     "champ3": {
+      "dps": 6031.166666666666,
+      "surgePerS": 56.44522222222204,
+      "ultPerMin": 10,
+      "combatPerMin": 86,
+      "hp": 15576
+     },
+     "tight6": {
+      "dps": 8053.233333333334,
+      "surgePerS": 57.94516666666649,
+      "ultPerMin": 10,
+      "combatPerMin": 87,
+      "hp": 2704
+     },
+     "loose6": {
+      "dps": 6595.85,
+      "surgePerS": 57.19511111111093,
+      "ultPerMin": 9,
+      "combatPerMin": 88,
+      "hp": 2704
+     }
+    },
+    "power": 5203.417432941251,
+    "kt": {
+     "boss": 11.072222222222223,
+     "champ3": 2.8055555555555554,
+     "tight6": 0.9,
+     "loose6": 1
+    },
+    "floor": 24.28333333333333,
+    "surv": {
+     "hp": 531,
+     "def": 461,
+     "physDR": 0.3174931129476584,
+     "ehpPhys": 778.0141271442986,
+     "lostPctPerS": 19.87758945386064,
+     "maxHitPct": 10.357815442561206
+    }
+   },
+   "70": {
+    "r": {
+     "boss": {
+      "dps": 3757.5,
+      "surgePerS": 37.2843950617293,
+      "ultPerMin": 10,
+      "combatPerMin": 56,
+      "hp": 63600
+     },
+     "champ3": {
+      "dps": 11284.233333333334,
+      "surgePerS": 54.282228395062745,
+      "ultPerMin": 10,
+      "combatPerMin": 83,
+      "hp": 32916
+     },
+     "tight6": {
+      "dps": 14880,
+      "surgePerS": 56.53214814814916,
+      "ultPerMin": 10,
+      "combatPerMin": 84,
+      "hp": 6428
+     },
+     "loose6": {
+      "dps": 12604.583333333334,
+      "surgePerS": 57.282067901235564,
+      "ultPerMin": 10,
+      "combatPerMin": 85,
+      "hp": 6428
+     }
+    },
+    "power": 9457.534203053425,
+    "kt": {
+     "boss": 16.11111111111111,
+     "champ3": 2.8611111111111107,
+     "tight6": 0.9444444444444445,
+     "loose6": 1.2
+    },
+    "floor": 30.41111111111111,
+    "surv": {
+     "hp": 758,
+     "def": 688,
+     "physDR": 0.3368146214099217,
+     "ehpPhys": 1142.9685039370079,
+     "lostPctPerS": 24.947229551451187,
+     "maxHitPct": 18.601583113456464
+    }
+   }
+  },
+  "A2-reaver": {
+   "30": {
+    "r": {
+     "boss": {
+      "dps": 910.4166666666667,
+      "surgePerS": 44.777067901233266,
+      "ultPerMin": 10,
+      "combatPerMin": 23,
+      "hp": 7989
+     },
+     "champ3": {
+      "dps": 2610.7833333333333,
+      "surgePerS": 66.61021604938135,
+      "ultPerMin": 10,
+      "combatPerMin": 29,
+      "hp": 4578
+     },
+     "tight6": {
+      "dps": 7304.733333333334,
+      "surgePerS": 68.61003086419616,
+      "ultPerMin": 8,
+      "combatPerMin": 35,
+      "hp": 1734
+     },
+     "loose6": {
+      "dps": 5772.4,
+      "surgePerS": 66.36018518518381,
+      "ultPerMin": 10,
+      "combatPerMin": 30,
+      "hp": 1734
+     }
+    },
+    "power": 2838.653834894599,
+    "kt": {
+     "boss": 9.138888888888888,
+     "champ3": 2.7944444444444443,
+     "tight6": 0.8777777777777778,
+     "loose6": 1.1166666666666667
+    },
+    "floor": 22.705555555555556,
+    "surv": {
+     "hp": 354,
+     "def": 262,
+     "physDR": 0.29154302670623145,
+     "ehpPhys": 499.67748691099473,
+     "lostPctPerS": 18.418079096045197,
+     "maxHitPct": 15.536723163841808
+    }
+   },
+   "50": {
+    "r": {
+     "boss": {
+      "dps": 2208.9666666666662,
+      "surgePerS": 45.86538888888872,
+      "ultPerMin": 10,
+      "combatPerMin": 23,
+      "hp": 26774
+     },
+     "champ3": {
+      "dps": 6235.766666666666,
+      "surgePerS": 66.11499999999982,
+      "ultPerMin": 10,
+      "combatPerMin": 30,
+      "hp": 15576
+     },
+     "tight6": {
+      "dps": 16593.316666666666,
+      "surgePerS": 68.19799999999982,
+      "ultPerMin": 8,
+      "combatPerMin": 36,
+      "hp": 2704
+     },
+     "loose6": {
+      "dps": 13831.416666666666,
+      "surgePerS": 67.2816666666665,
+      "ultPerMin": 9,
+      "combatPerMin": 30,
+      "hp": 2704
+     }
+    },
+    "power": 6782.5142910749155,
+    "kt": {
+     "boss": 12.244444444444445,
+     "champ3": 3.0833333333333335,
+     "tight6": 0.8333333333333334,
+     "loose6": 1.1222222222222222
+    },
+    "floor": 26.233333333333334,
+    "surv": {
+     "hp": 531,
+     "def": 461,
+     "physDR": 0.3174931129476584,
+     "ehpPhys": 778.0141271442986,
+     "lostPctPerS": 19.87758945386064,
+     "maxHitPct": 10.357815442561206
+    }
+   },
+   "70": {
+    "r": {
+     "boss": {
+      "dps": 3780.6000000000004,
+      "surgePerS": 39.62053703703806,
+      "ultPerMin": 10,
+      "combatPerMin": 21,
+      "hp": 63600
+     },
+     "champ3": {
+      "dps": 11902.650000000001,
+      "surgePerS": 67.70314814814924,
+      "ultPerMin": 9,
+      "combatPerMin": 30,
+      "hp": 32916
+     },
+     "tight6": {
+      "dps": 31317.36666666667,
+      "surgePerS": 68.2860000000011,
+      "ultPerMin": 8,
+      "combatPerMin": 36,
+      "hp": 6428
+     },
+     "loose6": {
+      "dps": 25232.7,
+      "surgePerS": 67.03640123456897,
+      "ultPerMin": 10,
+      "combatPerMin": 31,
+      "hp": 6428
+     }
+    },
+    "power": 12209.996994149615,
+    "kt": {
+     "boss": 17.55,
+     "champ3": 3.211111111111111,
+     "tight6": 0.9055555555555556,
+     "loose6": 1.1611111111111112
+    },
+    "floor": 32.238888888888894,
+    "surv": {
+     "hp": 758,
+     "def": 688,
+     "physDR": 0.3368146214099217,
+     "ehpPhys": 1142.9685039370079,
+     "lostPctPerS": 24.947229551451187,
+     "maxHitPct": 18.601583113456464
+    }
+   }
+  },
+  "A2-rv-field": {
+   "30": {
+    "r": {
+     "boss": {
+      "dps": 2390.7833333333333,
+      "surgePerS": 35.442777777776584,
+      "ultPerMin": 8,
+      "combatPerMin": 54,
+      "hp": 7989
+     },
+     "champ3": {
+      "dps": 4574.733333333334,
+      "surgePerS": 35.10950617283831,
+      "ultPerMin": 8,
+      "combatPerMin": 52,
+      "hp": 4578
+     },
+     "tight6": {
+      "dps": 9596.1,
+      "surgePerS": 36.442808641974096,
+      "ultPerMin": 9,
+      "combatPerMin": 53,
+      "hp": 1734
+     },
+     "loose6": {
+      "dps": 8908.95,
+      "surgePerS": 35.109444444443255,
+      "ultPerMin": 9,
+      "combatPerMin": 54,
+      "hp": 1734
+     }
+    },
+    "power": 5487.386965362697,
+    "kt": {
+     "boss": 3.9,
+     "champ3": 2.25,
+     "tight6": 0.75,
+     "loose6": 0.75
+    },
+    "floor": 14.4,
+    "surv": {
+     "hp": 354,
+     "def": 262,
+     "physDR": 0.29154302670623145,
+     "ehpPhys": 499.67748691099473,
+     "lostPctPerS": 18.418079096045197,
+     "maxHitPct": 15.536723163841808
+    }
+   },
+   "50": {
+    "r": {
+     "boss": {
+      "dps": 5534.983333333334,
+      "surgePerS": 34.19711111111094,
+      "ultPerMin": 8,
+      "combatPerMin": 52,
+      "hp": 26774
+     },
+     "champ3": {
+      "dps": 11026.033333333333,
+      "surgePerS": 34.86372222222205,
+      "ultPerMin": 8,
+      "combatPerMin": 53,
+      "hp": 15576
+     },
+     "tight6": {
+      "dps": 20947.183333333334,
+      "surgePerS": 34.8637777777776,
+      "ultPerMin": 9,
+      "combatPerMin": 52,
+      "hp": 2704
+     },
+     "loose6": {
+      "dps": 20020.533333333333,
+      "surgePerS": 34.86372222222205,
+      "ultPerMin": 8,
+      "combatPerMin": 53,
+      "hp": 2704
+     }
+    },
+    "power": 12647.770047262107,
+    "kt": {
+     "boss": 5.611111111111111,
+     "champ3": 2.4833333333333334,
+     "tight6": 0.7611111111111111,
+     "loose6": 0.8388888888888889
+    },
+    "floor": 16.977777777777778,
+    "surv": {
+     "hp": 531,
+     "def": 461,
+     "physDR": 0.3174931129476584,
+     "ehpPhys": 778.0141271442986,
+     "lostPctPerS": 19.87758945386064,
+     "maxHitPct": 10.357815442561206
+    }
+   },
+   "70": {
+    "r": {
+     "boss": {
+      "dps": 9682.5,
+      "surgePerS": 31.28511728395148,
+      "ultPerMin": 10,
+      "combatPerMin": 47,
+      "hp": 63600
+     },
+     "champ3": {
+      "dps": 20126.05,
+      "surgePerS": 35.61788888888975,
+      "ultPerMin": 8,
+      "combatPerMin": 54,
+      "hp": 32916
+     },
+     "tight6": {
+      "dps": 38525.5,
+      "surgePerS": 34.61796913580334,
+      "ultPerMin": 9,
+      "combatPerMin": 53,
+      "hp": 6428
+     },
+     "loose6": {
+      "dps": 35916.26666666666,
+      "surgePerS": 34.61796913580335,
+      "ultPerMin": 10,
+      "combatPerMin": 53,
+      "hp": 6428
+     }
+    },
+    "power": 22709.950324361023,
+    "kt": {
+     "boss": 6.594444444444445,
+     "champ3": 2.8166666666666664,
+     "tight6": 0.6944444444444443,
+     "loose6": 0.6944444444444443
+    },
+    "floor": 17.78333333333333,
+    "surv": {
+     "hp": 758,
+     "def": 688,
+     "physDR": 0.3368146214099217,
+     "ehpPhys": 1142.9685039370079,
+     "lostPctPerS": 24.947229551451187,
+     "maxHitPct": 18.601583113456464
+    }
+   }
+  },
+  "A2-rv-sky": {
+   "30": {
+    "r": {
+     "boss": {
+      "dps": 2115.2333333333336,
+      "surgePerS": 50.77703703703575,
+      "ultPerMin": 10,
+      "combatPerMin": 24,
+      "hp": 7989
+     },
+     "champ3": {
+      "dps": 4213.016666666666,
+      "surgePerS": 51.777006172838185,
+      "ultPerMin": 10,
+      "combatPerMin": 25,
+      "hp": 4578
+     },
+     "tight6": {
+      "dps": 6165.9,
+      "surgePerS": 53.77697530864066,
+      "ultPerMin": 10,
+      "combatPerMin": 26,
+      "hp": 1734
+     },
+     "loose6": {
+      "dps": 3301.3166666666666,
+      "surgePerS": 52.44367283950484,
+      "ultPerMin": 10,
+      "combatPerMin": 25,
+      "hp": 1734
+     }
+    },
+    "power": 3890.9406007861744,
+    "kt": {
+     "boss": 3.788888888888889,
+     "champ3": 2.5,
+     "tight6": 1.9222222222222223,
+     "loose6": 3.1666666666666665
+    },
+    "floor": 29.144444444444442,
+    "surv": {
+     "hp": 354,
+     "def": 262,
+     "physDR": 0.29154302670623145,
+     "ehpPhys": 499.67748691099473,
+     "lostPctPerS": 18.418079096045197,
+     "maxHitPct": 15.536723163841808
+    }
+   },
+   "50": {
+    "r": {
+     "boss": {
+      "dps": 5018.65,
+      "surgePerS": 52.531888888888716,
+      "ultPerMin": 10,
+      "combatPerMin": 26,
+      "hp": 26774
+     },
+     "champ3": {
+      "dps": 10277.033333333333,
+      "surgePerS": 51.53188888888871,
+      "ultPerMin": 10,
+      "combatPerMin": 26,
+      "hp": 15576
+     },
+     "tight6": {
+      "dps": 14152.416666666668,
+      "surgePerS": 53.531888888888716,
+      "ultPerMin": 9,
+      "combatPerMin": 26,
+      "hp": 2704
+     },
+     "loose6": {
+      "dps": 7781.733333333334,
+      "surgePerS": 53.19855555555538,
+      "ultPerMin": 10,
+      "combatPerMin": 26,
+      "hp": 2704
+     }
+    },
+    "power": 9180.729061365053,
+    "kt": {
+     "boss": 4.705555555555556,
+     "champ3": 2.6222222222222222,
+     "tight6": 1.8611111111111114,
+     "loose6": 2.9166666666666665
+    },
+    "floor": 29.06111111111111,
+    "surv": {
+     "hp": 531,
+     "def": 461,
+     "physDR": 0.3174931129476584,
+     "ehpPhys": 778.0141271442986,
+     "lostPctPerS": 19.87758945386064,
+     "maxHitPct": 10.357815442561206
+    }
+   },
+   "70": {
+    "r": {
+     "boss": {
+      "dps": 8978.216666666667,
+      "surgePerS": 44.620376543210895,
+      "ultPerMin": 10,
+      "combatPerMin": 23,
+      "hp": 63600
+     },
+     "champ3": {
+      "dps": 18906.283333333333,
+      "surgePerS": 51.953549382717114,
+      "ultPerMin": 10,
+      "combatPerMin": 25,
+      "hp": 32916
+     },
+     "tight6": {
+      "dps": 27929.300000000003,
+      "surgePerS": 52.28688271605045,
+      "ultPerMin": 10,
+      "combatPerMin": 25,
+      "hp": 6428
+     },
+     "loose6": {
+      "dps": 14482.183333333334,
+      "surgePerS": 52.62021604938379,
+      "ultPerMin": 10,
+      "combatPerMin": 25,
+      "hp": 6428
+     }
+    },
+    "power": 17174.916823383974,
+    "kt": {
+     "boss": 7.45,
+     "champ3": 2.566666666666667,
+     "tight6": 1.8111111111111111,
+     "loose6": 3.2166666666666663
+    },
+    "floor": 32.69444444444444,
+    "surv": {
+     "hp": 758,
+     "def": 688,
+     "physDR": 0.3368146214099217,
+     "ehpPhys": 1142.9685039370079,
+     "lostPctPerS": 24.947229551451187,
+     "maxHitPct": 18.601583113456464
+    }
+   }
+  },
+  "A3-warden": {
+   "30": {
+    "r": {
+     "boss": {
+      "dps": 1541.7166666666667,
+      "surgePerS": 26.109938271603895,
+      "ultPerMin": 10,
+      "combatPerMin": 38,
+      "hp": 7989
+     },
+     "champ3": {
+      "dps": 3480.5,
+      "surgePerS": 26.109938271603895,
+      "ultPerMin": 10,
+      "combatPerMin": 38,
+      "hp": 4578
+     },
+     "tight6": {
+      "dps": 6912.466666666667,
+      "surgePerS": 26.109938271603895,
+      "ultPerMin": 10,
+      "combatPerMin": 38,
+      "hp": 1734
+     },
+     "loose6": {
+      "dps": 5824.716666666667,
+      "surgePerS": 25.776604938270573,
+      "ultPerMin": 10,
+      "combatPerMin": 38,
+      "hp": 1734
+     }
+    },
+    "power": 3797.4406561145165,
+    "kt": {
+     "boss": 5.855555555555557,
+     "champ3": 2.8944444444444444,
+     "tight6": 1.0166666666666666,
+     "loose6": 1.372222222222222
+    },
+    "floor": 21.2,
+    "surv": {
+     "hp": 356,
+     "def": 527,
+     "physDR": 0.420926517571885,
+     "ehpPhys": 614.7751724137931,
+     "lostPctPerS": 13.469101123595506,
+     "maxHitPct": 12.07865168539326
+    }
+   },
+   "50": {
+    "r": {
+     "boss": {
+      "dps": 3777.05,
+      "surgePerS": 26.197888888888716,
+      "ultPerMin": 10,
+      "combatPerMin": 38,
+      "hp": 26774
+     },
+     "champ3": {
+      "dps": 8199.266666666666,
+      "surgePerS": 26.197888888888716,
+      "ultPerMin": 10,
+      "combatPerMin": 38,
+      "hp": 15576
+     },
+     "tight6": {
+      "dps": 16338.533333333333,
+      "surgePerS": 26.197888888888716,
+      "ultPerMin": 10,
+      "combatPerMin": 38,
+      "hp": 2704
+     },
+     "loose6": {
+      "dps": 13182.2,
+      "surgePerS": 26.197888888888716,
+      "ultPerMin": 10,
+      "combatPerMin": 38,
+      "hp": 2704
+     }
+    },
+    "power": 9020.91813117008,
+    "kt": {
+     "boss": 8.122222222222222,
+     "champ3": 3.161111111111111,
+     "tight6": 0.9611111111111111,
+     "loose6": 1.1833333333333333
+    },
+    "floor": 23.02222222222222,
+    "surv": {
+     "hp": 528,
+     "def": 1018,
+     "physDR": 0.4638517618469016,
+     "ehpPhys": 984.8022662889518,
+     "lostPctPerS": 12.215909090909092,
+     "maxHitPct": 6.25
+    }
+   },
+   "70": {
+    "r": {
+     "boss": {
+      "dps": 6827.8166666666675,
+      "surgePerS": 26.285839506173588,
+      "ultPerMin": 10,
+      "combatPerMin": 38,
+      "hp": 63600
+     },
+     "champ3": {
+      "dps": 15819.366666666665,
+      "surgePerS": 26.285839506173588,
+      "ultPerMin": 10,
+      "combatPerMin": 38,
+      "hp": 32916
+     },
+     "tight6": {
+      "dps": 31289.533333333333,
+      "surgePerS": 26.285839506173588,
+      "ultPerMin": 10,
+      "combatPerMin": 38,
+      "hp": 6428
+     },
+     "loose6": {
+      "dps": 25032.88333333333,
+      "surgePerS": 26.28583950617358,
+      "ultPerMin": 10,
+      "combatPerMin": 38,
+      "hp": 6428
+     }
+    },
+    "power": 16926.696456898804,
+    "kt": {
+     "boss": 9.700000000000001,
+     "champ3": 3.25,
+     "tight6": 1.1611111111111112,
+     "loose6": 1.1833333333333333
+    },
+    "floor": 25.57777777777778,
+    "surv": {
+     "hp": 759,
+     "def": 1617,
+     "physDR": 0.4927874847622917,
+     "ehpPhys": 1496.4141798517924,
+     "lostPctPerS": 13.893280632411066,
+     "maxHitPct": 10.408432147562582
+    }
+   }
+  },
+  "A3-wd-thorn": {
+   "30": {
+    "r": {
+     "boss": {
+      "dps": 1541.7166666666667,
+      "surgePerS": 26.109938271603895,
+      "ultPerMin": 10,
+      "combatPerMin": 38,
+      "hp": 7989
+     },
+     "champ3": {
+      "dps": 3480.5,
+      "surgePerS": 26.109938271603895,
+      "ultPerMin": 10,
+      "combatPerMin": 38,
+      "hp": 4578
+     },
+     "tight6": {
+      "dps": 6912.466666666667,
+      "surgePerS": 26.109938271603895,
+      "ultPerMin": 10,
+      "combatPerMin": 38,
+      "hp": 1734
+     },
+     "loose6": {
+      "dps": 5824.716666666667,
+      "surgePerS": 25.776604938270573,
+      "ultPerMin": 10,
+      "combatPerMin": 38,
+      "hp": 1734
+     }
+    },
+    "power": 3797.4406561145165,
+    "kt": {
+     "boss": 5.855555555555557,
+     "champ3": 2.8944444444444444,
+     "tight6": 1.0166666666666666,
+     "loose6": 1.372222222222222
+    },
+    "floor": 21.2,
+    "surv": {
+     "hp": 356,
+     "def": 450,
+     "physDR": 0.39153132250580047,
+     "ehpPhys": 585.0753098188751,
+     "lostPctPerS": 13.469101123595506,
+     "maxHitPct": 12.07865168539326
+    }
+   },
+   "50": {
+    "r": {
+     "boss": {
+      "dps": 3777.05,
+      "surgePerS": 26.197888888888716,
+      "ultPerMin": 10,
+      "combatPerMin": 38,
+      "hp": 26774
+     },
+     "champ3": {
+      "dps": 8199.266666666666,
+      "surgePerS": 26.197888888888716,
+      "ultPerMin": 10,
+      "combatPerMin": 38,
+      "hp": 15576
+     },
+     "tight6": {
+      "dps": 16338.533333333333,
+      "surgePerS": 26.197888888888716,
+      "ultPerMin": 10,
+      "combatPerMin": 38,
+      "hp": 2704
+     },
+     "loose6": {
+      "dps": 13182.2,
+      "surgePerS": 26.197888888888716,
+      "ultPerMin": 10,
+      "combatPerMin": 38,
+      "hp": 2704
+     }
+    },
+    "power": 9020.91813117008,
+    "kt": {
+     "boss": 8.122222222222222,
+     "champ3": 3.161111111111111,
+     "tight6": 0.9611111111111111,
+     "loose6": 1.1833333333333333
+    },
+    "floor": 23.02222222222222,
+    "surv": {
+     "hp": 528,
+     "def": 846,
+     "physDR": 0.43046132971506107,
+     "ehpPhys": 927.0661107802263,
+     "lostPctPerS": 12.215909090909092,
+     "maxHitPct": 6.25
+    }
+   },
+   "70": {
+    "r": {
+     "boss": {
+      "dps": 6827.8166666666675,
+      "surgePerS": 26.285839506173588,
+      "ultPerMin": 10,
+      "combatPerMin": 38,
+      "hp": 63600
+     },
+     "champ3": {
+      "dps": 15819.366666666665,
+      "surgePerS": 26.285839506173588,
+      "ultPerMin": 10,
+      "combatPerMin": 38,
+      "hp": 32916
+     },
+     "tight6": {
+      "dps": 31289.533333333333,
+      "surgePerS": 26.285839506173588,
+      "ultPerMin": 10,
+      "combatPerMin": 38,
+      "hp": 6428
+     },
+     "loose6": {
+      "dps": 25032.88333333333,
+      "surgePerS": 26.28583950617358,
+      "ultPerMin": 10,
+      "combatPerMin": 38,
+      "hp": 6428
+     }
+    },
+    "power": 16926.696456898804,
+    "kt": {
+     "boss": 9.700000000000001,
+     "champ3": 3.25,
+     "tight6": 1.1611111111111112,
+     "loose6": 1.1833333333333333
+    },
+    "floor": 25.57777777777778,
+    "surv": {
+     "hp": 759,
+     "def": 1305,
+     "physDR": 0.45544439274080967,
+     "ehpPhys": 1393.7970519119845,
+     "lostPctPerS": 13.893280632411066,
+     "maxHitPct": 10.408432147562582
+    }
+   }
+  },
+  "A3-wd-2h": {
+   "30": {
+    "r": {
+     "boss": {
+      "dps": 2468.5333333333333,
+      "surgePerS": 28.109814814813703,
+      "ultPerMin": 8,
+      "combatPerMin": 42,
+      "hp": 7989
+     },
+     "champ3": {
+      "dps": 5724.083333333334,
+      "surgePerS": 28.1098148148137,
+      "ultPerMin": 8,
+      "combatPerMin": 42,
+      "hp": 4578
+     },
+     "tight6": {
+      "dps": 11368.166666666668,
+      "surgePerS": 28.109814814813703,
+      "ultPerMin": 8,
+      "combatPerMin": 42,
+      "hp": 1734
+     },
+     "loose6": {
+      "dps": 10553.466666666667,
+      "surgePerS": 28.10981481481371,
+      "ultPerMin": 8,
+      "combatPerMin": 42,
+      "hp": 1734
+     }
+    },
+    "power": 6282.180917611589,
+    "kt": {
+     "boss": 3.922222222222222,
+     "champ3": 2.1833333333333336,
+     "tight6": 0.811111111111111,
+     "loose6": 0.8444444444444444
+    },
+    "floor": 14.911111111111111,
+    "surv": {
+     "hp": 354,
+     "def": 411,
+     "physDR": 0.3745443499392467,
+     "ehpPhys": 565.9873725109277,
+     "lostPctPerS": 14.63276836158192,
+     "maxHitPct": 12.994350282485875
+    }
+   },
+   "50": {
+    "r": {
+     "boss": {
+      "dps": 6137.833333333334,
+      "surgePerS": 28.19766666666649,
+      "ultPerMin": 8,
+      "combatPerMin": 42,
+      "hp": 26774
+     },
+     "champ3": {
+      "dps": 13246.3,
+      "surgePerS": 28.19766666666649,
+      "ultPerMin": 8,
+      "combatPerMin": 42,
+      "hp": 15576
+     },
+     "tight6": {
+      "dps": 26616.11666666667,
+      "surgePerS": 28.19766666666649,
+      "ultPerMin": 8,
+      "combatPerMin": 42,
+      "hp": 2704
+     },
+     "loose6": {
+      "dps": 24762.4,
+      "surgePerS": 28.19766666666649,
+      "ultPerMin": 8,
+      "combatPerMin": 42,
+      "hp": 2704
+     }
+    },
+    "power": 14999.733412959891,
+    "kt": {
+     "boss": 4.916666666666667,
+     "champ3": 2.3555555555555556,
+     "tight6": 0.8444444444444444,
+     "loose6": 0.85
+    },
+    "floor": 16.405555555555555,
+    "surv": {
+     "hp": 531,
+     "def": 788,
+     "physDR": 0.4173728813559322,
+     "ehpPhys": 911.3890909090909,
+     "lostPctPerS": 14.783427495291901,
+     "maxHitPct": 7.532956685499058
+    }
+   },
+   "70": {
+    "r": {
+     "boss": {
+      "dps": 11569.766666666666,
+      "surgePerS": 28.28551851851933,
+      "ultPerMin": 8,
+      "combatPerMin": 42,
+      "hp": 63600
+     },
+     "champ3": {
+      "dps": 25589.066666666666,
+      "surgePerS": 28.285518518519325,
+      "ultPerMin": 8,
+      "combatPerMin": 42,
+      "hp": 32916
+     },
+     "tight6": {
+      "dps": 50542.850000000006,
+      "surgePerS": 28.28551851851933,
+      "ultPerMin": 8,
+      "combatPerMin": 42,
+      "hp": 6428
+     },
+     "loose6": {
+      "dps": 46684.35,
+      "surgePerS": 28.285518518519325,
+      "ultPerMin": 8,
+      "combatPerMin": 42,
+      "hp": 6428
+     }
+    },
+    "power": 28508.833169893678,
+    "kt": {
+     "boss": 6.566666666666667,
+     "champ3": 2.3444444444444446,
+     "tight6": 0.8055555555555555,
+     "loose6": 0.8444444444444444
+    },
+    "floor": 17.855555555555554,
+    "surv": {
+     "hp": 758,
+     "def": 1244,
+     "physDR": 0.4468390804597701,
+     "ehpPhys": 1370.3064935064936,
+     "lostPctPerS": 18.91160949868074,
+     "maxHitPct": 14.116094986807388
+    }
+   }
+  },
+  "A4-rhythm": {
+   "30": {
+    "r": {
+     "boss": {
+      "dps": 2382.3166666666666,
+      "surgePerS": 0,
+      "ultPerMin": 10,
+      "combatPerMin": 0,
+      "hp": 7989
+     },
+     "champ3": {
+      "dps": 2952.9833333333336,
+      "surgePerS": 0,
+      "ultPerMin": 10,
+      "combatPerMin": 0,
+      "hp": 4578
+     },
+     "tight6": {
+      "dps": 4990.916666666666,
+      "surgePerS": 0,
+      "ultPerMin": 10,
+      "combatPerMin": 0,
+      "hp": 1734
+     },
+     "loose6": {
+      "dps": 3478.7166666666667,
+      "surgePerS": 0,
+      "ultPerMin": 10,
+      "combatPerMin": 0,
+      "hp": 1734
+     }
+    },
+    "power": 3456.539298680865,
+    "kt": {
+     "boss": 4.416666666666667,
+     "champ3": 3.005555555555555,
+     "tight6": 1.7277777777777779,
+     "loose6": 3.1166666666666667
+    },
+    "floor": 29.805555555555557,
+    "surv": {
+     "hp": 354,
+     "def": 262,
+     "physDR": 0.29154302670623145,
+     "ehpPhys": 499.67748691099473,
+     "lostPctPerS": 18.418079096045197,
+     "maxHitPct": 15.536723163841808
+    }
+   },
+   "50": {
+    "r": {
+     "boss": {
+      "dps": 6890.883333333333,
+      "surgePerS": 0,
+      "ultPerMin": 10,
+      "combatPerMin": 0,
+      "hp": 26774
+     },
+     "champ3": {
+      "dps": 8476.133333333333,
+      "surgePerS": 0,
+      "ultPerMin": 10,
+      "combatPerMin": 0,
+      "hp": 15576
+     },
+     "tight6": {
+      "dps": 14129.3,
+      "surgePerS": 0,
+      "ultPerMin": 10,
+      "combatPerMin": 0,
+      "hp": 2704
+     },
+     "loose6": {
+      "dps": 9999.916666666668,
+      "surgePerS": 0,
+      "ultPerMin": 10,
+      "combatPerMin": 0,
+      "hp": 2704
+     }
+    },
+    "power": 9901.508458448658,
+    "kt": {
+     "boss": 4.2555555555555555,
+     "champ3": 2.6944444444444446,
+     "tight6": 1.3944444444444446,
+     "loose6": 3.0499999999999994
+    },
+    "floor": 27.42222222222222,
+    "surv": {
+     "hp": 531,
+     "def": 461,
+     "physDR": 0.3174931129476584,
+     "ehpPhys": 778.0141271442986,
+     "lostPctPerS": 19.87758945386064,
+     "maxHitPct": 10.357815442561206
+    }
+   },
+   "70": {
+    "r": {
+     "boss": {
+      "dps": 15108.716666666667,
+      "surgePerS": 0,
+      "ultPerMin": 10,
+      "combatPerMin": 0,
+      "hp": 63600
+     },
+     "champ3": {
+      "dps": 20427.666666666664,
+      "surgePerS": 0,
+      "ultPerMin": 10,
+      "combatPerMin": 0,
+      "hp": 32916
+     },
+     "tight6": {
+      "dps": 30369.816666666666,
+      "surgePerS": 0,
+      "ultPerMin": 10,
+      "combatPerMin": 0,
+      "hp": 6428
+     },
+     "loose6": {
+      "dps": 22457.433333333334,
+      "surgePerS": 0,
+      "ultPerMin": 10,
+      "combatPerMin": 0,
+      "hp": 6428
+     }
+    },
+    "power": 22280.6980268636,
+    "kt": {
+     "boss": 4.822222222222222,
+     "champ3": 2.738888888888889,
+     "tight6": 1.5944444444444443,
+     "loose6": 3.022222222222222
+    },
+    "floor": 28.766666666666666,
+    "surv": {
+     "hp": 758,
+     "def": 688,
+     "physDR": 0.3368146214099217,
+     "ehpPhys": 1142.9685039370079,
+     "lostPctPerS": 24.947229551451187,
+     "maxHitPct": 18.601583113456464
+    }
+   }
+  },
+  "A4-rh-tempest": {
+   "30": {
+    "r": {
+     "boss": {
+      "dps": 1994.3166666666666,
+      "surgePerS": 0,
+      "ultPerMin": 10,
+      "combatPerMin": 0,
+      "hp": 7989
+     },
+     "champ3": {
+      "dps": 2002.15,
+      "surgePerS": 0,
+      "ultPerMin": 10,
+      "combatPerMin": 0,
+      "hp": 4578
+     },
+     "tight6": {
+      "dps": 4115.866666666667,
+      "surgePerS": 0,
+      "ultPerMin": 10,
+      "combatPerMin": 0,
+      "hp": 1734
+     },
+     "loose6": {
+      "dps": 2259.2333333333336,
+      "surgePerS": 0,
+      "ultPerMin": 10,
+      "combatPerMin": 0,
+      "hp": 1734
+     }
+    },
+    "power": 2575.249809527299,
+    "kt": {
+     "boss": 4.722222222222222,
+     "champ3": 3.4277777777777776,
+     "tight6": 0.8833333333333333,
+     "loose6": 2.1444444444444444
+    },
+    "floor": 23.688888888888886,
+    "surv": {
+     "hp": 354,
+     "def": 262,
+     "physDR": 0.29154302670623145,
+     "ehpPhys": 499.67748691099473,
+     "lostPctPerS": 18.418079096045197,
+     "maxHitPct": 15.536723163841808
+    }
+   },
+   "50": {
+    "r": {
+     "boss": {
+      "dps": 5320.966666666667,
+      "surgePerS": 0,
+      "ultPerMin": 8,
+      "combatPerMin": 0,
+      "hp": 26774
+     },
+     "champ3": {
+      "dps": 5397,
+      "surgePerS": 0,
+      "ultPerMin": 8,
+      "combatPerMin": 0,
+      "hp": 15576
+     },
+     "tight6": {
+      "dps": 10186.783333333333,
+      "surgePerS": 0,
+      "ultPerMin": 8,
+      "combatPerMin": 0,
+      "hp": 2704
+     },
+     "loose6": {
+      "dps": 6081.5,
+      "surgePerS": 0,
+      "ultPerMin": 8,
+      "combatPerMin": 0,
+      "hp": 2704
+     }
+    },
+    "power": 6744.199876674382,
+    "kt": {
+     "boss": 5.338888888888889,
+     "champ3": 3.933333333333333,
+     "tight6": 1.222222222222222,
+     "loose6": 1.7277777777777779
+    },
+    "floor": 25.005555555555556,
+    "surv": {
+     "hp": 531,
+     "def": 461,
+     "physDR": 0.3174931129476584,
+     "ehpPhys": 778.0141271442986,
+     "lostPctPerS": 19.87758945386064,
+     "maxHitPct": 10.357815442561206
+    }
+   },
+   "70": {
+    "r": {
+     "boss": {
+      "dps": 10316.3,
+      "surgePerS": 0,
+      "ultPerMin": 8,
+      "combatPerMin": 0,
+      "hp": 63600
+     },
+     "champ3": {
+      "dps": 11807.383333333333,
+      "surgePerS": 0,
+      "ultPerMin": 8,
+      "combatPerMin": 0,
+      "hp": 32916
+     },
+     "tight6": {
+      "dps": 22506.05,
+      "surgePerS": 0,
+      "ultPerMin": 8,
+      "combatPerMin": 0,
+      "hp": 6428
+     },
+     "loose6": {
+      "dps": 13028.650000000001,
+      "surgePerS": 0,
+      "ultPerMin": 8,
+      "combatPerMin": 0,
+      "hp": 6428
+     }
+    },
+    "power": 14391.989397810878,
+    "kt": {
+     "boss": 6.8,
+     "champ3": 3.6222222222222222,
+     "tight6": 0.9944444444444445,
+     "loose6": 2.038888888888889
+    },
+    "floor": 26.17777777777778,
+    "surv": {
+     "hp": 758,
+     "def": 688,
+     "physDR": 0.3368146214099217,
+     "ehpPhys": 1142.9685039370079,
+     "lostPctPerS": 24.947229551451187,
+     "maxHitPct": 18.601583113456464
+    }
+   }
+  },
+  "A4-rh-splinter": {
+   "30": {
+    "r": {
+     "boss": {
+      "dps": 1104.1666666666665,
+      "surgePerS": 0,
+      "ultPerMin": 10,
+      "combatPerMin": 0,
+      "hp": 7989
+     },
+     "champ3": {
+      "dps": 1867.8833333333332,
+      "surgePerS": 0,
+      "ultPerMin": 10,
+      "combatPerMin": 0,
+      "hp": 4578
+     },
+     "tight6": {
+      "dps": 3060.3999999999996,
+      "surgePerS": 0,
+      "ultPerMin": 10,
+      "combatPerMin": 0,
+      "hp": 1734
+     },
+     "loose6": {
+      "dps": 2151.4666666666662,
+      "surgePerS": 0,
+      "ultPerMin": 10,
+      "combatPerMin": 0,
+      "hp": 1734
+     }
+    },
+    "power": 2000.2632555825478,
+    "kt": {
+     "boss": 7.633333333333333,
+     "champ3": 3.1222222222222222,
+     "tight6": 0.9333333333333332,
+     "loose6": 1.5722222222222222
+    },
+    "floor": 23.9,
+    "surv": {
+     "hp": 354,
+     "def": 262,
+     "physDR": 0.29154302670623145,
+     "ehpPhys": 499.67748691099473,
+     "lostPctPerS": 18.418079096045197,
+     "maxHitPct": 15.536723163841808
+    }
+   },
+   "50": {
+    "r": {
+     "boss": {
+      "dps": 2575.7333333333336,
+      "surgePerS": 0,
+      "ultPerMin": 10,
+      "combatPerMin": 0,
+      "hp": 26774
+     },
+     "champ3": {
+      "dps": 4748.033333333333,
+      "surgePerS": 0,
+      "ultPerMin": 10,
+      "combatPerMin": 0,
+      "hp": 15576
+     },
+     "tight6": {
+      "dps": 7606.116666666667,
+      "surgePerS": 0,
+      "ultPerMin": 10,
+      "combatPerMin": 0,
+      "hp": 2704
+     },
+     "loose6": {
+      "dps": 5537.283333333333,
+      "surgePerS": 0,
+      "ultPerMin": 10,
+      "combatPerMin": 0,
+      "hp": 2704
+     }
+    },
+    "power": 4945.847954544047,
+    "kt": {
+     "boss": 8.916666666666666,
+     "champ3": 2.755555555555555,
+     "tight6": 0.8222222222222223,
+     "loose6": 1.2833333333333332
+    },
+    "floor": 22.85,
+    "surv": {
+     "hp": 531,
+     "def": 461,
+     "physDR": 0.3174931129476584,
+     "ehpPhys": 778.0141271442986,
+     "lostPctPerS": 19.87758945386064,
+     "maxHitPct": 10.357815442561206
+    }
+   },
+   "70": {
+    "r": {
+     "boss": {
+      "dps": 4915.783333333333,
+      "surgePerS": 0,
+      "ultPerMin": 10,
+      "combatPerMin": 0,
+      "hp": 63600
+     },
+     "champ3": {
+      "dps": 10701.3,
+      "surgePerS": 0,
+      "ultPerMin": 10,
+      "combatPerMin": 0,
+      "hp": 32916
+     },
+     "tight6": {
+      "dps": 15729.45,
+      "surgePerS": 0,
+      "ultPerMin": 10,
+      "combatPerMin": 0,
+      "hp": 6428
+     },
+     "loose6": {
+      "dps": 11946.283333333333,
+      "surgePerS": 0,
+      "ultPerMin": 10,
+      "combatPerMin": 0,
+      "hp": 6428
+     }
+    },
+    "power": 10284.374360214351,
+    "kt": {
+     "boss": 12.816666666666668,
+     "champ3": 3.494444444444445,
+     "tight6": 0.9111111111111111,
+     "loose6": 1.7111111111111112
+    },
+    "floor": 30.294444444444444,
+    "surv": {
+     "hp": 758,
+     "def": 688,
+     "physDR": 0.3368146214099217,
+     "ehpPhys": 1142.9685039370079,
+     "lostPctPerS": 24.947229551451187,
+     "maxHitPct": 18.601583113456464
+    }
+   }
+  }
+ }
+}
