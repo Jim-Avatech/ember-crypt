@@ -419,7 +419,11 @@ export function castWildlance(g: WlHost, id: string, s: SkillDef, lvl: number, d
         for (const m of g.monsters) if (alive(m) && Math.hypot(m.x - p.x, m.y - p.y) < R) g.applyPull(m, p.x, p.y);
       }
       novaAt(g, p.x, p.y, r, WL.novaDmg(lvl), info.ratio, info.status, elem, d.hands[0]);
-      if (g.modOn(id, "wl_nova_field")) g.wlFx.push({ k: "field", x: p.x, y: p.y, t: 0, life: WL.FIELD_T, r: WL.FIELD_R, elem, pct: WL.fieldPct(ml), mult: 1, status: 1, tick: WL.FIELD_TICK });
+      if (g.modOn(id, "wl_nova_field")) {
+        // v1.67: each pulse is fieldPct% of a weapon hit (it was a full hit plus that %), and a new field replaces the old one (they stacked)
+        g.wlFx = g.wlFx.filter((f) => f.k !== "field");
+        g.wlFx.push({ k: "field", x: p.x, y: p.y, t: 0, life: WL.FIELD_T, r: WL.FIELD_R, elem, pct: 0, mult: WL.fieldPct(ml) / 100, status: 1, tick: WL.FIELD_TICK });
+      }
       g.events.shake(Math.min(10, 4 + 2 * info.ratio));
       return true;
     }
@@ -700,7 +704,9 @@ export function updateWildlance(g: WlHost, dt: number, d: Derived) {
           const sh = f.shatter && w && w.mark > 0 && m.id === w.markId ? 1 + f.shatter / 100 : 1;
           wlHit(g, m, h, { pct: f.pct, mult: f.mult * sh, vsElite: f.vsElite, sure: true, knock: f.k === "storm" ? 0.8 : 2.5, big, status: f.status, elem: f.elem === "all" ? "all" : f.elem });
         }
-        if (f.then) spawned.push({ k: f.then.k, x: f.x, y: f.y, t: 0, life: f.then.life, r: f.r, elem: f.elem, pct: f.k === "sky" ? f.pct : f.pct, mult: (f.mult * f.then.pct) / 100, status: 0.6, tick: 0.5, shatter: f.shatter });
+        // v1.67: Fallout's text is per second and it ticks twice a second, so each tick is half the share (it dealt the full share every tick).
+        // The Skybreak beam's text is per 0.5 s tick, so it keeps the full share.
+        if (f.then) spawned.push({ k: f.then.k, x: f.x, y: f.y, t: 0, life: f.then.life, r: f.r, elem: f.elem, pct: f.pct, mult: (f.mult * f.then.pct) / 100 / (f.then.k === "fallout" ? 2 : 1), status: 0.6, tick: 0.5, shatter: f.shatter });
       }
       continue;
     }

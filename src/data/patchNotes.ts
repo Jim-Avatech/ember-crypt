@@ -12,6 +12,17 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.67",
+    date: "2026-12-09",
+    title: "Two Wildlance fixes",
+    notes: [
+      "Spearfield and Fallout were hitting harder than their text says. They now match it.",
+      "Spearfield: each pulse is now the listed % of a weapon hit (it was a full hit plus that %), and a new field replaces the old one instead of stacking.",
+      "Fallout: the listed % per second is now per second (it was dealing that much twice a second).",
+      "Nothing else changes, and your saves are safe.",
+    ],
+  },
+  {
     version: "1.66",
     date: "2026-12-09",
     title: "One look for every screen",
