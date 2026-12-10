@@ -6,6 +6,10 @@
  * noticeably longer. There is NO cap on a hit as a share of life: damage is shaped by the curve, the tiers and armor.
  */
 export const BAL = {
+  /** v1.68 Steady (every shield, every class): share of chill time you still get (1.5 s -> 0.75 s). Charger shoves are blocked. */
+  steadyChill: 0.5,
+  /** v1.68: hits under this share of max life don't shake the screen or flash it red (every class) */
+  quietHitPct: 0.1,
   /**
    * Single-target vs sweep (EC-17): a hero who puts points into hitting one thing hard has to beat the sweeping build
    * on champions, uniques and bosses, while the sweep keeps its lead on plain packs. Savage Frenzy grows per stack;

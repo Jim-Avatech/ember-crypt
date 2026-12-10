@@ -2272,6 +2272,11 @@ export class Game {
     return off;
   }
   /** v1.1: is the item in this slot working (worn and its requirements met)? */
+  /** v1.68 Steady: a usable shield in the off-hand (any class) blocks charger shoves and halves chill */
+  steady(): boolean {
+    return this.player.equip.off?.baseId === "shield" && this.usable("off");
+  }
+
   usable(sl: EquipSlot): boolean {
     return !!this.player.equip[sl] && !this.inactiveSlots().has(sl);
   }
@@ -6028,7 +6033,8 @@ export class Game {
           m.atkT = m.def.atkInterval;
           this.monsterHit(m, d, BAL.charge);
           const l = dist || 1;
-          this.moveEntity(p, (dx / l) * 0.6, (dy / l) * 0.6, p.r);
+          // v1.68 Steady: a shield stops the shove (the hit still lands)
+          if (!this.steady()) this.moveEntity(p, (dx / l) * 0.6, (dy / l) * 0.6, p.r);
         } else if (Math.hypot(m.x - ox, m.y - oy) < sp * mdt * 0.3) m.charging = 0;
         continue;
       }
@@ -6237,7 +6243,7 @@ export class Game {
       dmg = now;
       this.events.sound("poison");
     } else if (src.elem === "cold") {
-      p.chillT = 1.5;
+      p.chillT = 1.5 * (this.steady() ? BAL.steadyChill : 1); // v1.68 Steady: half as long with a shield
       this.events.sound("chill");
     }
     // v1.6 Sorceress: cold armors strike back, Energy Shield takes its share from mana
@@ -6247,11 +6253,13 @@ export class Game {
     this.mHurt(dmg, src, from);
     this.lastHitPct = dmg / Math.max(1, d.maxHp);
     p.hp -= dmg;
-    p.flash = 1;
+    // v1.68: small hits (under 10% of max life) don't shake the screen or flash it red; the number, sparks and sound stay
+    const quiet = dmg < BAL.quietHitPct * d.maxHp;
+    if (!quiet) p.flash = 1;
     this.floatAt(p.x, p.y, `-${dmg}`, ELEM_COLOR[src.elem], 15);
     for (let i = 0; i < 6; i++) this.spark(p.x, p.y, src.elem === "phys" ? "#9a1410" : ELEM_COLOR[src.elem], 2.5);
     this.events.sound("hurt");
-    this.events.shake(src.big ? 6 : 3);
+    if (!quiet) this.events.shake(src.big ? 6 : 3);
     if (p.hp <= 0) this.die();
   }
 

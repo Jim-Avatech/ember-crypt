@@ -12,6 +12,19 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.68",
+    date: "2026-12-10",
+    title: "Shields are worth carrying",
+    notes: [
+      "Javelin: now made for one hand. It attacks faster (0.45 s, was 0.54) and hits harder (×1.25, was ×1.05). The Wildlance's throws hit 10% harder with one.",
+      "Elemental Ward with a shield: 50% more defense from Ward, plus 5% attack speed.",
+      "New for every class, Steady: with a shield, charging monsters can't shove you, and chill wears off twice as fast.",
+      "Small hits (under 10% of your life) no longer shake the screen or flash it red. Big hits still do.",
+      "Splinter now makes 3 shards instead of 2, but the shards don't build Surge.",
+      "Your saves are safe.",
+    ],
+  },
+  {
     version: "1.67",
     date: "2026-12-09",
     title: "Two Wildlance fixes",

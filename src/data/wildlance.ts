@@ -89,6 +89,8 @@ export const heavyPct = (m: number) => Math.min(70, 45 + 2 * (L(m) - 1));
 export const WL_MOD_REMAP: Record<string, string> = { wl_skewer_return: "wl_skewer_heavy" };
 export const splinterPct = (m: number) => Math.min(75, 45 + 2 * (L(m) - 1));
 export const SPLINTER_R = 2.5;
+/** v1.68: 3 shards (was 2); shards no longer build Surge */
+export const SPLINTER_N = 3;
 
 // ---- Combat (40 Surge; spend-all modifiers spend the whole bar) ----
 export const fallDmg = lin(130, 22);
@@ -130,6 +132,11 @@ export const hardenedDef = (m: number) => 20 + 3 * (L(m) - 1);
 export const thornPct = (m: number) => 30 + 3 * (L(m) - 1);
 /** Ward's base retaliation (stance element) on melee attackers, share of the hit taken */
 export const WARD_THORN = 20;
+/** v1.68: Ward with a shield: defense ×1.5 and +5% attack speed */
+export const WARD_SHIELD_DEF = 1.5;
+export const WARD_SHIELD_IAS = 5;
+/** v1.68: Wildlance throws hit ×1.1 with a javelin */
+export const JAV_THROW = 1.1;
 export const fleetMove = (m: number) => Math.min(25, 10 + 0.5 * (L(m) - 1));
 
 export const tempoSpeed = lin(20, 1);
@@ -208,7 +215,7 @@ export const WL_SKILLS: SkillDef[] = [
     mods: [
       M({ id: "wl_skewer_pierce", name: "Piercing", blurb: "Flies through enemies.", effect: (m) => `Hits up to ${pierceCount(m) + 1} enemies in a wider line` }),
       M({ id: "wl_skewer_heavy", name: "Heavy Skewer", blurb: "A heavier throw: one hit that lands harder.", effect: (m) => `One hit for +${P(heavyPct(m))} damage, more knockback` }),
-      M({ id: "wl_skewer_splinter", name: "Splinter", blurb: "Splits into two shards on impact.", effect: (m) => `2 shards at ${P(splinterPct(m))} to enemies within ${SPLINTER_R} tiles` }),
+      M({ id: "wl_skewer_splinter", name: "Splinter", blurb: "Splits into three shards on impact.", effect: (m) => `${SPLINTER_N} shards at ${P(splinterPct(m))} to enemies within ${SPLINTER_R} tiles · shards build no Surge` }),
     ],
   }),
   // ---- Combat: 40 Surge ----
@@ -245,7 +252,7 @@ export const WL_SKILLS: SkillDef[] = [
   // ---- Utility: free, long ----
   D({ id: "wl_ward", name: "Elemental Ward", tab: "lutility", reqLvl: 12, row: 0, col: 0, glyph: "🛡",
     blurb: "More defense and resistances; melee attackers take your stance element back. No Surge cost.",
-    effect: (l) => `+${P(wardDef(l))} defense, +${fmtN(wardRes(l))}% all resistances, attackers take ${WARD_THORN}% back, for ${fmtN(wlUtilDur(l))}s · free`,
+    effect: (l) => `+${P(wardDef(l))} defense, +${fmtN(wardRes(l))}% all resistances, attackers take ${WARD_THORN}% back, for ${fmtN(wlUtilDur(l))}s · with a shield: defense ×${WARD_SHIELD_DEF} and +${WARD_SHIELD_IAS}% attack speed · free`,
     mods: [
       M({ id: "wl_ward_hard", name: "Hardened", blurb: "Even more defense.", effect: (m) => `+${P(hardenedDef(m))} defense` }),
       M({ id: "wl_ward_thorn", name: "Thorned", blurb: "Attackers take much more back.", effect: (m) => `Attackers take ${P(WARD_THORN + thornPct(m))} back` }),

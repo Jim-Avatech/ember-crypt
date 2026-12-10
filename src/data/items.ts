@@ -92,7 +92,8 @@ export const ITEM_BASES: ItemBase[] = [
   // v0.6: throwing weapons (stacks; thrown with the attack button, refilled in camp)
   { ...W("throwing_knife", "Throwing Knife", "knife", 1, 2, 0.4, [0.7, 1.3], 0.75, [0, 0.4], [12, 1.6]), thrown: { max: 320, range: 9 }, reach: 0.70, price: 35, weight: 0.35 },
   { ...W("throwing_axe", "Throwing Axe", "axe", 1, 2, 0.48, [0.55, 1.45], 0.9, [10, 1.2], [10, 1.2]), thrown: { max: 240, range: 8 }, reach: 0.85, price: 35, weight: 0.35 },
-  { ...W("javelin", "Javelin", "spear", 1, 4, 0.54, [0.6, 1.4], 1.05, [8, 1], [14, 1.6]), thrown: { max: 200, range: 10 }, reach: 1.15, price: 40, weight: 0.35 },
+  // v1.68: the javelin is built for one hand: 0.45 s (was 0.54) and ×1.25 damage (was ×1.05)
+  { ...W("javelin", "Javelin", "spear", 1, 4, 0.45, [0.6, 1.4], 1.25, [8, 1], [14, 1.6]), thrown: { max: 200, range: 10 }, reach: 1.15, price: 40, weight: 0.35 },
   // v1.0: Amazon weapons (they drop for every class)
   { ...W("spear", "Spear", "spear", 2, 4, 0.56, [0.45, 1.55], 1.8, [14, 1.8], [12, 1.6], 2), reach: 1.50, price: 65, weight: 0.45 },
   // v1.58 Wildlance polearms (two-handed spears). Weight 0 here: they drop only through the Wildlance's class lean
@@ -139,7 +140,7 @@ export const CLASS_USE: Record<string, string> = {
   arrows: "A quiver of 600 arrows for the off-hand. Bows need it to shoot. Refilled free in camp.",
   armor: "Most defense of any slot.",
   helm: "Defense. Can roll +skills (mostly your own class's), mana and magic find.",
-  shield: "Off-hand defense for one-handed fighters. Can roll all resistances.",
+  shield: "Off-hand defense for one-handed fighters. Can roll all resistances. Steady: charging monsters can't shove you, and chill wears off twice as fast.",
   gloves: "Light defense. Attack rating, attack speed and leech rolls.",
   boots: "Light defense. The place for Faster Run/Walk.",
   belt: "Holds more potions of each kind as its level rises (+1 per 6 levels, max +4).",

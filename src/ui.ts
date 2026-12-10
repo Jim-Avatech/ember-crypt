@@ -1515,6 +1515,8 @@ export class Ui {
     } else if (b.defMul) {
       const dv = itemDefense(it);
       lines.push(`Defense: <b class="${dv !== baseDefense(b, L) ? "mod" : ""}">${dv}</b> <small>absorbs physical damage</small>`);
+      // v1.68 Steady: every shield, every class
+      if (b.id === "shield") lines.push(`<b>Steady:</b> charging monsters can't shove you · chill lasts half as long`);
     }
     if (b.kind === "belt") lines.push(`Belt: holds <b>+${beltSlotsOf(it)}</b> potions of each kind`);
     if (!b.potion) {
