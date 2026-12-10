@@ -13,7 +13,7 @@ export interface PatchNote {
 export const PATCH_NOTES: PatchNote[] = [
   {
     version: "1.68",
-    date: "2026-12-10",
+    date: "2026-12-09",
     title: "Shields are worth carrying",
     notes: [
       "Javelin: now made for one hand. It attacks faster (0.45 s, was 0.54) and hits harder (×1.25, was ×1.05). The Wildlance's throws hit 10% harder with one.",
