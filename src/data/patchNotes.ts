@@ -12,6 +12,19 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.69",
+    date: "2026-12-09",
+    title: "Wildlance builds evened out",
+    notes: [
+      "Spearfield now moves with you, reaches 4 tiles (was 3), and you can have 2 up at once. Each pulse hits much harder: 170% of a weapon hit, +3% per rank.",
+      "Resonant Nova and Mega Slam hit much harder: 220% weapon damage, +45% per rank (was 70%, +12%).",
+      "Sweeping Arc hits much harder: +90% damage, +20% per rank (was +10%, +8%).",
+      "Flurry Jab stabs are a bit weaker: 42%, +1% per rank, up to 55% (was 50%, +1.5%, up to 75%).",
+      "Tempest of Spears is weaker: 32% weapon damage per spear, +5% per rank (was 45%, +7%). One cast no longer wipes a whole pack.",
+      "Throwing builds are unchanged. Your saves are safe.",
+    ],
+  },
+  {
     version: "1.68",
     date: "2026-12-09",
     title: "Shields are worth carrying",

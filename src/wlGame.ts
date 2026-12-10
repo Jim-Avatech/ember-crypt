@@ -426,8 +426,10 @@ export function castWildlance(g: WlHost, id: string, s: SkillDef, lvl: number, d
       }
       novaAt(g, p.x, p.y, r, WL.novaDmg(lvl), info.ratio, info.status, elem, d.hands[0]);
       if (g.modOn(id, "wl_nova_field")) {
-        // v1.67: each pulse is fieldPct% of a weapon hit (it was a full hit plus that %), and a new field replaces the old one (they stacked)
-        g.wlFx = g.wlFx.filter((f) => f.k !== "field");
+        // v1.67: each pulse is fieldPct% of a weapon hit (it was a full hit plus that %).
+        // v1.69: up to FIELD_MAX fields at once (a new one pushes out the oldest); they move with her (fx update below)
+        const fields = g.wlFx.filter((f) => f.k === "field");
+        if (fields.length >= WL.FIELD_MAX) { const drop = new Set(fields.slice(0, fields.length - WL.FIELD_MAX + 1)); g.wlFx = g.wlFx.filter((f) => !drop.has(f)); }
         g.wlFx.push({ k: "field", x: p.x, y: p.y, t: 0, life: WL.FIELD_T, r: WL.FIELD_R, elem, pct: 0, mult: WL.fieldPct(ml) / 100, status: 1, tick: WL.FIELD_TICK });
       }
       g.events.shake(Math.min(10, 4 + 2 * info.ratio));
@@ -694,6 +696,7 @@ export function updateWildlance(g: WlHost, dt: number, d: Derived) {
   const spawned: WlFx[] = [];
   for (const f of g.wlFx) {
     f.t += dt;
+    if (f.k === "field") { f.x = p.x; f.y = p.y; } // v1.69: Spearfield moves with her
     if ((f.k === "fall" || f.k === "sky" || f.k === "storm" || f.k === "det") && !f.done) {
       if (f.target && alive(f.target) && f.t < f.life - 0.12) {
         f.x = f.target.x;

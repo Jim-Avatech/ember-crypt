@@ -69,11 +69,13 @@ export const lungePin = (m: number) => Math.min(1.2, 0.8 + 0.02 * (L(m) - 1));
 export const thirdBeatMul = (m: number) => 1.75 + 0.04 * (L(m) - 1);
 /** Flurry: four quick stabs at this share each; the last plants a spearhead that bursts after FLURRY_DET_T */
 export const FLURRY_STABS = 4;
-export const flurryPct = (m: number) => Math.min(75, 50 + 1.5 * (L(m) - 1));
+/** v1.69: 50%+1.5 (cap 75) -> 42%+1 (cap 55) */
+export const flurryPct = (m: number) => Math.min(55, 42 + 1 * (L(m) - 1));
 export const flurryDet = (m: number) => 120 + 6 * (L(m) - 1);
 export const FLURRY_DET_T = 2;
 
-export const sweepDmg = lin(10, 8);
+/** v1.69: 10%+8 -> 90%+20 per rank */
+export const sweepDmg = lin(90, 20);
 export const sweepAR = lin(15, 5);
 export const fullSweepReach = (m: number) => 0.3 + 0.03 * (L(m) - 1);
 export const wakePct = (m: number) => 25 + 2 * (L(m) - 1);
@@ -104,12 +106,15 @@ export const FALLOUT_T = 3;
 export const twinPct = (m: number) => Math.min(85, 55 + 2 * (L(m) - 1));
 export const TWIN_DELAY = 0.4;
 
-export const novaDmg = lin(70, 12);
+/** v1.69: 70%+12 -> 220%+45 per rank (Mega Slam too) */
+export const novaDmg = lin(220, 45);
 /** v1.59: Sweep, Resonant Nova / Mega Slam and Tempest deal this many times their damage to champions, uniques and bosses, so a pack of 3 champions takes about 2.5 s. Plain trash is unchanged. */
 export const aoeVsElite = () => BAL.wlAoeElite;
 export const NOVA_R = 3.2;
-export const fieldPct = (m: number) => 40 + 2 * (L(m) - 1);
-export const FIELD_R = 3;
+/** v1.69: Spearfield moves with her, up to FIELD_MAX at once, 4 tiles, 170%+3 per rank of a weapon hit (was 40%+2, 3 tiles, one at a time, standing still) */
+export const fieldPct = (m: number) => 170 + 3 * (L(m) - 1);
+export const FIELD_R = 4;
+export const FIELD_MAX = 2;
 export const FIELD_T = 4;
 export const FIELD_TICK = 0.5;
 export const gatherReach = (m: number) => 4 + 0.15 * (L(m) - 1);
@@ -156,7 +161,8 @@ export const TEMPEST_T = 3;
 export const TEMPEST_N = 10;
 export const TEMPEST_R = 4.5;
 export const TEMPEST_HIT_R = 1.3;
-export const tempestDmg = lin(45, 7);
+/** v1.69: 45%+7 -> 32%+5 per rank */
+export const tempestDmg = lin(32, 5);
 export const widerStorm = (m: number) => 1 + 0.05 * (L(m) - 1);
 export const BARRAGE_N = 4;
 export const lingerT = (m: number) => 1.5 + 0.05 * (L(m) - 1);
@@ -235,7 +241,7 @@ export const WL_SKILLS: SkillDef[] = [
     effect: (l) => `${pm(novaDmg(l))} weapon damage within ${NOVA_R} tiles · ${SURGE_COST} Surge`,
     mods: [
       M({ id: "wl_nova_mega", name: "Mega Slam", spendAll: true, blurb: "Spend-all: dump the whole bar into one huge slam.", effect: () => `${SPEND_TXT} Radius +0.4 tiles per extra ${SURGE_COST}` }),
-      M({ id: "wl_nova_field", name: "Spearfield", blurb: "Spears stay standing in the ground and pulse your element.", effect: (m) => `${P(fieldPct(m))} weapon damage every ${FIELD_TICK}s within ${FIELD_R} tiles for ${FIELD_T}s` }),
+      M({ id: "wl_nova_field", name: "Spearfield", blurb: "A ring of spears circles you and pulses your element.", effect: (m) => `${P(fieldPct(m))} weapon damage every ${FIELD_TICK}s within ${FIELD_R} tiles for ${FIELD_T}s · moves with you · up to ${FIELD_MAX} at once` }),
       M({ id: "wl_nova_gather", name: "Gathering", blurb: "Pulls enemies in before the burst. Bosses and elites resist.", effect: (m) => `Pulls enemies within ${fmtN(gatherReach(m))} tiles` }),
     ],
   }),

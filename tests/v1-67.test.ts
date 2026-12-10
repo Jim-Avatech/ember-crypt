@@ -89,7 +89,7 @@ describe("v1.67 Spearfield matches its text", () => {
       expect(c.mult).toBeCloseTo(pct / 100, 6);
     }
   });
-  it("a new field replaces the old one: fields don't stack", () => {
+  it("fields don't stack past the cap (1 in v1.67, FIELD_MAX from v1.69)", () => {
     const g = arena();
     learn(g, "wl_nova", "wl_nova_field");
     const p = g.player;
@@ -100,7 +100,8 @@ describe("v1.67 Spearfield matches its text", () => {
       expect(g.castSkill("wl_nova", g.derived())).toBe(true);
       tick(g, 0.7);
     }
-    expect(fx(g).filter((f) => f.k === "field").length).toBe(1);
+    // v1.69 allows FIELD_MAX (2) fields at once; still no endless stacking
+    expect(fx(g).filter((f) => f.k === "field").length).toBe(WL.FIELD_MAX);
   });
 });
 
