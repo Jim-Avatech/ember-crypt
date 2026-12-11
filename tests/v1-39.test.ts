@@ -170,13 +170,13 @@ describe("v1.39 the Berserker is a new class", () => {
 });
 
 describe("v1.39 Fury rules on real swings", () => {
-  it("Bash on the dummy: +20 on the hit, nothing on the swing itself", () => {
+  it("Bash on the dummy: +40 on the hit (v1.70: heavy hits build Fury twice as fast), nothing on the swing itself", () => {
     const g = bzk();
     standBy(g, single(g));
     expect(g.castSkill("bzk_bash", g.derived())).toBe(true);
     expect(g.player.resource).toBe(0);
     tick(g, 1);
-    expect(g.player.resource).toBe(20);
+    expect(g.player.resource).toBe(20 * BZ.BASH_FURY_MUL);
   });
   it("a miss gives nothing", () => {
     const g = arena(bzk());
@@ -251,7 +251,7 @@ describe("v1.39 Fury Surge", () => {
     standBy(g, single(g));
     g.castSkill("bzk_bash", g.derived());
     tick(g, 1);
-    expect(g.player.resource).toBe(30);
+    expect(g.player.resource).toBe(30 * BZ.BASH_FURY_MUL); // Bash builds twice the shared numbers (v1.70), the shout's ×1.5 on top
     const g2 = arena(bzk());
     learnMod(g2, "bzk_war_shout", "bzk_shout_surge");
     g2.castSkill("bzk_war_shout", g2.derived());

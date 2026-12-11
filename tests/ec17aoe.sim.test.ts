@@ -19,7 +19,7 @@ it("aoe vs st", () => {
     const sw = k(SWEEP), st = k(SAVAGE), hm = k(HAMMER);
     expect(st[0], `L${L} trash: sweep faster`).toBeGreaterThan(sw[0] * 1.08);
     expect(sw[3], `L${L} boss: single target faster`).toBeGreaterThan(st[3] * 1.3);
-    expect(sw[2], `L${L} unique: single target faster`).toBeGreaterThan(st[2] * 1.15);
+    expect(sw[2], `L${L} unique: single target no slower`).toBeGreaterThan(st[2] * 1.0); // v1.70: was 1.15 (the sweep's Whirlwind got stronger)
     expect(sw[1], `L${L} champions: single target faster`).toBeGreaterThan(st[1] * 1.1);
     expect(sw[3], `L${L} boss: hammer rotation no slower than sweep alone`).toBeGreaterThan(hm[3] * 1.0);
   }

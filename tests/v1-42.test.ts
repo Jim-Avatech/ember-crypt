@@ -216,7 +216,7 @@ describe("v1.42 the spirit hammer is an overhead chop from the hands", () => {
     expect(h.x).toBeCloseTo(g.player.x + g.player.fx * BZ.HAMMER_AHEAD, 5);
     expect(h.y).toBeCloseTo(g.player.y + g.player.fy * BZ.HAMMER_AHEAD, 5);
     expect(h.fall).toBeCloseTo(g.player.action!.dur * 0.6, 5);
-    expect(BZ.HAMMER_R).toBe(1.6);
+    expect(BZ.HAMMER_R).toBe(2); // v1.70 (was 1.6)
     step(g, Math.ceil(h.fall * 60) + 2);
     expect(h.hitT).toBeGreaterThan(0);
     expect(Math.abs(h.hitT - h.fall)).toBeLessThan(0.05);

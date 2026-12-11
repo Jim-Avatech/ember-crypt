@@ -77,7 +77,7 @@ describe("v1.46 release", () => {
     expect(txt).not.toMatch(/lash|home|homing|up to \d+ enemies/i);
     expect(txt).toMatch(/sweep|spin out/i);
     expect(BZ.CHAINS_BLADES).toBe(3);
-    expect(BZ.CHAINS_HIT_CD).toBe(0.45);
+    expect(BZ.CHAINS_HIT_CD).toBe(0.35); // v1.70 (was 0.45)
     expect(bzkSrc).not.toMatch(/CHAINS_TARGETS|CHAINS_TICK/);
     expect(gameSrc).not.toMatch(/bzChainsLash|spawnLash/);
   });
@@ -111,11 +111,11 @@ describe("v1.46 Chain Blades sweep a set orbit and do not home in", () => {
     tick(g, 2.15);
     // v1.45 baseline: 10 hits, avg 1145 dmg. After: 4 hits, 440 dmg in the seeded probe.
     expect(h.count()).toBeGreaterThanOrEqual(3);
-    expect(h.count()).toBeLessThanOrEqual(5);
-    expect(m.maxHp - m.hp).toBeLessThan(800);
-    // per-enemy cooldown: hits are at least ~0.4 s apart
+    expect(h.count()).toBeLessThanOrEqual(8); // v1.70: 3 s of blades, 0.3 s per-enemy cooldown (was 5)
+    expect(m.maxHp - m.hp).toBeLessThan(2000);
+    // per-enemy cooldown: hits are at least ~0.3 s apart
     const ts = h.times();
-    for (let i = 1; i < ts.length; i++) expect(ts[i] - ts[i - 1]).toBeGreaterThan(0.4);
+    for (let i = 1; i < ts.length; i++) expect(ts[i] - ts[i - 1]).toBeGreaterThan(0.25);
   });
 
   it("a pack still takes a reasonable amount of damage, spread across the enemies (was 30 hits / ~3441 total)", () => {
@@ -131,7 +131,7 @@ describe("v1.46 Chain Blades sweep a set orbit and do not home in", () => {
     const hitCount = dmgs.filter((d) => d > 0).length;
     // v1.45 baseline: 30 hits, 3441 total, uneven (347–828 per target). After: 24 hits, 2992 total, more even.
     expect(h.count()).toBeGreaterThanOrEqual(18);
-    expect(h.count()).toBeLessThanOrEqual(30);
+    expect(h.count()).toBeLessThanOrEqual(45); // v1.70 (was 30)
     expect(hitCount).toBeGreaterThanOrEqual(5);
     expect(dmgs.reduce((a, b) => a + b, 0)).toBeGreaterThan(2000);
   });

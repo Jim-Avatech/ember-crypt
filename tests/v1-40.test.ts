@@ -186,6 +186,11 @@ describe("v1.40 attacks use the hero's current attack speed", () => {
         expect(b.hits).toBe(0);
         return;
       }
+      if (s.id === "bzk_quake" || s.id === "bzk_chains") {
+        // v1.70: the two zone Ultimates ignore attack speed (Frenzy's stacks and Wrath made a zone pulse 2-3x as often)
+        expect(b.hits, JSON.stringify({ a, b })).toBe(a.hits);
+        return;
+      }
       const faster = b.dur < a.dur * 0.9 || b.hits > a.hits;
       expect(faster, JSON.stringify({ a, b })).toBe(true);
     });
@@ -204,12 +209,12 @@ describe("v1.40 attacks use the hero's current attack speed", () => {
     const [st0, st1] = pair("berserker", "bzk_stomp");
     expect(st1.dur).toBeLessThan(st0.dur);
     const [q0, q1] = pair("berserker", "bzk_quake");
-    expect(q1.hits).toBeGreaterThan(q0.hits);
+    expect(q1.hits).toBe(q0.hits); // v1.70: zone Ultimates ignore attack speed
     const [c0, c1] = pair("berserker", "bzk_chains");
-    expect(c1.hits).toBeGreaterThan(c0.hits);
+    expect(c1.hits).toBe(c0.hits);
     expect(WW_TICK).toBe(0.22); // the base numbers themselves are unchanged
-    expect(BZ.QUAKE_TICK).toBe(0.5);
-    expect(BZ.CHAINS_HIT_CD).toBe(0.45);
+    expect(BZ.QUAKE_TICK).toBe(1);
+    expect(BZ.CHAINS_HIT_CD).toBe(0.35);
     expect(BZ.CHAINS_SPIN).toBeCloseTo(Math.PI * 1.6);
     expect(BZ.CHAINS_BLADES).toBe(3);
   });

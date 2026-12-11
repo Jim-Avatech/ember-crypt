@@ -4202,11 +4202,11 @@ export class Game {
     return (b && b.shout > 0 && this.modOn("bzk_war_shout", "bzk_shout_surge") ? BZ.FURY_SURGE_MUL : 1) * wl;
   }
   /** v1.39: a Basic cast hit `m`: the n-th distinct enemy of that cast adds its share of the class resource */
-  resourceOnHit(list: number[] | undefined, m: Monster) {
+  resourceOnHit(list: number[] | undefined, m: Monster, basicMul = 1) {
     const cfg = this.resourceDef();
     if (!list || !cfg || list.includes(m.id)) return;
     list.push(m.id);
-    this.gainResource(resourceHitGain(cfg, list.length, this.resourceGainMul()));
+    this.gainResource(resourceHitGain(cfg, list.length, this.resourceGainMul() * basicMul));
   }
 
   // ------------------------------------------------------------------ v1.39 Berserker
@@ -4406,12 +4406,12 @@ export class Game {
       if (!target) return;
       const mul = this.modOn(skill, "bzk_bash_crush") ? BZ.crushingMul(this.modLevel(skill)) : 1;
       if (!this.playerHit(target, h, { dmgPct: BZ.bzBashDmg(lvl), arPct: BZ.bzBashAR(lvl), knock: BZ.BZ_BASH_KNOCK, mult: mul })) return;
-      this.resourceOnHit(list, target);
+      this.resourceOnHit(list, target, BZ.BASH_FURY_MUL);
       if (this.modOn(skill, "bzk_bash_concuss")) this.applyStun(target, BZ.concussionStun(this.modLevel(skill)));
       if (this.modOn(skill, "bzk_bash_shock")) {
         const share = BZ.shockwavePct(this.modLevel(skill)) / 100;
         this.rings.push({ x: target.x, y: target.y, t: 0, life: 0.35, radius: BZ.SHOCKWAVE_R, color: "rgba(255,170,90," });
-        for (const m of around(target, BZ.SHOCKWAVE_R, target)) if (this.playerHit(m, h, { dmgPct: BZ.bzBashDmg(lvl), mult: mul * share, sure: true, knock: 2 })) this.resourceOnHit(list, m);
+        for (const m of around(target, BZ.SHOCKWAVE_R, target)) if (this.playerHit(m, h, { dmgPct: BZ.bzBashDmg(lvl), mult: mul * share, sure: true, knock: 2 })) this.resourceOnHit(list, m, BZ.BASH_FURY_MUL);
       }
       return;
     }
@@ -4639,12 +4639,12 @@ export class Game {
       if (z.k === "chains") {
         z.x = p.x;
         z.y = p.y;
-        this.bzChainsSpin(z, h, dt, d);
+        this.bzChainsSpin(z, h, dt);
         continue;
       }
       z.tick -= dt;
       while (z.tick <= 0 && z.t <= z.life + 1e-6) {
-        z.tick += atkTime(BZ.QUAKE_TICK, d.ias);
+        z.tick += BZ.QUAKE_TICK; // v1.70: fixed tick (it used to speed up with attack speed, so Frenzy's stacks and Wrath made a zone pulse 2-3x as often)
         this.bzQuakePulse(z, h);
         z.pulses++;
       }
@@ -4669,7 +4669,7 @@ export class Game {
     }
   }
   /** v1.46: blades spin out and sweep a set orbit. No homing. Hits whoever the chain path crosses. */
-  private bzChainsSpin(z: BzZone, h: Hand, dt: number, d: Derived) {
+  private bzChainsSpin(z: BzZone, h: Hand, dt: number) {
     const p = this.player;
     const id = "bzk_chains";
     const blades = z.blades;
@@ -4677,9 +4677,9 @@ export class Game {
     const ml = this.modLevel(id);
     const R = BZ.CHAINS_R + (this.modOn(id, "bzk_chains_long") ? BZ.longChainsR(ml) : 0);
     const dmgPct = BZ.chainsDmg(z.lvl) + (this.modOn(id, "bzk_chains_more") ? BZ.moreBladesDmg(ml) : 0);
-    const omega = BZ.CHAINS_SPIN * (1 + Math.max(0, d.ias));
+    const omega = BZ.CHAINS_SPIN; // v1.70: blades ignore attack speed
     const rNow = chainRadius(z.t, z.life, R);
-    const cd = atkTime(BZ.CHAINS_HIT_CD, d.ias);
+    const cd = BZ.CHAINS_HIT_CD;
     const prev = blades.map((b) => ({ x: p.x + Math.cos(b.a) * b.r, y: p.y + Math.sin(b.a) * b.r }));
     for (const b of blades) {
       b.a += omega * dt;
@@ -5447,11 +5447,24 @@ export class Game {
       if (a.t >= a.dur) p.action = null;
     } else if (a.type === "whirl") {
       // steer with the joystick while spinning
+      let stay = false;
       if (this.moveDir.active) {
         a.dx = this.moveDir.x;
         a.dy = this.moveDir.y;
+      } else if (a.skill) {
+        // v1.70: the Berserker's Whirlwind spins toward the nearest enemy when the stick is idle (it used to run straight on and leave the fight)
+        const t = this.nearestMonster(BZ.BZ_WW_SEEK);
+        if (t) {
+          const dx = t.x - p.x;
+          const dy = t.y - p.y;
+          const l = Math.hypot(dx, dy) || 1;
+          if (l > t.def.radius + p.r + 0.35) {
+            a.dx = dx / l;
+            a.dy = dy / l;
+          } else stay = true;
+        }
       }
-      const spd = d.speed * 1.1 * dt;
+      const spd = stay ? 0 : d.speed * 1.1 * dt;
       this.moveEntity(p, a.dx * spd, a.dy * spd, p.r);
       a.spin += dt * 14 * (1 + Math.max(0, d.ias));
       p.fx = Math.cos(a.spin);
