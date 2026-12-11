@@ -87,7 +87,7 @@ describe("v1.41 the spirit hammer is half the size and swings like a real hammer
     expect(h.px).toBe(g.player.x);
     expect(h.py).toBe(g.player.y);
     expect(h.fall).toBeCloseTo(g.player.action!.dur * 0.6, 5);
-    expect(BZ.HAMMER_R).toBe(1.6);
+    expect(BZ.HAMMER_R).toBe(2); // v1.70 (was 1.6)
     step(g, Math.ceil(h.fall * 60) + 2);
     expect(h.hitT).toBeGreaterThan(0);
     expect(Math.abs(h.hitT - h.fall)).toBeLessThan(0.05);

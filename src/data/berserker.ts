@@ -32,9 +32,11 @@ const P = (v: number) => `${fmtN(v)}%`;
 const S = (v: number) => `${fmtN(v)}s`;
 
 // ---- Basic ----
-export const bzBashDmg = lin(60, 12);
+export const bzBashDmg = lin(140, 50);
 export const bzBashAR = lin(20, 5);
 export const BZ_BASH_KNOCK = 6;
+/** v1.70: Bash swings slowly, so each hit builds Fury at twice the shared Fury-on-hit numbers (Frenzy swings about twice as often and keeps 1) */
+export const BASH_FURY_MUL = 2;
 export const crushingMul = (m: number) => 1.2 + 0.03 * (L(m) - 1);
 export const shockwavePct = (m: number) => Math.min(80, 50 + 2 * (L(m) - 1));
 export const SHOCKWAVE_R = 1.5;
@@ -51,7 +53,7 @@ export const WIDE_R = 1.3;
 export const throwFrenzyMul = (m: number) => Math.min(1.1, 0.85 + 0.02 * (L(m) - 1));
 export const THROW_RANGE = 7;
 
-export const bzCleaveDmg = lin(15, 8);
+export const bzCleaveDmg = lin(50, 30);
 export const bzCleaveAR = lin(15, 5);
 export const doubleCleavePct = (m: number) => Math.min(90, 60 + 3 * (L(m) - 1));
 export const fullCircleReach = (m: number) => 0.4 + 0.03 * (L(m) - 1);
@@ -59,12 +61,12 @@ export const bleedCleavePct = (m: number) => Math.min(80, 40 + 3 * (L(m) - 1));
 export const BLEED_T = 3;
 
 // ---- Combat (40 Fury) ----
-export const hammerDmg = lin(130, 22);
+export const hammerDmg = lin(220, 56);
 /** Hammer's damage multiplier against champions, uniques and bosses (the single-target pick) */
 export const hammerVsElite = () => BAL.hammerElite;
 export const HAMMER_AHEAD = 1.8;
-export const HAMMER_R = 1.6;
-export const earthbreakerMul = (m: number) => 1.25 + 0.04 * (L(m) - 1);
+export const HAMMER_R = 2;
+export const earthbreakerMul = (m: number) => 1 + 0.03 * (L(m) - 1);
 export const earthbreakerR = (m: number) => 0.4 + 0.02 * (L(m) - 1);
 export const aftershockPct = (m: number) => Math.min(70, 40 + 3 * (L(m) - 1));
 export const AFTERSHOCK_LEN = 4.5;
@@ -73,7 +75,9 @@ export const staggerStun = (m: number) => Math.min(1.6, 1.0 + 0.05 * (L(m) - 1))
 /** tuned at or below the classic Whirlwind: same 1 s spin and tick, a little less per hit */
 export const BZ_WW_DUR = 1.0;
 export const BZ_WW_TICK = 0.22;
-export const bzWwDmg = lin(-10, 7);
+/** the Berserker's Whirlwind spins toward the nearest enemy within this many tiles while the stick is idle */
+export const BZ_WW_SEEK = 7;
+export const bzWwDmg = lin(26, 24);
 export const endlessDur = (m: number) => 0.5 + 0.04 * (L(m) - 1);
 export const endlessMul = (m: number) => 1.15 + 0.02 * (L(m) - 1);
 export const dustPct = (m: number) => Math.min(70, 35 + 3 * (L(m) - 1));
@@ -123,7 +127,7 @@ export const STOMP_KNOCK = 8;
 
 // ---- Ultimates (5 s cooldown) ----
 export const QUAKE_DUR = 3;
-export const QUAKE_TICK = 0.5;
+export const QUAKE_TICK = 1;
 export const QUAKE_R = 3;
 export const quakeDmg = lin(30, 6);
 export const tremorsMul = (m: number) => 1.2 + 0.04 * (L(m) - 1);
@@ -132,22 +136,22 @@ export const staggerSlow = (m: number) => Math.min(50, 30 + 1 * (L(m) - 1));
 export const STAGGER_FIRST_STUN = 0.5;
 
 export const wrathDur = (l: number) => Math.min(4, 3 + 0.05 * (L(l) - 1));
-export const wrathDmg = lin(40, 4);
+export const wrathDmg = lin(24, 1);
 export const WRATH_IAS = 30;
-export const ragePct = (m: number) => 15 + 3 * (L(m) - 1);
+export const ragePct = (m: number) => 10 + 2 * (L(m) - 1);
 export const bloodthirstPct = (m: number) => Math.min(8, 3 + 0.3 * (L(m) - 1));
 export const unstoppablePct = (m: number) => Math.min(30, 15 + 1 * (L(m) - 1));
 
-export const CHAINS_DUR = 2;
+export const CHAINS_DUR = 3;
 /** radians / second at 0 IAS; attack speed scales the spin (v1.46, was a 0.2 s homing pulse) */
 export const CHAINS_SPIN = Math.PI * 1.6;
 /** per-enemy hit cooldown, so one target can't take every blade pass */
-export const CHAINS_HIT_CD = 0.45;
+export const CHAINS_HIT_CD = 0.35;
 /** width of a sweeping chain / blade, in tiles */
 export const CHAINS_HIT_W = 0.45;
 export const CHAINS_R = 4.5;
 export const CHAINS_BLADES = 3;
-export const chainsDmg = lin(-30, 5);
+export const chainsDmg = lin(-20, 5);
 export const moreBladesDmg = (m: number) => 10 + 2 * (L(m) - 1);
 export const longChainsR = (m: number) => 2 + 0.1 * (L(m) - 1);
 export const barbedPct = (m: number) => Math.min(60, 30 + 3 * (L(m) - 1));
@@ -269,7 +273,7 @@ export const BZK_SKILLS: SkillDef[] = [
     ],
   }),
   D({ id: "bzk_chains", name: "Chain Blades", tab: "bultimate", reqLvl: 18, row: 0, col: 2, glyph: "⛓", cool: BZK_ULT_CD,
-    blurb: "For two seconds, blades on chains spin out and sweep around you.",
+    blurb: "For three seconds, blades on chains spin out and sweep around you.",
     effect: (l) => `${CHAINS_DUR}s, ${CHAINS_BLADES} blades spin out and sweep around you out to ${CHAINS_R} tiles. Enemies they pass through take ${pm(chainsDmg(l))} weapon damage · ${BZK_ULT_CD}s cooldown`,
     mods: [
       M({ id: "bzk_chains_more", name: "More Blades", blurb: "One more spinning blade and more damage.", effect: (m) => `+1 blade, +${P(moreBladesDmg(m))} damage` }),
