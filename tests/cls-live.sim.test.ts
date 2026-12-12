@@ -49,7 +49,7 @@ it("live class archetypes", () => {
       const tot = Object.values(share).reduce((a, v) => a + v, 0) || 1;
       for (const k of Object.keys(share)) share[k] = Math.round((1000 * share[k]) / tot) / 10;
       const bossShare: Record<string, number> = {}; { const bt = Object.values(sc.boss.dmg).reduce((a, v) => a + v, 0) || 1; for (const [k, v] of Object.entries(sc.boss.dmg)) bossShare[k] = Math.round((1000 * v) / bt) / 10; }
-      const sum = (k: keyof Live) => SC.reduce((a, s) => a + LIVE_FLOOR[s] * sc[s][k], 0);
+      const sum = (k: keyof Live) => SC.reduce((a, s) => a + LIVE_FLOOR[s] * (sc[s][k] as number), 0);
       const fight = sum("t"), refills = sum("refills"), deaths = sum("deaths");
       out[b.key][L] = { sc, fight, lostPct: sum("lostPct"), refills, deaths, eff: fight + RECOVER_S * refills + DEATH_S * deaths, share, bossShare, casts: castsF, stacks: sum("stacks") / 13, wrathUp: sum("wrathUp") / 13 };
     }
