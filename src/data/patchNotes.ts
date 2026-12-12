@@ -12,6 +12,20 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.70",
+    date: "2026-12-11",
+    title: "Berserker builds rebalanced",
+    notes: [
+      "Berserker builds are now evened out. Bash/Hammer, Cleave/Whirlwind and Frenzy builds are all viable. Frenzy and Leap Attack are unchanged.",
+      "Bash, Hammer of the Ancients, Cleave and Whirlwind hit much harder. Bash builds Fury twice as fast per hit, and Hammer's hit area is a little wider.",
+      "Whirlwind now spins toward the nearest enemy (within 7 tiles) when you aren't steering. Steer with the stick to go your own way.",
+      "Earthquake and Chain Blades no longer speed up with attack speed. Earthquake pulses once a second, and Chain Blades spin for 3 seconds (was 2).",
+      "Earthbreaker, Rage and Wrath of the Berserker are tuned down a little to match.",
+      "Patch note fix: the Wildlance's 1.69 note now says Jab's Flurry.",
+      "Your saves are safe.",
+    ],
+  },
+  {
     version: "1.69",
     date: "2026-12-09",
     title: "Wildlance builds evened out",
@@ -19,7 +33,7 @@ export const PATCH_NOTES: PatchNote[] = [
       "Spearfield now moves with you, reaches 4 tiles (was 3), and you can have 2 up at once. Each pulse hits much harder: 170% of a weapon hit, +3% per rank.",
       "Resonant Nova and Mega Slam hit much harder: 220% weapon damage, +45% per rank (was 70%, +12%).",
       "Sweeping Arc hits much harder: +90% damage, +20% per rank (was +10%, +8%).",
-      "Flurry Jab stabs are a bit weaker: 42%, +1% per rank, up to 55% (was 50%, +1.5%, up to 75%).",
+      "Jab's Flurry stabs are a bit weaker: 42%, +1% per rank, up to 55% (was 50%, +1.5%, up to 75%).",
       "Tempest of Spears is weaker: 32% weapon damage per spear, +5% per rank (was 45%, +7%). One cast no longer wipes a whole pack.",
       "Throwing builds are unchanged. Your saves are safe.",
     ],

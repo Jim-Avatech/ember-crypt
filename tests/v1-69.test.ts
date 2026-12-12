@@ -42,7 +42,7 @@ describe("v1.69 release", () => {
     const n = PATCH_NOTES.find((x) => x.version === "1.69")!;
     expect(n.date).toBe("2026-12-09");
     const t = n.notes.join(" ");
-    for (const w of [/Spearfield/, /Resonant Nova/, /Sweeping Arc/, /Flurry Jab/, /Tempest/, /saves are safe/i]) expect(t).toMatch(w);
+    for (const w of [/Spearfield/, /Resonant Nova/, /Sweeping Arc/, /Jab.s Flurry/, /Tempest/, /saves are safe/i]) expect(t).toMatch(w);
     expect(n.notes.length).toBeLessThanOrEqual(7);
     expect(Number(swSrc.match(/ember-crypt-shell-v(\d+)/)![1])).toBeGreaterThanOrEqual(106);
     expect(SAVE_VERSION).toBe(8);
