@@ -34,7 +34,14 @@ export interface AffixDef {
   retired?: boolean;
   /** v1.63: this many shares per open tier instead of one */
   mul?: number;
+  /** v1.71 Horadric Cube category: Offensive, Defensive or Utility (retired affixes have none) */
+  cube?: CubeCat;
+  /** v1.71: only the Horadric Cube's Temper rolls it (fills slots that had no line in a category); drops, Hilde and Brann never do */
+  temper?: boolean;
 }
+/** v1.71 Horadric Cube affix categories */
+export type CubeCat = "off" | "def" | "utl";
+export const CUBE_CATS: CubeCat[] = ["off", "def", "utl"];
 
 const ARMORS: Cat[] = ["armor", "helm", "shield", "gloves", "boots", "belt"];
 const JEWEL: Cat[] = ["ring", "amulet"];
@@ -135,6 +142,28 @@ for (const id of ["edmg", "edmg_ar", "ar", "ias", "maxdmg", "mindmg"]) AFFIXES.f
  */
 for (const id of ["str", "dex"]) AFFIXES.find((x) => x.id === id)!.trait = "attack";
 for (const id of ["fcr", "mana", "sdmg"]) AFFIXES.find((x) => x.id === id)!.trait = "caster";
+/**
+ * v1.71 Horadric Cube: tempering-only lines. Before them, armor, shields, boots and belts had no Offensive line and weapons
+ * only one Defensive line (leech), so a Temper there had nothing (or one sure thing) to roll. They grant stats that already
+ * exist (attack rating, attack speed, spell damage, life, vitality, all resistances), a bit weaker than the plain lines, and
+ * never roll on drops, at Hilde's or from Brann.
+ */
+const TEMPER_GAP: Cat[] = ["armor", "shield", "boots", "belt"];
+AFFIXES.push(
+  { ...A("t_ar", TEMPER_GAP, T(1, "Honed", ["ar", 10, 20]), T(4, "Keen", ["ar", 21, 40]), T(8, "Steeled", ["ar", 41, 60]), T(12, "Tempered", ["ar", 61, 80]), T(16, "Gilded", ["ar", 81, 100])), temper: true },
+  { ...A("t_ias", TEMPER_GAP, T(3, "Quickened", ["ias", 5, 5]), T(10, "Hastened", ["ias", 10, 10]), T(22, "Fleet", ["ias", 15, 15])), temper: true },
+  { ...A("t_sdmg", TEMPER_GAP, T(3, "Etched", ["sdmg", 3, 5]), T(10, "Inscribed", ["sdmg", 6, 9]), T(18, "Sigiled", ["sdmg", 10, 14]), T(27, "Spellwrought", ["sdmg", 15, 20])), temper: true },
+  { ...A("t_life", ["weapon"], T(1, "of the Hearth", ["life", 1, 5]), T(5, "of Embers", ["life", 6, 10]), T(11, "of the Forge", ["life", 11, 20]), T(18, "of the Kiln", ["life", 21, 30]), T(26, "of the Pyre", ["life", 31, 40])), temper: true },
+  { ...A("t_vit", ["weapon"], T(1, "of Grit", ["vit", 1, 2]), T(7, "of Mettle", ["vit", 3, 5]), T(16, "of Endurance", ["vit", 6, 9]), T(26, "of Fortitude", ["vit", 10, 15])), temper: true },
+  { ...A("t_ares", ["weapon"], T(10, "of Warding", ["ares", 5, 8]), T(20, "of the Bulwark", ["ares", 9, 12]), T(28, "of the Aegis", ["ares", 13, 18])), temper: true },
+);
+/** v1.71: which Horadric Cube category each affix belongs to */
+export const CUBE_CAT_OF: Record<string, CubeCat> = {
+  edmg: "off", edmg_ar: "off", ar: "off", mindmg: "off", maxdmg: "off", ias: "off", fcr: "off", sdmg: "off", tiersk: "off", t_ar: "off", t_ias: "off", t_sdmg: "off",
+  edef: "def", def: "def", life: "def", vit: "def", fres: "def", cres: "def", lres: "def", pres: "def", ares: "def", ll: "def", t_life: "def", t_vit: "def", t_ares: "def",
+  str: "utl", dex: "utl", ene: "utl", mana: "utl", mf: "utl", gf: "utl", frw: "utl",
+};
+for (const a of AFFIXES) if (!a.retired && CUBE_CAT_OF[a.id]) a.cube = CUBE_CAT_OF[a.id];
 /** v1.37: can this affix roll on this base (the attack / caster split)? */
 export function traitAllows(a: AffixDef, baseId?: string): boolean {
   const role = baseId ? BASE_BY_ID[baseId]?.role : undefined;
@@ -265,6 +294,8 @@ interface Pick {
 export const FADE_FROM = 10;
 export const FADE_TO = 25;
 export const FADE_AFFIXES = new Set(["str", "dex", "vit", "ene", "life", "mana", "def", "ar", "mindmg", "maxdmg"]);
+/** v1.71: the Horadric Cube's tempering-only flat lines fade the same way */
+const TEMPER_FADE = new Set(["t_ar", "t_life", "t_vit"]);
 /** the share (0..1) of its full chance a tier keeps when the item is `gap` levels above the tier's level */
 export const tierFade = (gap: number): number => (gap <= FADE_FROM ? 1 : gap >= FADE_TO ? 0 : (FADE_TO - gap) / (FADE_TO - FADE_FROM));
 
@@ -272,11 +303,20 @@ export const tierFade = (gap: number): number => (gap <= FADE_FROM ? 1 : gap >= 
  * v1.4: every (affix, tier) that can still roll on an item: right item type, tier level ≤ item level, and none of its
  * stats already on the item. One flat pool, uniform over affix tiers (as before v1.4, minus the side split).
  */
-function pool(cat: Cat, ilvl: number, taken: Set<StatKey>, baseId?: string, skipStats?: Set<StatKey>, lock?: HeroClass, finder?: string): Pick[] {
+/** v1.71: Horadric Cube filters: one category, the tempering-only lines too, and affix ids to leave out */
+export interface CubeFilter {
+  cube?: CubeCat;
+  temper?: boolean;
+  noIds?: Set<string>;
+}
+function pool(cat: Cat, ilvl: number, taken: Set<StatKey>, baseId?: string, skipStats?: Set<StatKey>, lock?: HeroClass, finder?: string, cf?: CubeFilter): Pick[] {
   const out: Pick[] = [];
   const reqLvl = affixReqLevel(ilvl);
   for (const a of AFFIXES) {
     if (a.retired) continue;
+    if (a.temper && !cf?.temper) continue;
+    if (cf?.cube && a.cube !== cf.cube) continue;
+    if (cf?.noIds?.has(a.id)) continue;
     if (!a.cats.includes(cat)) continue;
     if (!traitAllows(a, baseId)) continue;
     if (lock && baseId && !lockAllows(a, baseId, lock, reqLvl)) continue;
@@ -291,7 +331,7 @@ function pool(cat: Cat, ilvl: number, taken: Set<StatKey>, baseId?: string, skip
     if (!open.length) continue;
     // v1.54: fade the low tiers of the flat-number affixes; the affix's total share stays what it was (one share per open tier)
     const w = open.map(() => 1);
-    if (FADE_AFFIXES.has(a.id) && open.length > 1) {
+    if ((FADE_AFFIXES.has(a.id) || TEMPER_FADE.has(a.id)) && open.length > 1) {
       const top = open.reduce((b, t) => (t.lvl > b.lvl ? t : b), open[0]);
       const f = open.map((t) => (t === top ? 1 : tierFade(ilvl - t.lvl)));
       const sum = f.reduce((x, y) => x + y, 0);
@@ -341,6 +381,15 @@ export function rollMore(cat: Cat, ilvl: number, n: number, existing: Mod[], r: 
     for (const st of statsOf(pk.def)) taken.add(st);
     res.aff.push(pk.def.id);
     res.names.push(pk.tier.name);
+    res.mods.push(...pickMods(pk, ilvl, r, skillPool, ctx));
+  }
+  return res;
+}
+
+/** v1.71: the rows one picked (affix, tier) rolls (split out of rollMore so the Horadric Cube rolls exactly the same way) */
+function pickMods(pk: Pick, ilvl: number, r: Rng, skillPool: (() => string[]) | undefined, ctx: RollCtx): Mod[] {
+  const out: Mod[] = [];
+  {
     for (const [s, a, b] of pk.tier.mods) {
       const m: Mod = { s, v: ri(r, a, b) };
       if (s === "skill") {
@@ -370,10 +419,52 @@ export function rollMore(cat: Cat, ilvl: number, n: number, existing: Mod[], r: 
           m.sk = trees[Math.floor(r() * trees.length)];
         }
       }
-      res.mods.push(m);
+      out.push(m);
     }
   }
-  return res;
+  return out;
+}
+
+export interface CubeRollOpts {
+  /** tempering-only lines are in */
+  temper?: boolean;
+  /** rows to treat as gone (an enchant replaces that line) */
+  ignore?: Mod[];
+  /** affix ids to leave out */
+  noIds?: Set<string>;
+  /** the hero class working the item */
+  cls?: string;
+}
+function cubePool(it: Item, cube: CubeCat, opts: CubeRollOpts): Pick[] {
+  const cat = catOf(it.baseId);
+  if (!cat) return [];
+  const gone = new Set(opts.ignore ?? []);
+  const taken = new Set<StatKey>((it.mods ?? []).filter((m) => !gone.has(m)).map((m) => m.s));
+  return pool(cat, it.ilvl ?? 1, taken, it.baseId, skipStatsFor(opts.cls), undefined, opts.cls, { cube, temper: opts.temper, noIds: opts.noIds });
+}
+/**
+ * v1.71 Horadric Cube: every affix one roll in a category could pick on this item (the same pool() as drops and Brann: item
+ * type, item level, the attack/caster split, never a stat the item already has). Deduplicated by affix id.
+ */
+export function cubeChoices(it: Item, cube: CubeCat, opts: CubeRollOpts = {}): AffixDef[] {
+  const seen = new Map<string, AffixDef>();
+  for (const p of cubePool(it, cube, opts)) seen.set(p.def.id, p.def);
+  return [...seen.values()];
+}
+/**
+ * v1.71 Horadric Cube: roll one line in a category. Fair randomness: every affix that can roll gets an equal share (a
+ * category with five options is a one-in-five pick, whatever their tier counts), then its tier and value roll the normal
+ * way (weighted tiers with the v1.54 fade). Returns null when nothing can roll.
+ */
+export function cubeRoll(it: Item, cube: CubeCat, r: Rng, opts: CubeRollOpts = {}): { id: string; mods: Mod[] } | null {
+  const pl = cubePool(it, cube, opts);
+  if (!pl.length) return null;
+  const ilvl = it.ilvl ?? 1;
+  const ids = [...new Set(pl.map((p) => p.def.id))];
+  const id = ids[Math.min(ids.length - 1, Math.floor(r() * ids.length))];
+  const pk = pickWeighted(pl.filter((p) => p.def.id === id), r);
+  const mods = pickMods(pk, ilvl, r, () => skillPoolFor(it.baseId, r, opts.cls, affixReqLevel(ilvl)), { finder: opts.cls, baseId: it.baseId, cls: () => itemClassFor(it.baseId, r, opts.cls), skipStats: skipStatsFor(opts.cls) });
+  return { id, mods };
 }
 
 /** Roll a set of affixes from the one pool. Magic: 1–2. Rare: 3–4. Never the same stat twice. */
@@ -408,6 +499,8 @@ export function tierNameOn(it: Item, key: string): string | null {
  */
 export function affixCount(it: Item): number {
   const left = new Set((it.mods ?? []).map((m) => m.s));
+  // v1.71: Horadric Cube tempered lines sit outside the 4-affix cap
+  for (const k of it.cube?.t ?? []) { const a = affixDef(k); if (a) for (const st of statsOf(a)) left.delete(st); }
   let n = 0;
   for (const k of new Set((it.aff ?? []).map((x) => x.replace(/^[ps]:/, "")))) {
     const a = affixDef(k);

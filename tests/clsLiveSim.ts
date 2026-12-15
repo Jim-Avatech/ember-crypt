@@ -12,6 +12,7 @@ import { Game, type Monster } from "../src/game";
 import { type Item, type Mod, itemReqs } from "../src/data/items";
 import { SKILL_BY_ID } from "../src/data/skills";
 import { ENV, REAL, events, floorFor, fromSnap, seeded, skillLv } from "./ec17sim";
+import { cubeKit } from "./cubeKit";
 
 export type Cls = "wizard" | "berserker";
 export interface CB {
@@ -53,6 +54,7 @@ function gear(L: number, cls: Cls): Record<string, Item> {
       if (L < 75) it.mods = it.mods.filter((m) => m.s !== "clsk" && m.s !== "tabsk");
     }
   }
+  if (ENV.CL_CUBE) cubeKit(out, cls, 1, ENV.CL_CUBE); // v1.71: both tempers + Masterwork 5 on every piece
   return out;
 }
 

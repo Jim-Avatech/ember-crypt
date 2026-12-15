@@ -1,0 +1,275 @@
+{
+ "assumptions": {
+  "MIN_ACT": 2.5,
+  "MIN_TOWER": 3,
+  "SEEDS": 12
+ },
+ "rows": [
+  {
+   "where": "Act 1 L5",
+   "floor": 5,
+   "mlvl": 4,
+   "normal": 33.17,
+   "minion": 0,
+   "champion": 3.42,
+   "unique": 0.92,
+   "boss": 1,
+   "c": 5.8,
+   "s": 2.77,
+   "p": 0,
+   "pNewBest": 1,
+   "perHour": {
+    "c": 139,
+    "s": 66.5,
+    "p": 0
+   }
+  },
+  {
+   "where": "Act 2 L10",
+   "floor": 30,
+   "mlvl": 19,
+   "normal": 46,
+   "minion": 0,
+   "champion": 5.08,
+   "unique": 1.92,
+   "boss": 1,
+   "c": 8.34,
+   "s": 3.58,
+   "p": 0,
+   "pNewBest": 1,
+   "perHour": {
+    "c": 200,
+    "s": 85.9,
+    "p": 0
+   }
+  },
+  {
+   "where": "Act 3 L10",
+   "floor": 50,
+   "mlvl": 31,
+   "normal": 63.75,
+   "minion": 0,
+   "champion": 6.17,
+   "unique": 2,
+   "boss": 1,
+   "c": 11.08,
+   "s": 5.09,
+   "p": 0,
+   "pNewBest": 1,
+   "perHour": {
+    "c": 266,
+    "s": 122.2,
+    "p": 0
+   }
+  },
+  {
+   "where": "Act 4 L15",
+   "floor": 75,
+   "mlvl": 47,
+   "normal": 79.75,
+   "minion": 0,
+   "champion": 6.33,
+   "unique": 2,
+   "boss": 1,
+   "c": 28.58,
+   "s": 5.5,
+   "p": 0,
+   "pNewBest": 1,
+   "perHour": {
+    "c": 686,
+    "s": 132,
+    "p": 0
+   }
+  },
+  {
+   "where": "Act 5 L1",
+   "floor": 81,
+   "mlvl": 52,
+   "normal": 85.75,
+   "minion": 0,
+   "champion": 4.67,
+   "unique": 1,
+   "boss": 1,
+   "c": 28.37,
+   "s": 7.46,
+   "p": 0.08,
+   "pNewBest": 1,
+   "perHour": {
+    "c": 681,
+    "s": 179,
+    "p": 1.92
+   }
+  },
+  {
+   "where": "Act 5 L10",
+   "floor": 90,
+   "mlvl": 58,
+   "normal": 85.08,
+   "minion": 0,
+   "champion": 7,
+   "unique": 1.75,
+   "boss": 1,
+   "c": 32.54,
+   "s": 9.69,
+   "p": 0.08,
+   "pNewBest": 1,
+   "perHour": {
+    "c": 781,
+    "s": 232.6,
+    "p": 1.92
+   }
+  },
+  {
+   "where": "Act 5 L20",
+   "floor": 100,
+   "mlvl": 66,
+   "normal": 99.42,
+   "minion": 0,
+   "champion": 8.58,
+   "unique": 2,
+   "boss": 1,
+   "c": 39.35,
+   "s": 11.25,
+   "p": 0.08,
+   "pNewBest": 1,
+   "perHour": {
+    "c": 944,
+    "s": 270,
+    "p": 1.92
+   }
+  },
+  {
+   "where": "Tower 1",
+   "floor": 102,
+   "mlvl": 68,
+   "normal": 139,
+   "minion": 0,
+   "champion": 5.83,
+   "unique": 1,
+   "boss": 1,
+   "c": 45.46,
+   "s": 8.7,
+   "p": 0.16,
+   "pNewBest": 1,
+   "perHour": {
+    "c": 909,
+    "s": 174,
+    "p": 3.2
+   }
+  },
+  {
+   "where": "Tower 5",
+   "floor": 106,
+   "mlvl": 72,
+   "normal": 96.42,
+   "minion": 0,
+   "champion": 7,
+   "unique": 1,
+   "boss": 1,
+   "c": 37.64,
+   "s": 9.62,
+   "p": 0.2,
+   "pNewBest": 1,
+   "perHour": {
+    "c": 753,
+    "s": 192.4,
+    "p": 4
+   }
+  },
+  {
+   "where": "Tower 10",
+   "floor": 111,
+   "mlvl": 77,
+   "normal": 93.33,
+   "minion": 0,
+   "champion": 6.08,
+   "unique": 1.92,
+   "boss": 1,
+   "c": 38.64,
+   "s": 11.15,
+   "p": 0.25,
+   "pNewBest": 1,
+   "perHour": {
+    "c": 773,
+    "s": 223,
+    "p": 5
+   }
+  },
+  {
+   "where": "Tower 20",
+   "floor": 121,
+   "mlvl": 87,
+   "normal": 88.25,
+   "minion": 0,
+   "champion": 6.67,
+   "unique": 1,
+   "boss": 1,
+   "c": 58.45,
+   "s": 11.01,
+   "p": 0.35,
+   "pNewBest": 1,
+   "perHour": {
+    "c": 1169,
+    "s": 220.2,
+    "p": 7
+   }
+  },
+  {
+   "where": "Tower 30",
+   "floor": 131,
+   "mlvl": 97,
+   "normal": 100.25,
+   "minion": 0,
+   "champion": 4.92,
+   "unique": 1.83,
+   "boss": 1,
+   "c": 66.47,
+   "s": 11.03,
+   "p": 0.45,
+   "pNewBest": 1,
+   "perHour": {
+    "c": 1329,
+    "s": 220.6,
+    "p": 9
+   }
+  },
+  {
+   "where": "Tower 45",
+   "floor": 146,
+   "mlvl": 112,
+   "normal": 97.58,
+   "minion": 0,
+   "champion": 9.42,
+   "unique": 1,
+   "boss": 1,
+   "c": 77.37,
+   "s": 20.09,
+   "p": 0.6,
+   "pNewBest": 1,
+   "perHour": {
+    "c": 1547,
+    "s": 401.8,
+    "p": 12
+   }
+  },
+  {
+   "where": "Tower 60",
+   "floor": 161,
+   "mlvl": 127,
+   "normal": 93.92,
+   "minion": 0,
+   "champion": 5.83,
+   "unique": 1,
+   "boss": 1,
+   "c": 98.91,
+   "s": 17.3,
+   "p": 0.6,
+   "pNewBest": 1,
+   "perHour": {
+    "c": 1978,
+    "s": 346,
+    "p": 12
+   }
+  }
+ ]
+}

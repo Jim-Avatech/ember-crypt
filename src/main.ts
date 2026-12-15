@@ -302,7 +302,7 @@ if (game.inTown && game.maxFloor <= 1 && game.player.kills === 0)
 // ---- v1.0: heroes (slots) and the shared stash
 function publishStash() {
   game.stashTabs[game.stashTab] = game.player.stash;
-  saveSharedStash(game.stashAt || Date.now(), game.stashTabs, game.stashUnlocked());
+  saveSharedStash(game.stashAt || Date.now(), game.stashTabs, game.stashUnlocked(), game.mats);
 }
 
 /** Tabs open from the highest hero on the device (this hero's level counts before it is saved). */
@@ -326,7 +326,7 @@ function syncStash() {
     let merged = 0;
     for (const tab of tabs) for (const e of tab) if (mergeDuplicateMods(e.item) > 0) merged++;
     for (const tab of tabs) stackPotions(tab); // v1.6.3: loose potions in an older shared stash become stacks (same count)
-    game.applySharedTabs(tabs, sh.open, sh.at);
+    game.applySharedTabs(tabs, sh.open, sh.at, sh.mats);
     if (merged) {
       game.mergedItems += merged;
       publishStash();
@@ -810,6 +810,9 @@ function step(now: number) {
       else if (renderer.hitStash(game, t.x, t.y)) {
         if (game.nearStash()) ui.open("stash");
         else ui.toast("Walk up to the stash chest to open it");
+      } else if (renderer.hitCube(game, t.x, t.y)) {
+        if (game.nearCube()) ui.open("cube");
+        else ui.toast("Walk up to the Horadric Cube to use it");
       } else if (renderer.hitCrafter(game, t.x, t.y)) {
         if (game.nearCrafter()) ui.open("craft");
         else ui.toast("Walk up to Brann to craft");

@@ -7,6 +7,7 @@ import { MONSTERS, type MonsterKind } from "../src/data/monsters";
 import { actDef } from "../src/data/acts";
 import { Game, type GameEvents, type Monster } from "../src/game";
 import { packLine } from "./furySim";
+import { cubeKit } from "./cubeKit";
 
 export const events: GameEvents = { sound() {}, toast() {}, changed() {}, died() {}, levelUp() {}, shake() {} };
 const bal = (import.meta as unknown as { glob: (p: string, o: object) => Record<string, { BAL?: Record<string, unknown>; matchedMlvl?: (l: number) => number }> }).glob("../src/balance.ts", { eager: true });
@@ -61,6 +62,7 @@ export function makeHero(g: Game, L: number, b: Build) {
     })) as typeof p.equip;
     for (let i = 0; i < 60 && (!g.usable("main") || !g.usable("off")); i++) { p.base.dex++; p.base.vit--; }
   }
+  if (ENV.EC_CUBE) cubeKit(p.equip as Record<string, Item | undefined>, "berserker", 1, ENV.EC_CUBE); // v1.71: both tempers + Masterwork 5 on every piece
   const lv = skillLv(L);
   p.skills = { bzk_frenzy: lv, bzk_iron_skin: lv, bzk_war_shout: Math.max(1, Math.round(lv / 3)), ...(b.hammer ? { bzk_hammer: lv } : {}) };
   p.skillMods = {};

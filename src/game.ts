@@ -1,4 +1,5 @@
-import { MAX_AFFIXES, affixCount, craftAffix, craftBlock, craftCost, enchant, mergeDuplicateMods, modInert, rollDrop } from "./data/affixes";
+import { MAX_AFFIXES, affixCount, craftAffix, craftBlock, craftCost, enchant, mergeDuplicateMods, modInert, rollDrop, type CubeCat } from "./data/affixes";
+import * as CUBE from "./data/cube";
 import {
   BASE_BY_ID, type EquipSlot, ITEM_BASES, type Item, type Kind, type StatKey, beltSlotsOf, isTwoHanded, itemDamage, isBow, isQuiver, isSpearLike, offBlocked,
   isThrowing, itemDefense, itemName, itemPrice, itemReqs, makeItem, migrateItem, meleeHitDist, modTotal, QUALITY_COLOR, qtyMax, qualityOf, sellPrice, weaponReachOf,
@@ -379,6 +380,8 @@ export interface Player {
   towerOpen?: boolean;
   /** v1.8.1: highest tower floor reached */
   towerBest?: number;
+  /** v1.71: deepest Endless Tower floor whose boss this hero beat since the Cube (a deeper one guarantees a Pyre Core) */
+  pyreBest?: number;
   /** v1.9.2: this hero's stable id (survives slot reuse, moves with exports and cloud copies) */
   hid?: string;
   /** v1.9.2: lifetime counters kept with the hero, so a future upload can start from true totals */
@@ -895,7 +898,7 @@ export interface SaveData {
   player: Pick<Player, "level" | "xp" | "base" | "statPoints" | "skillPoints" | "skills" | "slots" | "bag" | "equip" | "gold" | "hpPots" | "mpPots" | "kills"> & {
     /** v1.58 Wildlance stance element (absent = fire) */
     stance?: string;
-    stashGold?: number; stash?: BagEntry[]; unclaimed?: Item[]; artifacts?: FoundArtifact[]; towerOpen?: boolean; towerBest?: number; hid?: string; life?: HeroLife; altSet?: { main?: Item; off?: Item }; weaponSet?: 0 | 1; cls?: HeroClass; name?: string; mainAtk?: string | null; resource?: number; skillMods?: Record<string, string>; modPts?: Record<string, number>;
+    stashGold?: number; stash?: BagEntry[]; unclaimed?: Item[]; artifacts?: FoundArtifact[]; towerOpen?: boolean; towerBest?: number; pyreBest?: number; hid?: string; life?: HeroLife; altSet?: { main?: Item; off?: Item }; weaponSet?: 0 | 1; cls?: HeroClass; name?: string; mainAtk?: string | null; resource?: number; skillMods?: Record<string, string>; modPts?: Record<string, number>;
   };
   /** v1.0: when the (shared) stash last changed; the newest copy of the stash wins across heroes */
   stashAt?: number;
@@ -905,6 +908,8 @@ export interface SaveData {
   stashTab?: number;
   /** v8: how many tabs have been opened on this device (never goes down, even if the highest hero is deleted) */
   stashOpen?: number;
+  /** v1.71 Horadric Cube materials (a copy of the shared stash's counters; the newest copy wins like the tabs) */
+  mats?: { c: number; s: number; p: number };
   /** items that didn't fit when an old save was converted */
   migratedSold?: number;
   migratedFrom?: number;
@@ -1284,6 +1289,10 @@ function sanitizeV6(d: SaveData): SaveData {
   d.maxFloor = Math.max(d.floor, Math.min(SANCTUM_FLOOR, Number(d.maxFloor) || 1));
   if (d.player.towerOpen !== undefined) d.player.towerOpen = d.player.towerOpen === true;
   if (d.player.towerBest !== undefined) d.player.towerBest = Math.max(0, Math.floor(Number(d.player.towerBest) || 0));
+  // v1.71: the deepest tower boss beaten since the Cube (its guaranteed Pyre Core); a hero from before starts at their tower best
+  d.player.pyreBest = Math.max(0, Math.floor(Number(d.player.pyreBest ?? d.player.towerBest) || 0)) || undefined;
+  if (d.player.pyreBest === undefined) delete d.player.pyreBest;
+  if (d.mats !== undefined) d.mats = CUBE.cleanMats(d.mats);
   // v1.8: Act IV used to be the end. A hero holding the Cinder Crown (Malakar beaten) gets Act V's first waypoint.
   const fifth = firstFloorOf(5);
   if (d.player.artifacts.some((a) => a.id === "cinder_crown") && d.maxFloor < fifth) d.maxFloor = fifth;
@@ -1489,6 +1498,22 @@ export class Game {
   allies: Ally[] = [];
   /** v1.0: when the stash last changed (ms), so the newest copy of the shared stash wins */
   stashAt = 0;
+  /** v1.71 Horadric Cube materials: account-wide, saved with the shared stash (a pickup counts as a stash change) */
+  mats: CUBE.Mats = CUBE.noMats();
+  /** v1.71: what this trip out of camp picked up (the Cube screen's "+N last run") */
+  matsRun: CUBE.Mats = CUBE.noMats();
+  /** v1.71: material motes on the ground; they fly to you within CUBE.MOTE_PICKUP_R tiles */
+  motes: { id: number; x: number; y: number; k: CUBE.MatKey; n: number; t: number; fly: boolean; vx: number; vy: number }[] = [];
+  private moteToast: CUBE.Mats = CUBE.noMats();
+  private moteToastT = 0;
+  /** v1.71: materials roll on their own generator so the seeded sims (Math.random pinned) see the same loot as before */
+  private matSeed = (Date.now() ^ 0x9e3779b9) >>> 0;
+  matRng = () => {
+    let t = (this.matSeed = (this.matSeed + 0x6d2b79f5) >>> 0);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
   /** v8: every town-stash tab; player.stash is always the open one */
   stashTabs = normalizeStashTabs(null);
   stashTab = 0;
@@ -1584,6 +1609,7 @@ export class Game {
       this.stashOpen = Math.max(STASH_TABS_START, Math.min(STASH_TABS, Math.floor(Number(save.stashOpen) || 0)));
       this.mergedItems = this.mergeDuplicates();
       this.stashAt = save.stashAt ?? 0;
+      this.mats = CUBE.cleanMats(save.mats);
       this.stashUnlockLevel = Math.max(1, this.player.level || 1);
       this.floor = save.floor;
       this.maxFloor = Math.max(save.maxFloor ?? save.floor, save.floor);
@@ -1656,12 +1682,13 @@ export class Game {
     this.stashTabs[this.stashTab] = p.stash; // keep the open tab in step if something replaced the list
     return {
       v: SAVE_VERSION, seed: this.seed, floor: isTower(this.floor) ? Math.min(this.maxFloor, SANCTUM_FLOOR) : this.floor, maxFloor: this.maxFloor, stashAt: this.stashAt, stashTabs: this.stashTabs, stashTab: this.stashTab, stashOpen: this.stashUnlocked(),
+      mats: { ...this.mats },
       player: {
         cls: p.cls, name: p.name, mainAtk: p.mainAtk,
         level: p.level, xp: p.xp, base: p.base, statPoints: p.statPoints, skillPoints: p.skillPoints,
         skills: p.skills, slots: p.slots.slice(0, SKILL_SLOTS), bag: p.bag, equip: p.equip, gold: p.gold, stashGold: p.stashGold,
         hpPots: p.hpPots, mpPots: p.mpPots, kills: p.kills, artifacts: p.artifacts,
-        ...(p.towerOpen ? { towerOpen: true } : {}), ...(p.towerBest ? { towerBest: p.towerBest } : {}),
+        ...(p.towerOpen ? { towerOpen: true } : {}), ...(p.towerBest ? { towerBest: p.towerBest } : {}), ...(p.pyreBest ? { pyreBest: p.pyreBest } : {}),
         ...(p.hid ? { hid: p.hid } : {}), ...(p.life ? { life: p.life } : {}),
         ...(this.hasAltSet() ? { altSet: this.savedAlt() } : {}), ...(p.weaponSet === 1 ? { weaponSet: 1 as const } : {}),
         ...(p.unclaimed?.length ? { unclaimed: p.unclaimed } : {}),
@@ -1851,6 +1878,7 @@ export class Game {
     this.level = generateTown();
     this.monsters = [];
     this.ground = [];
+    this.motes = [];
     this.floaters = [];
     this.particles = [];
     this.rings = [];
@@ -1986,6 +2014,7 @@ export class Game {
     this.floor = floor;
     // v1.61: a new act, a new shop
     if (prev > 0 && actOf(prev) !== actOf(floor)) this.restock();
+    if (prev === 0) this.matsRun = CUBE.noMats(); // v1.71: a new trip out of camp
     // v1.8.1: tower floors never count as the deepest level (the waypoint stops at the Sanctum); they set the tower best
     if (floor <= SANCTUM_FLOOR) this.maxFloor = Math.max(this.maxFloor, floor);
     else this.player.towerBest = Math.max(this.player.towerBest ?? 0, towerLevel(floor));
@@ -1994,6 +2023,7 @@ export class Game {
     this.level = kept ? kept.level : generateLevel(this.seed + floor * 7919, floor);
     this.monsters = [];
     this.ground = [];
+    this.motes = [];
     this.floaters = [];
     this.particles = [];
     this.rings = [];
@@ -2737,6 +2767,7 @@ export class Game {
         break;
       }
     }
+    if (this.motes.length || this.moteToastT > 0) this.updateMotes(dt);
     this.exploreT -= dt;
     if (this.exploreT <= 0) {
       this.exploreT = 0.2;
@@ -5767,6 +5798,7 @@ export class Game {
       else if (r < ITEM_DROP + 0.2) this.dropAt(m.x, m.y, { gold: this.goldAmount(randInt(3, 12) * m.mlvl) });
       else if (r < ITEM_DROP + 0.29) this.dropAt(m.x, m.y, { item: makeItem(chance(0.7) || !this.usesMana() ? "hp_potion" : "mp_potion") }); // v0.8: 9% (was 13%)
     }
+    this.dropMats(m);
     // Fire Enchanted monsters burst into flame when they die
     if (m.mods?.includes("fire"))
       this.novas.push({ x: m.x, y: m.y, t: 0, warn: 0.5, radius: 1.7, elem: "fire", dmgMin: m.dmgMin * 0.8, dmgMax: m.dmgMax, done: false });
@@ -7096,7 +7128,8 @@ export class Game {
   }
 
   /** Take every tab (and how many are open) from the newest shared copy. */
-  applySharedTabs(tabs: BagEntry[][], open: number, at: number) {
+  applySharedTabs(tabs: BagEntry[][], open: number, at: number, mats?: unknown) {
+    if (mats !== undefined) this.mats = CUBE.cleanMats(mats);
     this.stashTabs = normalizeStashTabs(tabs);
     this.stashOpen = Math.max(this.stashOpen, Math.max(STASH_TABS_START, Math.min(STASH_TABS, Math.floor(open) || 0)));
     this.stashTab = Math.min(this.stashTab, this.stashUnlocked() - 1);
@@ -7420,6 +7453,7 @@ export class Game {
     const qBefore = it.q ?? "normal";
     const res = craftAffix(it, r, this.player.cls);
     if (!res.ok) return res.why ?? "Can't craft that";
+    CUBE.boostNew(it, res.added); // v1.71: a masterworked item's new line gets its ranks too
     this.payGold(q.cost);
     this.spent("craft", q.cost);
     this.life().crafts++;
@@ -7433,19 +7467,179 @@ export class Game {
   /** v1.4: the last craft (for the UI to highlight the new rows) */
   lastCraft: { uid: number; added: Mod[]; cost: number } | null = null;
 
+  // ------------------------------------------------------------------ v1.71 Horadric Cube
+  /** standing by the Horadric Cube (camp) */
+  nearCube(): boolean {
+    const c = this.level.cube;
+    return !!c && this.inTown && !this.player.dead && Math.hypot(c.x - this.player.x, c.y - this.player.y) < 1.8;
+  }
+  /** a kill's materials: one mote per material, at the body (no Magic Find; own generator) */
+  private dropMats(m: Monster) {
+    if (this.inTown || m.dummy) return;
+    const tower = isTower(this.floor) ? towerLevel(this.floor) : 0;
+    const boss = m.def.rank !== "normal";
+    const p = this.player;
+    const newBest = boss && tower > 0 && tower > (p.pyreBest ?? 0);
+    const got = CUBE.matsForKill({ mlvl: m.mlvl, kind: boss ? "boss" : m.elite === 2 ? "unique" : m.elite ? "champion" : "normal", minion: m.minion, tower, act: actDef(this.floor).n, newBest }, this.matRng);
+    if (newBest) p.pyreBest = tower;
+    for (const k of CUBE.MAT_KEYS) {
+      if (!got[k]) continue;
+      const a = this.matRng() * Math.PI * 2;
+      const sp = 1.2 + this.matRng() * 1.2;
+      this.motes.push({ id: this.nextId++, x: m.x, y: m.y, k, n: got[k], t: 0, fly: false, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp });
+    }
+  }
+  /** motes pop out, settle, then fly to you once you are within reach and go straight into the Cube */
+  private updateMotes(dt: number) {
+    const p = this.player;
+    for (const mo of this.motes) {
+      mo.t += dt;
+      if (!mo.fly) {
+        const k = Math.max(0, 1 - mo.t / 0.35);
+        const nx = mo.x + mo.vx * k * dt;
+        const ny = mo.y + mo.vy * k * dt;
+        if (isFloor(this.level, Math.floor(nx), Math.floor(ny))) { mo.x = nx; mo.y = ny; }
+        if (mo.t > 0.3 && !p.dead && Math.hypot(mo.x - p.x, mo.y - p.y) < CUBE.MOTE_PICKUP_R) mo.fly = true;
+      } else {
+        const dx = p.x - mo.x;
+        const dy = p.y - mo.y;
+        const d = Math.hypot(dx, dy) || 1;
+        const sp = Math.min(d / dt, 6 + 14 * Math.min(1, mo.t));
+        mo.x += (dx / d) * sp * dt;
+        mo.y += (dy / d) * sp * dt;
+      }
+      if (mo.fly && Math.hypot(mo.x - p.x, mo.y - p.y) < 0.35) {
+        mo.n = -mo.n; // collected
+        this.depositMat(mo.k, -mo.n);
+      }
+    }
+    if (this.motes.some((mo) => mo.n < 0)) this.motes = this.motes.filter((mo) => mo.n > 0);
+    if (this.moteToastT > 0) {
+      this.moteToastT -= dt;
+      if (this.moteToastT <= 0) {
+        const t = CUBE.MAT_KEYS.filter((k) => this.moteToast[k]).map((k) => "+" + this.moteToast[k] + " " + CUBE.matName(k, this.moteToast[k]));
+        if (t.length) this.events.toast(t.join(" · ") + " → Horadric Cube");
+        this.moteToast = CUBE.noMats();
+      }
+    }
+  }
+  /** add materials to the Cube (and count them for the shared-stash sync) */
+  depositMat(k: CUBE.MatKey, n: number) {
+    const p = this.player;
+    this.mats[k] += n;
+    this.matsRun[k] += n;
+    this.stashAt = Date.now();
+    this.moteToast[k] += n;
+    this.moteToastT = 0.4;
+    const up = CUBE.MAT_KEYS.indexOf(k) * 0.45; // stacked, so two pickups at once never print on top of each other
+    this.floatAt(p.x - up, p.y - up, "+" + n + " " + CUBE.matName(k, n), CUBE.MAT_COLOR[k], 13);
+    this.events.sound("gold");
+    this.events.changed();
+  }
+  private cubePay(c: CUBE.CubeCost) {
+    for (const k of CUBE.MAT_KEYS) this.mats[k] -= c[k];
+    if (c.gold) this.payGold(c.gold);
+    this.stashAt = Date.now();
+  }
+  /** why an action can't be paid (null = it can) */
+  private cubeAfford(c: CUBE.CubeCost): string | null {
+    if (!this.inTown) return "The Horadric Cube is in Ember Camp";
+    const short = CUBE.matsShort(this.mats, c);
+    if (short) return short;
+    if (this.respecFunds() < c.gold) return "Not enough gold (" + c.gold.toLocaleString() + " needed)";
+    return null;
+  }
+  temperQuote(it: Item, cat: CubeCat | null): { ok: boolean; why?: string; cost: CUBE.CubeCost } {
+    const cost = CUBE.temperCost(it, CUBE.tempersUsed(it));
+    const why = CUBE.temperBlock(it, cat, this.player.cls) ?? this.cubeAfford(cost);
+    return why ? { ok: false, why, cost } : { ok: true, cost };
+  }
+  enchantQuote(it: Item, id: string | null): { ok: boolean; why?: string; cost: CUBE.CubeCost } {
+    const cost = CUBE.enchantCost(it, CUBE.enchantsUsed(it));
+    let why = CUBE.enchantBlock(it);
+    if (!why && id) {
+      const ln = CUBE.cubeLines(it).find((l) => l.id === id);
+      why = ln ? CUBE.enchantLineBlock(it, ln, this.player.cls) : "Pick a line";
+    }
+    why = why ?? this.cubeAfford(cost);
+    return why ? { ok: false, why, cost } : { ok: true, cost };
+  }
+  mwQuote(it: Item): { ok: boolean; why?: string; cost: CUBE.CubeCost; chance: number } {
+    const rk = CUBE.mwRank(it);
+    const cost = CUBE.mwCost(it, rk);
+    const chance = CUBE.MW_CHANCE[Math.min(rk, CUBE.MW_MAX - 1)];
+    const why = CUBE.mwBlock(it) ?? this.cubeAfford(cost);
+    return why ? { ok: false, why, cost, chance } : { ok: true, cost, chance };
+  }
+  private cubeDone() {
+    this.snd("gold", "craft");
+    this.clampVitals();
+    this.events.changed();
+  }
+  /** Temper: pay and add one line from the category. Returns an error or the new rows. */
+  cubeTemper(at: { uid?: number; slot?: EquipSlot }, cat: CubeCat, r: () => number = Math.random): { err?: string; mods?: Mod[] } {
+    const it = this.craftItem(at);
+    if (!it) return { err: "Item not found" };
+    const q = this.temperQuote(it, cat);
+    if (!q.ok) return { err: q.why };
+    const res = CUBE.doTemper(it, cat, r, this.player.cls);
+    if (!res) return { err: "Nothing can roll there" };
+    this.cubePay(q.cost);
+    this.cubeDone();
+    return { mods: res.mods };
+  }
+  /** Enchant: pay and roll a replacement for one line; it waits for Keep or Revert */
+  cubeEnchant(at: { uid?: number; slot?: EquipSlot }, id: string, r: () => number = Math.random): { err?: string; mods?: Mod[] } {
+    const it = this.craftItem(at);
+    if (!it) return { err: "Item not found" };
+    const q = this.enchantQuote(it, id);
+    if (!q.ok) return { err: q.why };
+    const res = CUBE.doEnchant(it, id, r, this.player.cls);
+    if (!res) return { err: "Nothing else can roll there" };
+    this.cubePay(q.cost);
+    this.cubeDone();
+    return { mods: res.mods };
+  }
+  cubeResolve(at: { uid?: number; slot?: EquipSlot }, keep: boolean): string | null {
+    const it = this.craftItem(at);
+    if (!it) return "Item not found";
+    if (!CUBE.resolveEnchant(it, keep)) return "Nothing to keep";
+    this.cubeDone();
+    return null;
+  }
+  /** Masterwork: pay and try for the next rank (ranks 3-5 can miss; a miss keeps the rank) */
+  cubeMasterwork(at: { uid?: number; slot?: EquipSlot }, r: () => number = Math.random): { err?: string; up?: boolean } {
+    const it = this.craftItem(at);
+    if (!it) return { err: "Item not found" };
+    const q = this.mwQuote(it);
+    if (!q.ok) return { err: q.why };
+    this.cubePay(q.cost);
+    const up = CUBE.doMasterwork(it, r);
+    this.cubeDone();
+    return { up };
+  }
+
   nearVendor(): boolean {
     const v = this.level.vendor;
     return !!v && this.inTown && Math.hypot(v.x - this.player.x, v.y - this.player.y) < 2.3;
   }
 
   /** The one context action shown above the controls. */
-  contextAction(): "descend" | "ascend" | "waypoint" | "trade" | "craft" | "stash" | "portal" | "tower" | "altar" | null {
+  contextAction(): "descend" | "ascend" | "waypoint" | "trade" | "craft" | "stash" | "cube" | "portal" | "tower" | "altar" | null {
     if (this.nearStairs()) return "descend";
     if (this.nearReturn()) return "ascend";
     if (this.nearAltar()) return "altar";
     if (this.nearTowerPortal()) return "tower";
     if (this.nearVendor()) return "trade";
     if (this.nearCrafter()) return "craft";
+    // v1.71: the Cube sits a few steps east of the stash chest; the closer one wins
+    if (this.nearCube() && this.nearStash()) {
+      const c = this.level.cube!;
+      const s = this.level.stash!;
+      const p = this.player;
+      return Math.hypot(c.x - p.x, c.y - p.y) < Math.hypot(s.x - p.x, s.y - p.y) ? "cube" : "stash";
+    }
+    if (this.nearCube()) return "cube";
     if (this.nearStash()) return "stash";
     if (this.nearPortal()) return "portal";
     if (this.nearWaypoint()) return "waypoint";

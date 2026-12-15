@@ -1,0 +1,1475 @@
+{
+ "J1-frenzy-leap": {
+  "30": {
+   "sc": {
+    "pack": {
+     "t": 2.0500000000000003,
+     "lostPct": 9.581497797356828,
+     "shoves": 0,
+     "chillS": 0.6972222222222223,
+     "kiteS": 0,
+     "walkS": 0.09444444444444444,
+     "hits": 3.3333333333333335,
+     "refills": 0,
+     "deaths": 0,
+     "util": 5,
+     "stacks": 0.9852552745739578,
+     "wrathUp": 0,
+     "dmg": {
+      "bzk_leap": 1057.1666666666665,
+      "bzk_frenzy": 416.16666666666663
+     },
+     "casts": {
+      "bzk_leap": 1.6666666666666667,
+      "bzk_war_shout": 0.9999999999999999,
+      "bzk_iron_skin": 0.9999999999999999,
+      "bzk_frenzy": 3.166666666666666
+     }
+    },
+    "champ": {
+     "t": 3.0027777777777778,
+     "lostPct": 27.716593245227603,
+     "shoves": 0,
+     "chillS": 1.319444444444443,
+     "kiteS": 0,
+     "walkS": 0.016666666666666666,
+     "hits": 5,
+     "refills": 0,
+     "deaths": 0,
+     "util": 5,
+     "stacks": 2.510998260895791,
+     "wrathUp": 0,
+     "dmg": {
+      "bzk_leap": 590.6666666666666,
+      "bzk_frenzy": 3397.333333333333
+     },
+     "casts": {
+      "bzk_leap": 0.9999999999999999,
+      "bzk_war_shout": 0.9999999999999999,
+      "bzk_iron_skin": 0.9999999999999999,
+      "bzk_frenzy": 9.833333333333332
+     }
+    },
+    "boss": {
+     "t": 4.877777777777778,
+     "lostPct": 32.74596182085168,
+     "shoves": 0,
+     "chillS": 3.0444444444444385,
+     "kiteS": 0,
+     "walkS": 0.016666666666666666,
+     "hits": 3.5,
+     "refills": 0,
+     "deaths": 0,
+     "util": 5,
+     "stacks": 3.4849945252581747,
+     "wrathUp": 0,
+     "dmg": {
+      "bzk_leap": 224.83333333333334,
+      "bzk_frenzy": 7764.166666666667
+     },
+     "casts": {
+      "bzk_leap": 0.9999999999999999,
+      "bzk_war_shout": 0.9999999999999999,
+      "bzk_iron_skin": 0.9999999999999999,
+      "bzk_frenzy": 20.166666666666668
+     }
+    }
+   },
+   "fight": 31.38333333333334,
+   "lostPct": 183.99412628487516,
+   "refills": 0,
+   "deaths": 0,
+   "eff": 31.38333333333334,
+   "share": {
+    "bzk_leap": 39,
+    "bzk_frenzy": 61
+   },
+   "bossShare": {
+    "bzk_leap": 2.8,
+    "bzk_frenzy": 97.2
+   },
+   "casts": {
+    "bzk_leap": 19.666666666666668,
+    "bzk_war_shout": 12.999999999999998,
+    "bzk_iron_skin": 12.999999999999998,
+    "bzk_frenzy": 71.5
+   },
+   "stacks": 1.4122725994453336,
+   "wrathUp": 0
+  },
+  "50": {
+   "sc": {
+    "pack": {
+     "t": 1.761111111111111,
+     "lostPct": 21.44886363636364,
+     "shoves": 0,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0.027777777777777776,
+     "hits": 2.8333333333333335,
+     "refills": 0,
+     "deaths": 0,
+     "util": 5,
+     "stacks": 0.7214470334862227,
+     "wrathUp": 0,
+     "dmg": {
+      "bzk_leap": 2362.8333333333335,
+      "bzk_frenzy": 1181.6666666666667
+     },
+     "casts": {
+      "bzk_leap": 1.5000000000000002,
+      "bzk_war_shout": 0.9999999999999999,
+      "bzk_iron_skin": 0.9999999999999999,
+      "bzk_frenzy": 2.5
+     }
+    },
+    "champ": {
+     "t": 3.652777777777778,
+     "lostPct": 58.9251893939394,
+     "shoves": 0.5,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0.016666666666666666,
+     "hits": 4.666666666666667,
+     "refills": 0.16666666666666666,
+     "deaths": 0,
+     "util": 5,
+     "stacks": 3.0390044541758137,
+     "wrathUp": 0,
+     "dmg": {
+      "bzk_leap": 1574.1666666666665,
+      "bzk_frenzy": 15391.833333333332
+     },
+     "casts": {
+      "bzk_leap": 0.9999999999999999,
+      "bzk_war_shout": 0.9999999999999999,
+      "bzk_iron_skin": 0.9999999999999999,
+      "bzk_frenzy": 14.666666666666666
+     }
+    },
+    "boss": {
+     "t": 5.147222222222221,
+     "lostPct": 38.7310606060606,
+     "shoves": 0,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0.049999999999999996,
+     "hits": 4.5,
+     "refills": 0,
+     "deaths": 0,
+     "util": 5,
+     "stacks": 3.618998281805275,
+     "wrathUp": 0,
+     "dmg": {
+      "bzk_leap": 545.3333333333334,
+      "bzk_frenzy": 26228.666666666668
+     },
+     "casts": {
+      "bzk_leap": 0.9999999999999999,
+      "bzk_war_shout": 0.9999999999999999,
+      "bzk_iron_skin": 0.9999999999999999,
+      "bzk_frenzy": 23.166666666666668
+     }
+    }
+   },
+   "fight": 30.06388888888889,
+   "lostPct": 371.0700757575758,
+   "refills": 0.3333333333333333,
+   "deaths": 0,
+   "eff": 31.397222222222222,
+   "share": {
+    "bzk_leap": 28.4,
+    "bzk_frenzy": 71.6
+   },
+   "bossShare": {
+    "bzk_leap": 2,
+    "bzk_frenzy": 98
+   },
+   "casts": {
+    "bzk_leap": 18,
+    "bzk_war_shout": 12.999999999999998,
+    "bzk_iron_skin": 12.999999999999998,
+    "bzk_frenzy": 77.5
+   },
+   "stacks": 1.3008828865399331,
+   "wrathUp": 0
+  },
+  "70": {
+   "sc": {
+    "pack": {
+     "t": 1.6805555555555556,
+     "lostPct": 19.30003397893306,
+     "shoves": 0,
+     "chillS": 0.7111111111111118,
+     "kiteS": 0,
+     "walkS": 0,
+     "hits": 2.5,
+     "refills": 0,
+     "deaths": 0,
+     "util": 5,
+     "stacks": 0.7264441576008362,
+     "wrathUp": 0,
+     "dmg": {
+      "bzk_leap": 5219.833333333332,
+      "bzk_frenzy": 2288.1666666666665
+     },
+     "casts": {
+      "bzk_leap": 1.5000000000000002,
+      "bzk_war_shout": 0.9999999999999999,
+      "bzk_iron_skin": 0.9999999999999999,
+      "bzk_frenzy": 2.3333333333333335
+     }
+    },
+    "champ": {
+     "t": 3.308333333333333,
+     "lostPct": 62.84403669724771,
+     "shoves": 0.5,
+     "chillS": 0.5055555555555554,
+     "kiteS": 0,
+     "walkS": 0.011111111111111112,
+     "hits": 4.5,
+     "refills": 0,
+     "deaths": 0,
+     "util": 5,
+     "stacks": 2.7969718106846355,
+     "wrathUp": 0,
+     "dmg": {
+      "bzk_leap": 3391.5,
+      "bzk_frenzy": 30594.5
+     },
+     "casts": {
+      "bzk_leap": 0.9999999999999999,
+      "bzk_war_shout": 0.9999999999999999,
+      "bzk_iron_skin": 0.9999999999999999,
+      "bzk_frenzy": 12.666666666666668
+     }
+    },
+    "boss": {
+     "t": 6.036111111111111,
+     "lostPct": 45.599728168535506,
+     "shoves": 0,
+     "chillS": 4.99722222222221,
+     "kiteS": 0,
+     "walkS": 0.075,
+     "hits": 5.166666666666667,
+     "refills": 0,
+     "deaths": 0,
+     "util": 5,
+     "stacks": 3.703993694985296,
+     "wrathUp": 0,
+     "dmg": {
+      "bzk_leap": 485.6666666666667,
+      "bzk_frenzy": 63114.333333333336
+     },
+     "casts": {
+      "bzk_leap": 0.9999999999999999,
+      "bzk_war_shout": 0.9999999999999999,
+      "bzk_iron_skin": 0.9999999999999999,
+      "bzk_frenzy": 28
+     }
+    }
+   },
+   "fight": 29.458333333333336,
+   "lostPct": 364.28814135236155,
+   "refills": 0,
+   "deaths": 0,
+   "eff": 29.458333333333336,
+   "share": {
+    "bzk_leap": 28.8,
+    "bzk_frenzy": 71.2
+   },
+   "bossShare": {
+    "bzk_leap": 0.8,
+    "bzk_frenzy": 99.2
+   },
+   "casts": {
+    "bzk_leap": 18,
+    "bzk_war_shout": 12.999999999999998,
+    "bzk_iron_skin": 12.999999999999998,
+    "bzk_frenzy": 76.66666666666667
+   },
+   "stacks": 1.2740291455663793,
+   "wrathUp": 0
+  }
+ },
+ "B1-whirl": {
+  "30": {
+   "sc": {
+    "pack": {
+     "t": 1.4472222222222222,
+     "lostPct": 2.2026431718061676,
+     "shoves": 0,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0.013888888888888888,
+     "hits": 1.3333333333333333,
+     "refills": 0,
+     "deaths": 0,
+     "util": 1.3333333333333333,
+     "stacks": 0,
+     "wrathUp": 0,
+     "dmg": {
+      "bzk_whirlwind": 1477.1666666666665,
+      "bzk_quake": 34.666666666666664
+     },
+     "casts": {
+      "bzk_whirlwind": 0.9999999999999999,
+      "bzk_quake": 0.16666666666666666,
+      "bzk_war_shout": 0.16666666666666666,
+      "bzk_frenzy": 0.16666666666666666
+     }
+    },
+    "champ": {
+     "t": 2.5027777777777778,
+     "lostPct": 26.908957415565343,
+     "shoves": 0,
+     "chillS": 1.091666666666666,
+     "kiteS": 0,
+     "walkS": 0,
+     "hits": 4,
+     "refills": 0,
+     "deaths": 0,
+     "util": 2.3333333333333335,
+     "stacks": 0.25540829828308537,
+     "wrathUp": 0,
+     "dmg": {
+      "bzk_whirlwind": 3508.5,
+      "bzk_quake": 264.1666666666667,
+      "bzk_frenzy": 215.33333333333334
+     },
+     "casts": {
+      "bzk_whirlwind": 1.6666666666666667,
+      "bzk_quake": 0.6666666666666666,
+      "bzk_war_shout": 0.6666666666666666,
+      "bzk_frenzy": 0.6666666666666666
+     }
+    },
+    "boss": {
+     "t": 6.066666666666666,
+     "lostPct": 49.19236417033773,
+     "shoves": 0,
+     "chillS": 3.86388888888888,
+     "kiteS": 0,
+     "walkS": 0,
+     "hits": 4,
+     "refills": 0,
+     "deaths": 0,
+     "util": 3,
+     "stacks": 1.4159814028783533,
+     "wrathUp": 0,
+     "dmg": {
+      "bzk_whirlwind": 6789.666666666666,
+      "bzk_quake": 652,
+      "bzk_frenzy": 547.3333333333333
+     },
+     "casts": {
+      "bzk_whirlwind": 3.333333333333333,
+      "bzk_quake": 0.9999999999999999,
+      "bzk_war_shout": 0.9999999999999999,
+      "bzk_frenzy": 2.5
+     }
+    }
+   },
+   "fight": 25.544444444444444,
+   "lostPct": 125.0367107195301,
+   "refills": 0,
+   "deaths": 0,
+   "eff": 25.544444444444444,
+   "share": {
+    "bzk_whirlwind": 91.9,
+    "bzk_quake": 4.9,
+    "bzk_frenzy": 3.1
+   },
+   "bossShare": {
+    "bzk_whirlwind": 85,
+    "bzk_quake": 8.2,
+    "bzk_frenzy": 6.9
+   },
+   "casts": {
+    "bzk_whirlwind": 16.666666666666664,
+    "bzk_quake": 4,
+    "bzk_war_shout": 4,
+    "bzk_frenzy": 5.5
+   },
+   "stacks": 0.14821523072650186,
+   "wrathUp": 0
+  },
+  "50": {
+   "sc": {
+    "pack": {
+     "t": 1.3166666666666667,
+     "lostPct": 7.410037878787878,
+     "shoves": 0,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0,
+     "hits": 1.3333333333333333,
+     "refills": 0,
+     "deaths": 0,
+     "util": 1,
+     "stacks": 0,
+     "wrathUp": 0,
+     "dmg": {
+      "bzk_whirlwind": 3637.8333333333335
+     },
+     "casts": {
+      "bzk_whirlwind": 0.9999999999999999
+     }
+    },
+    "champ": {
+     "t": 3.4111111111111114,
+     "lostPct": 74.69223484848486,
+     "shoves": 0.5,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0,
+     "hits": 5.166666666666667,
+     "refills": 0,
+     "deaths": 0,
+     "util": 3,
+     "stacks": 0.3369765687337936,
+     "wrathUp": 0,
+     "dmg": {
+      "bzk_whirlwind": 13844.333333333332,
+      "bzk_quake": 1998.5,
+      "bzk_frenzy": 1123.1666666666667
+     },
+     "casts": {
+      "bzk_whirlwind": 1.9999999999999998,
+      "bzk_quake": 0.9999999999999999,
+      "bzk_war_shout": 0.9999999999999999,
+      "bzk_frenzy": 0.9999999999999999
+     }
+    },
+    "boss": {
+     "t": 6.463888888888889,
+     "lostPct": 58.52272727272727,
+     "shoves": 0,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0,
+     "hits": 5.166666666666667,
+     "refills": 0,
+     "deaths": 0,
+     "util": 3,
+     "stacks": 1.6153869186355374,
+     "wrathUp": 0,
+     "dmg": {
+      "bzk_whirlwind": 23619.333333333336,
+      "bzk_quake": 1578.1666666666667,
+      "bzk_frenzy": 1576.5
+     },
+     "casts": {
+      "bzk_whirlwind": 3.333333333333333,
+      "bzk_quake": 0.9999999999999999,
+      "bzk_war_shout": 0.9999999999999999,
+      "bzk_frenzy": 2.333333333333333
+     }
+    }
+   },
+   "fight": 26.452777777777776,
+   "lostPct": 282.00757575757575,
+   "refills": 0,
+   "deaths": 0,
+   "eff": 26.452777777777776,
+   "share": {
+    "bzk_whirlwind": 90.3,
+    "bzk_quake": 5.7,
+    "bzk_frenzy": 3.9
+   },
+   "bossShare": {
+    "bzk_whirlwind": 88.2,
+    "bzk_quake": 5.9,
+    "bzk_frenzy": 5.9
+   },
+   "casts": {
+    "bzk_whirlwind": 17.333333333333332,
+    "bzk_quake": 2.9999999999999996,
+    "bzk_war_shout": 2.9999999999999996,
+    "bzk_frenzy": 4.333333333333333
+   },
+   "stacks": 0.1761030812387019,
+   "wrathUp": 0
+  },
+  "70": {
+   "sc": {
+    "pack": {
+     "t": 1.5722222222222222,
+     "lostPct": 12.266394835202176,
+     "shoves": 0,
+     "chillS": 0.8027777777777777,
+     "kiteS": 0,
+     "walkS": 0.024999999999999998,
+     "hits": 1.6666666666666667,
+     "refills": 0,
+     "deaths": 0,
+     "util": 1.3333333333333333,
+     "stacks": 0,
+     "wrathUp": 0,
+     "dmg": {
+      "bzk_whirlwind": 7371,
+      "bzk_quake": 145.16666666666666
+     },
+     "casts": {
+      "bzk_whirlwind": 0.9999999999999999,
+      "bzk_quake": 0.16666666666666666,
+      "bzk_war_shout": 0.16666666666666666,
+      "bzk_frenzy": 0.16666666666666666
+     }
+    },
+    "champ": {
+     "t": 3.0694444444444446,
+     "lostPct": 66.81957186544342,
+     "shoves": 0.5,
+     "chillS": 0.8916666666666666,
+     "kiteS": 0,
+     "walkS": 0,
+     "hits": 4.166666666666667,
+     "refills": 0,
+     "deaths": 0,
+     "util": 2.6666666666666665,
+     "stacks": 0.16457464483409526,
+     "wrathUp": 0,
+     "dmg": {
+      "bzk_whirlwind": 30566.000000000004,
+      "bzk_quake": 2435.1666666666665,
+      "bzk_frenzy": 984.8333333333333
+     },
+     "casts": {
+      "bzk_whirlwind": 1.6666666666666667,
+      "bzk_quake": 0.8333333333333333,
+      "bzk_war_shout": 0.8333333333333333,
+      "bzk_frenzy": 0.8333333333333333
+     }
+    },
+    "boss": {
+     "t": 8.377777777777778,
+     "lostPct": 98.45395854570167,
+     "shoves": 0,
+     "chillS": 6.3361111111110935,
+     "kiteS": 0,
+     "walkS": 0,
+     "hits": 7,
+     "refills": 0.3333333333333333,
+     "deaths": 0,
+     "util": 3,
+     "stacks": 1.763535335837733,
+     "wrathUp": 0,
+     "dmg": {
+      "bzk_whirlwind": 55102.833333333336,
+      "bzk_quake": 5362.333333333333,
+      "bzk_frenzy": 3134.8333333333335
+     },
+     "casts": {
+      "bzk_whirlwind": 3.9999999999999996,
+      "bzk_quake": 1.9999999999999998,
+      "bzk_war_shout": 0.9999999999999999,
+      "bzk_frenzy": 3
+     }
+    }
+   },
+   "fight": 30.238888888888887,
+   "lostPct": 354.7570506286103,
+   "refills": 0.3333333333333333,
+   "deaths": 0,
+   "eff": 31.57222222222222,
+   "share": {
+    "bzk_whirlwind": 91.9,
+    "bzk_quake": 5.7,
+    "bzk_frenzy": 2.5
+   },
+   "bossShare": {
+    "bzk_whirlwind": 86.6,
+    "bzk_quake": 8.4,
+    "bzk_frenzy": 4.9
+   },
+   "casts": {
+    "bzk_whirlwind": 17.333333333333332,
+    "bzk_quake": 5.333333333333333,
+    "bzk_war_shout": 4.333333333333333,
+    "bzk_frenzy": 6.333333333333333
+   },
+   "stacks": 0.1609757404235326,
+   "wrathUp": 0
+  }
+ },
+ "C1-bruiser": {
+  "30": {
+   "sc": {
+    "pack": {
+     "t": 1.8999999999999997,
+     "lostPct": 6.387665198237886,
+     "shoves": 0,
+     "chillS": 0.31666666666666704,
+     "kiteS": 0,
+     "walkS": 0.4916666666666669,
+     "hits": 1.8333333333333333,
+     "refills": 0,
+     "deaths": 0,
+     "util": 4.5,
+     "stacks": 0,
+     "wrathUp": 0,
+     "dmg": {
+      "bzk_hammer": 1404,
+      "bzk_bash": 107.83333333333334
+     },
+     "casts": {
+      "bzk_hammer": 1.4999999999999998,
+      "bzk_war_shout": 0.8333333333333333,
+      "bzk_iron_skin": 0.8333333333333333,
+      "bzk_bash": 0.9999999999999999
+     }
+    },
+    "champ": {
+     "t": 2.547222222222222,
+     "lostPct": 10.279001468428781,
+     "shoves": 0,
+     "chillS": 0.686111111111111,
+     "kiteS": 0,
+     "walkS": 0.39999999999999997,
+     "hits": 1.6666666666666667,
+     "refills": 0,
+     "deaths": 0,
+     "util": 5,
+     "stacks": 0,
+     "wrathUp": 0,
+     "dmg": {
+      "bzk_hammer": 3422.5,
+      "bzk_bash": 565.5
+     },
+     "casts": {
+      "bzk_hammer": 2.6666666666666665,
+      "bzk_war_shout": 0.9999999999999999,
+      "bzk_iron_skin": 0.9999999999999999,
+      "bzk_bash": 1.5
+     }
+    },
+    "boss": {
+     "t": 5.280555555555556,
+     "lostPct": 31.901615271659328,
+     "shoves": 0,
+     "chillS": 3.133333333333327,
+     "kiteS": 0,
+     "walkS": 0.5888888888888891,
+     "hits": 3.3333333333333335,
+     "refills": 0,
+     "deaths": 0,
+     "util": 5,
+     "stacks": 0,
+     "wrathUp": 0,
+     "dmg": {
+      "bzk_hammer": 6052.5,
+      "bzk_bash": 1936.5
+     },
+     "casts": {
+      "bzk_hammer": 5.5,
+      "bzk_war_shout": 0.9999999999999999,
+      "bzk_iron_skin": 0.9999999999999999,
+      "bzk_bash": 6
+     }
+    }
+   },
+   "fight": 29.374999999999996,
+   "lostPct": 116.33627019089575,
+   "refills": 0,
+   "deaths": 0,
+   "eff": 29.374999999999996,
+   "share": {
+    "bzk_hammer": 86.7,
+    "bzk_bash": 13.3
+   },
+   "bossShare": {
+    "bzk_hammer": 75.8,
+    "bzk_bash": 24.2
+   },
+   "casts": {
+    "bzk_hammer": 25.833333333333332,
+    "bzk_war_shout": 11.333333333333332,
+    "bzk_iron_skin": 11.333333333333332,
+    "bzk_bash": 19
+   },
+   "stacks": 0,
+   "wrathUp": 0
+  },
+  "50": {
+   "sc": {
+    "pack": {
+     "t": 2.0722222222222224,
+     "lostPct": 17.921401515151516,
+     "shoves": 0.16666666666666666,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0.5527777777777781,
+     "hits": 2.8333333333333335,
+     "refills": 0,
+     "deaths": 0,
+     "util": 5,
+     "stacks": 0,
+     "wrathUp": 0,
+     "dmg": {
+      "bzk_hammer": 3090.5,
+      "bzk_bash": 401
+     },
+     "casts": {
+      "bzk_hammer": 1.3333333333333333,
+      "bzk_war_shout": 0.9999999999999999,
+      "bzk_iron_skin": 0.9999999999999999,
+      "bzk_bash": 1.1666666666666665
+     }
+    },
+    "champ": {
+     "t": 2.416666666666667,
+     "lostPct": 25.520833333333332,
+     "shoves": 1,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0.3944444444444444,
+     "hits": 2,
+     "refills": 0,
+     "deaths": 0,
+     "util": 5,
+     "stacks": 0,
+     "wrathUp": 0,
+     "dmg": {
+      "bzk_hammer": 14497.166666666666,
+      "bzk_bash": 2468.833333333333
+     },
+     "casts": {
+      "bzk_hammer": 2.5,
+      "bzk_war_shout": 0.9999999999999999,
+      "bzk_iron_skin": 0.9999999999999999,
+      "bzk_bash": 1.3333333333333333
+     }
+    },
+    "boss": {
+     "t": 5.791666666666667,
+     "lostPct": 36.197916666666664,
+     "shoves": 0,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0.6611111111111115,
+     "hits": 4.666666666666667,
+     "refills": 0,
+     "deaths": 0,
+     "util": 5,
+     "stacks": 0,
+     "wrathUp": 0,
+     "dmg": {
+      "bzk_hammer": 19992.666666666664,
+      "bzk_bash": 6781.333333333333
+     },
+     "casts": {
+      "bzk_hammer": 6.333333333333334,
+      "bzk_war_shout": 0.9999999999999999,
+      "bzk_iron_skin": 0.9999999999999999,
+      "bzk_bash": 6
+     }
+    }
+   },
+   "fight": 31.347222222222225,
+   "lostPct": 266.4535984848485,
+   "refills": 0,
+   "deaths": 0,
+   "eff": 31.347222222222225,
+   "share": {
+    "bzk_hammer": 83.6,
+    "bzk_bash": 16.4
+   },
+   "bossShare": {
+    "bzk_hammer": 74.7,
+    "bzk_bash": 25.3
+   },
+   "casts": {
+    "bzk_hammer": 24.666666666666664,
+    "bzk_war_shout": 12.999999999999998,
+    "bzk_iron_skin": 12.999999999999998,
+    "bzk_bash": 20.33333333333333
+   },
+   "stacks": 0,
+   "wrathUp": 0
+  },
+  "70": {
+   "sc": {
+    "pack": {
+     "t": 2.0694444444444446,
+     "lostPct": 20.16649677200136,
+     "shoves": 0.16666666666666666,
+     "chillS": 1.0111111111111113,
+     "kiteS": 0,
+     "walkS": 0.5333333333333335,
+     "hits": 2.6666666666666665,
+     "refills": 0,
+     "deaths": 0,
+     "util": 5,
+     "stacks": 0,
+     "wrathUp": 0,
+     "dmg": {
+      "bzk_hammer": 5807.333333333333,
+      "bzk_bash": 1575.1666666666667
+     },
+     "casts": {
+      "bzk_hammer": 1.5,
+      "bzk_war_shout": 0.9999999999999999,
+      "bzk_iron_skin": 0.9999999999999999,
+      "bzk_bash": 0.9999999999999999
+     }
+    },
+    "champ": {
+     "t": 2.536111111111111,
+     "lostPct": 30.173292558613657,
+     "shoves": 0.5,
+     "chillS": 0.46388888888888885,
+     "kiteS": 0,
+     "walkS": 0.425,
+     "hits": 2.5,
+     "refills": 0,
+     "deaths": 0,
+     "util": 5,
+     "stacks": 0,
+     "wrathUp": 0,
+     "dmg": {
+      "bzk_hammer": 27169.833333333336,
+      "bzk_bash": 6816.166666666666
+     },
+     "casts": {
+      "bzk_hammer": 2.8333333333333335,
+      "bzk_war_shout": 0.9999999999999999,
+      "bzk_iron_skin": 0.9999999999999999,
+      "bzk_bash": 1.1666666666666665
+     }
+    },
+    "boss": {
+     "t": 7.836111111111112,
+     "lostPct": 56.71083927964662,
+     "shoves": 0,
+     "chillS": 6.063888888888872,
+     "kiteS": 0,
+     "walkS": 0.7694444444444452,
+     "hits": 6.333333333333333,
+     "refills": 0,
+     "deaths": 0,
+     "util": 5,
+     "stacks": 0,
+     "wrathUp": 0,
+     "dmg": {
+      "bzk_hammer": 44295.833333333336,
+      "bzk_bash": 19304.166666666668
+     },
+     "casts": {
+      "bzk_hammer": 8,
+      "bzk_war_shout": 0.9999999999999999,
+      "bzk_iron_skin": 0.9999999999999999,
+      "bzk_bash": 10
+     }
+    }
+   },
+   "fight": 33.60277777777778,
+   "lostPct": 318.72239211688753,
+   "refills": 0,
+   "deaths": 0,
+   "eff": 33.60277777777778,
+   "share": {
+    "bzk_hammer": 76.3,
+    "bzk_bash": 23.7
+   },
+   "bossShare": {
+    "bzk_hammer": 69.6,
+    "bzk_bash": 30.4
+   },
+   "casts": {
+    "bzk_hammer": 28.666666666666668,
+    "bzk_war_shout": 12.999999999999998,
+    "bzk_iron_skin": 12.999999999999998,
+    "bzk_bash": 22.333333333333332
+   },
+   "stacks": 0,
+   "wrathUp": 0
+  }
+ },
+ "W1-spinner": {
+  "30": {
+   "sc": {
+    "pack": {
+     "t": 1.5416666666666667,
+     "lostPct": 2.936857562408223,
+     "shoves": 0,
+     "chillS": 0.10277777777777782,
+     "kiteS": 0,
+     "walkS": 0.1111111111111111,
+     "hits": 1.5,
+     "refills": 0,
+     "deaths": 0,
+     "util": 3.5,
+     "stacks": 0,
+     "wrathUp": 0,
+     "dmg": {
+      "bzk_whirlwind": 1395.6666666666667,
+      "bzk_cleave": 114.5
+     },
+     "casts": {
+      "bzk_whirlwind": 1.1666666666666665,
+      "bzk_war_shout": 0.5,
+      "bzk_iron_skin": 0.5,
+      "bzk_cleave": 0.5
+     }
+    },
+    "champ": {
+     "t": 2.7999999999999994,
+     "lostPct": 31.86490455212922,
+     "shoves": 0,
+     "chillS": 1.1583333333333325,
+     "kiteS": 0,
+     "walkS": 0,
+     "hits": 5.333333333333333,
+     "refills": 0,
+     "deaths": 0,
+     "util": 5,
+     "stacks": 0,
+     "wrathUp": 0,
+     "dmg": {
+      "bzk_whirlwind": 3206.3333333333335,
+      "bzk_cleave": 758.8333333333333
+     },
+     "casts": {
+      "bzk_whirlwind": 1.9999999999999998,
+      "bzk_war_shout": 0.9999999999999999,
+      "bzk_iron_skin": 0.9999999999999999,
+      "bzk_cleave": 1.3333333333333333
+     }
+    },
+    "boss": {
+     "t": 7.083333333333333,
+     "lostPct": 49.926578560939795,
+     "shoves": 0,
+     "chillS": 4.758333333333322,
+     "kiteS": 0,
+     "walkS": 0,
+     "hits": 4.5,
+     "refills": 0,
+     "deaths": 0,
+     "util": 5,
+     "stacks": 0,
+     "wrathUp": 0,
+     "dmg": {
+      "bzk_whirlwind": 6241.833333333334,
+      "bzk_cleave": 1699.3333333333333
+     },
+     "casts": {
+      "bzk_whirlwind": 4.5,
+      "bzk_war_shout": 0.9999999999999999,
+      "bzk_iron_skin": 0.9999999999999999,
+      "bzk_cleave": 7.500000000000001
+     }
+    }
+   },
+   "fight": 28.099999999999998,
+   "lostPct": 143.02496328928046,
+   "refills": 0,
+   "deaths": 0,
+   "eff": 28.099999999999998,
+   "share": {
+    "bzk_whirlwind": 85.9,
+    "bzk_cleave": 14.1
+   },
+   "bossShare": {
+    "bzk_whirlwind": 78.6,
+    "bzk_cleave": 21.4
+   },
+   "casts": {
+    "bzk_whirlwind": 20.166666666666664,
+    "bzk_war_shout": 8,
+    "bzk_iron_skin": 8,
+    "bzk_cleave": 15.166666666666668
+   },
+   "stacks": 0,
+   "wrathUp": 0
+  },
+  "50": {
+   "sc": {
+    "pack": {
+     "t": 1.7027777777777777,
+     "lostPct": 13.565340909090908,
+     "shoves": 0,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0.03888888888888889,
+     "hits": 1.6666666666666667,
+     "refills": 0,
+     "deaths": 0,
+     "util": 4,
+     "stacks": 0,
+     "wrathUp": 0,
+     "dmg": {
+      "bzk_whirlwind": 3390.5000000000005,
+      "bzk_cleave": 247.33333333333337
+     },
+     "casts": {
+      "bzk_whirlwind": 1.1666666666666665,
+      "bzk_war_shout": 0.6666666666666666,
+      "bzk_iron_skin": 0.6666666666666666,
+      "bzk_cleave": 0.8333333333333333
+     }
+    },
+    "champ": {
+     "t": 3.1999999999999993,
+     "lostPct": 64.0625,
+     "shoves": 0.5,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0,
+     "hits": 5.5,
+     "refills": 0,
+     "deaths": 0,
+     "util": 5,
+     "stacks": 0,
+     "wrathUp": 0,
+     "dmg": {
+      "bzk_whirlwind": 14512.666666666666,
+      "bzk_cleave": 2376
+     },
+     "casts": {
+      "bzk_whirlwind": 2.1666666666666665,
+      "bzk_war_shout": 0.9999999999999999,
+      "bzk_iron_skin": 0.9999999999999999,
+      "bzk_cleave": 1.666666666666667
+     }
+    },
+    "boss": {
+     "t": 8.033333333333333,
+     "lostPct": 69.67329545454545,
+     "shoves": 0,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0,
+     "hits": 7.333333333333333,
+     "refills": 0,
+     "deaths": 0,
+     "util": 5,
+     "stacks": 0,
+     "wrathUp": 0,
+     "dmg": {
+      "bzk_whirlwind": 20678.333333333332,
+      "bzk_cleave": 6013.333333333333
+     },
+     "casts": {
+      "bzk_whirlwind": 5,
+      "bzk_war_shout": 0.9999999999999999,
+      "bzk_iron_skin": 0.9999999999999999,
+      "bzk_cleave": 8.166666666666668
+     }
+    }
+   },
+   "fight": 31.46111111111111,
+   "lostPct": 333.45170454545456,
+   "refills": 0,
+   "deaths": 0,
+   "eff": 31.46111111111111,
+   "share": {
+    "bzk_whirlwind": 86.3,
+    "bzk_cleave": 13.7
+   },
+   "bossShare": {
+    "bzk_whirlwind": 77.5,
+    "bzk_cleave": 22.5
+   },
+   "casts": {
+    "bzk_whirlwind": 20.999999999999996,
+    "bzk_war_shout": 9.666666666666666,
+    "bzk_iron_skin": 9.666666666666666,
+    "bzk_cleave": 19.833333333333336
+   },
+   "stacks": 0,
+   "wrathUp": 0
+  },
+  "70": {
+   "sc": {
+    "pack": {
+     "t": 1.2527777777777778,
+     "lostPct": 13.149847094801224,
+     "shoves": 0,
+     "chillS": 0.5166666666666667,
+     "kiteS": 0,
+     "walkS": 0.030555555555555555,
+     "hits": 1.5,
+     "refills": 0,
+     "deaths": 0,
+     "util": 3,
+     "stacks": 0,
+     "wrathUp": 0,
+     "dmg": {
+      "bzk_whirlwind": 7444.5,
+      "bzk_cleave": 71.66666666666667
+     },
+     "casts": {
+      "bzk_whirlwind": 0.9999999999999999,
+      "bzk_war_shout": 0.3333333333333333,
+      "bzk_iron_skin": 0.3333333333333333,
+      "bzk_cleave": 0.3333333333333333
+     }
+    },
+    "champ": {
+     "t": 2.8222222222222215,
+     "lostPct": 63.81243628950051,
+     "shoves": 0.5,
+     "chillS": 1.0111111111111108,
+     "kiteS": 0,
+     "walkS": 0,
+     "hits": 4.166666666666667,
+     "refills": 0,
+     "deaths": 0,
+     "util": 5,
+     "stacks": 0,
+     "wrathUp": 0,
+     "dmg": {
+      "bzk_whirlwind": 28891,
+      "bzk_cleave": 5015
+     },
+     "casts": {
+      "bzk_whirlwind": 1.9999999999999998,
+      "bzk_war_shout": 0.9999999999999999,
+      "bzk_iron_skin": 0.9999999999999999,
+      "bzk_cleave": 0.9999999999999999
+     }
+    },
+    "boss": {
+     "t": 10.569444444444445,
+     "lostPct": 90.06116207951071,
+     "shoves": 0,
+     "chillS": 8.588888888888897,
+     "kiteS": 0,
+     "walkS": 0,
+     "hits": 9,
+     "refills": 0.16666666666666666,
+     "deaths": 0,
+     "util": 5,
+     "stacks": 0,
+     "wrathUp": 0,
+     "dmg": {
+      "bzk_whirlwind": 45788.333333333336,
+      "bzk_cleave": 17622.833333333332
+     },
+     "casts": {
+      "bzk_whirlwind": 6.166666666666667,
+      "bzk_war_shout": 0.9999999999999999,
+      "bzk_iron_skin": 0.9999999999999999,
+      "bzk_cleave": 13.166666666666668
+     }
+    }
+   },
+   "fight": 28.741666666666667,
+   "lostPct": 349.184505606524,
+   "refills": 0.16666666666666666,
+   "deaths": 0,
+   "eff": 29.408333333333335,
+   "share": {
+    "bzk_whirlwind": 86.3,
+    "bzk_cleave": 13.7
+   },
+   "bossShare": {
+    "bzk_whirlwind": 72.2,
+    "bzk_cleave": 27.8
+   },
+   "casts": {
+    "bzk_whirlwind": 20.166666666666664,
+    "bzk_war_shout": 6.333333333333333,
+    "bzk_iron_skin": 6.333333333333333,
+    "bzk_cleave": 18.5
+   },
+   "stacks": 0,
+   "wrathUp": 0
+  }
+ },
+ "U2-warlord": {
+  "30": {
+   "sc": {
+    "pack": {
+     "t": 3.766666666666667,
+     "lostPct": 8.480176211453745,
+     "shoves": 0,
+     "chillS": 0.26666666666666655,
+     "kiteS": 0,
+     "walkS": 0.8666666666666668,
+     "hits": 3.5,
+     "refills": 0,
+     "deaths": 0,
+     "util": 3.5,
+     "stacks": 0,
+     "wrathUp": 0.7987929394040848,
+     "dmg": {
+      "bzk_quake": 540.1666666666667,
+      "bzk_cleave": 971.6666666666666
+     },
+     "casts": {
+      "bzk_quake": 1.1666666666666665,
+      "bzk_wrath": 1.1666666666666665,
+      "bzk_cleave": 6.166666666666667,
+      "bzk_war_shout": 0.9999999999999999
+     }
+    },
+    "champ": {
+     "t": 3.255555555555555,
+     "lostPct": 15.932452276064609,
+     "shoves": 0,
+     "chillS": 0.7972222222222224,
+     "kiteS": 0,
+     "walkS": 0.13888888888888887,
+     "hits": 2.5,
+     "refills": 0,
+     "deaths": 0,
+     "util": 2.5,
+     "stacks": 0,
+     "wrathUp": 0.7577620847329091,
+     "dmg": {
+      "bzk_cleave": 2976.8333333333335,
+      "bzk_quake": 936.0000000000001
+     },
+     "casts": {
+      "bzk_war_shout": 0.9999999999999999,
+      "bzk_quake": 0.9999999999999999,
+      "bzk_wrath": 0.9999999999999999,
+      "bzk_cleave": 7.666666666666668
+     }
+    },
+    "boss": {
+     "t": 8.355555555555554,
+     "lostPct": 61.49045521292218,
+     "shoves": 0,
+     "chillS": 4.79722222222221,
+     "kiteS": 0,
+     "walkS": 0.4138888888888888,
+     "hits": 5,
+     "refills": 0,
+     "deaths": 0,
+     "util": 1,
+     "stacks": 0,
+     "wrathUp": 0.6401967587172416,
+     "dmg": {
+      "bzk_quake": 1324,
+      "bzk_cleave": 6192.333333333334
+     },
+     "casts": {
+      "bzk_war_shout": 0.9999999999999999,
+      "bzk_cleave": 23.333333333333336,
+      "bzk_quake": 1.9999999999999998,
+      "bzk_wrath": 1.9999999999999998
+     }
+    }
+   },
+   "fight": 52.53333333333334,
+   "lostPct": 178.15712187958886,
+   "refills": 0,
+   "deaths": 0,
+   "eff": 52.53333333333334,
+   "share": {
+    "bzk_quake": 28.2,
+    "bzk_cleave": 71.8
+   },
+   "bossShare": {
+    "bzk_quake": 17.6,
+    "bzk_cleave": 82.4
+   },
+   "casts": {
+    "bzk_quake": 15.666666666666664,
+    "bzk_wrath": 15.666666666666664,
+    "bzk_cleave": 100.33333333333334,
+    "bzk_war_shout": 12.999999999999998
+   },
+   "stacks": 0,
+   "wrathUp": 0.7802807940172236
+  },
+  "50": {
+   "sc": {
+    "pack": {
+     "t": 3.086111111111111,
+     "lostPct": 21.78030303030303,
+     "shoves": 1,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0.7194444444444453,
+     "hits": 3,
+     "refills": 0,
+     "deaths": 0,
+     "util": 3.5,
+     "stacks": 0,
+     "wrathUp": 0.8358115594471922,
+     "dmg": {
+      "bzk_quake": 1842.6666666666667,
+      "bzk_cleave": 1795.1666666666667
+     },
+     "casts": {
+      "bzk_quake": 0.9999999999999999,
+      "bzk_wrath": 0.9999999999999999,
+      "bzk_cleave": 5.000000000000001,
+      "bzk_war_shout": 0.9999999999999999
+     }
+    },
+    "champ": {
+     "t": 3.386111111111111,
+     "lostPct": 37.334280303030305,
+     "shoves": 2.1666666666666665,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0.12777777777777777,
+     "hits": 2.6666666666666665,
+     "refills": 0,
+     "deaths": 0,
+     "util": 2.5,
+     "stacks": 0,
+     "wrathUp": 0.8088597646523402,
+     "dmg": {
+      "bzk_quake": 4648.333333333333,
+      "bzk_cleave": 11739.5
+     },
+     "casts": {
+      "bzk_war_shout": 0.9999999999999999,
+      "bzk_quake": 0.9999999999999999,
+      "bzk_wrath": 0.9999999999999999,
+      "bzk_cleave": 8.333333333333334
+     }
+    },
+    "boss": {
+     "t": 8.830555555555556,
+     "lostPct": 92.21117424242425,
+     "shoves": 0,
+     "chillS": 0,
+     "kiteS": 0,
+     "walkS": 0.4527777777777778,
+     "hits": 6.833333333333333,
+     "refills": 0.5,
+     "deaths": 0,
+     "util": 1,
+     "stacks": 0,
+     "wrathUp": 0.6928084484655271,
+     "dmg": {
+      "bzk_quake": 4606,
+      "bzk_cleave": 20172
+     },
+     "casts": {
+      "bzk_war_shout": 0.9999999999999999,
+      "bzk_quake": 1.9999999999999998,
+      "bzk_wrath": 1.9999999999999998,
+      "bzk_cleave": 24.333333333333332
+     }
+    }
+   },
+   "fight": 46.46388888888888,
+   "lostPct": 384.6827651515152,
+   "refills": 0.5,
+   "deaths": 0,
+   "eff": 48.46388888888888,
+   "share": {
+    "bzk_quake": 34.4,
+    "bzk_cleave": 65.6
+   },
+   "bossShare": {
+    "bzk_quake": 18.6,
+    "bzk_cleave": 81.4
+   },
+   "casts": {
+    "bzk_quake": 13.999999999999998,
+    "bzk_wrath": 13.999999999999998,
+    "bzk_cleave": 91,
+    "bzk_war_shout": 12.999999999999998
+   },
+   "stacks": 0,
+   "wrathUp": 0.8206648901724716
+  },
+  "70": {
+   "sc": {
+    "pack": {
+     "t": 3.3861111111111106,
+     "lostPct": 28.712198436969075,
+     "shoves": 1,
+     "chillS": 1.5638888888888873,
+     "kiteS": 0,
+     "walkS": 1.022222222222223,
+     "hits": 3.3333333333333335,
+     "refills": 0,
+     "deaths": 0,
+     "util": 3.5,
+     "stacks": 0,
+     "wrathUp": 0.8472073041460262,
+     "dmg": {
+      "bzk_quake": 2607.6666666666665,
+      "bzk_cleave": 4908.5
+     },
+     "casts": {
+      "bzk_quake": 0.9999999999999999,
+      "bzk_wrath": 0.9999999999999999,
+      "bzk_cleave": 5,
+      "bzk_war_shout": 0.9999999999999999
+     }
+    },
+    "champ": {
+     "t": 3.5583333333333336,
+     "lostPct": 41.42031940197078,
+     "shoves": 2.1666666666666665,
+     "chillS": 0.10833333333333332,
+     "kiteS": 0,
+     "walkS": 0.23333333333333328,
+     "hits": 2.6666666666666665,
+     "refills": 0,
+     "deaths": 0,
+     "util": 2.5,
+     "stacks": 0,
+     "wrathUp": 0.8203815037582775,
+     "dmg": {
+      "bzk_quake": 9585.833333333334,
+      "bzk_cleave": 23114.5
+     },
+     "casts": {
+      "bzk_war_shout": 0.9999999999999999,
+      "bzk_quake": 0.9999999999999999,
+      "bzk_wrath": 0.9999999999999999,
+      "bzk_cleave": 8.5
+     }
+    },
+    "boss": {
+     "t": 9.780555555555555,
+     "lostPct": 107.56031260618416,
+     "shoves": 0,
+     "chillS": 6.516666666666648,
+     "kiteS": 0,
+     "walkS": 0.5277777777777778,
+     "hits": 7.166666666666667,
+     "refills": 0.8333333333333334,
+     "deaths": 0,
+     "util": 1,
+     "stacks": 0,
+     "wrathUp": 0.7182489399212703,
+     "dmg": {
+      "bzk_quake": 12021.666666666666,
+      "bzk_cleave": 45517.166666666664
+     },
+     "casts": {
+      "bzk_war_shout": 0.9999999999999999,
+      "bzk_quake": 1.9999999999999998,
+      "bzk_wrath": 1.9999999999999998,
+      "bzk_cleave": 27.166666666666668
+     }
+    }
+   },
+   "fight": 50.758333333333326,
+   "lostPct": 477.5229357798164,
+   "refills": 0.8333333333333334,
+   "deaths": 0,
+   "eff": 54.09166666666666,
+   "share": {
+    "bzk_quake": 28.9,
+    "bzk_cleave": 71.1
+   },
+   "bossShare": {
+    "bzk_quake": 20.9,
+    "bzk_cleave": 79.1
+   },
+   "casts": {
+    "bzk_quake": 13.999999999999998,
+    "bzk_wrath": 13.999999999999998,
+    "bzk_cleave": 94.16666666666667,
+    "bzk_war_shout": 12.999999999999998
+   },
+   "stacks": 0,
+   "wrathUp": 0.8331603837613913
+  }
+ }
+}

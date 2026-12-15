@@ -12,6 +12,20 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.71",
+    date: "2026-12-14",
+    title: "The Horadric Cube",
+    notes: [
+      "New in Ember Camp: the Horadric Cube, just east of the stash chest. Walk up and tap it to work on your gear.",
+      "Temper adds a line from a category you pick: Offensive, Defensive or Utility. The Cube picks the line. 2 per item, on top of the 4 affixes.",
+      "Enchant rerolls one line inside its category. Keep the new line or revert. 3 per item, and the first enchant locks that line.",
+      "Masterwork raises every number on an item's lines by 4% per rank, up to rank 5. Ranks 3 to 5 can fail.",
+      "Three new materials drop as glowing motes: Cinder Shards, Soulglass and Pyre Cores. Walk near one and it flies into the Cube. No backpack space, shared by all your heroes, never lost.",
+      "Pyre Cores come from Endless Tower floor bosses (better odds higher up) and Act V bosses. Beating a new best tower floor's boss always drops one.",
+      "Brann is unchanged. Your saves are safe.",
+    ],
+  },
+  {
     version: "1.70",
     date: "2026-12-11",
     title: "Berserker builds rebalanced",

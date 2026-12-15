@@ -24,6 +24,30 @@ export interface Mod {
   v: number;
   /** skill id for "+N to <skill>"; v1.6.1: the class for "clsk" ("sorceress"), the tree for "tabsk" ("fire") */
   sk?: string;
+  /** v1.71 Horadric Cube: the line's value before Masterwork ranks (only set once an item is masterworked) */
+  b?: number;
+}
+
+/** v1.71 Horadric Cube: an enchant roll waiting for Keep or Revert */
+export interface CubePending {
+  /** the affix id being replaced and its rows */
+  old: string;
+  oldMods: Mod[];
+  /** the new affix id and its rows */
+  nu: string;
+  nuMods: Mod[];
+}
+/** v1.71 Horadric Cube work on an item (optional; old items have none = full budgets) */
+export interface ItemCube {
+  /** tempered affix ids (their rows sit in mods; they never count toward the 4-affix cap) */
+  t?: string[];
+  /** enchants used */
+  e?: number;
+  /** the affix id of the enchant-locked line */
+  lock?: string;
+  /** Masterwork rank */
+  mw?: number;
+  pend?: CubePending;
 }
 
 export interface ItemBase {
@@ -183,6 +207,8 @@ export interface Item {
   qty?: number;
   /** v0.2 field, no longer used */
   def?: number;
+  /** v1.71 Horadric Cube state */
+  cube?: ItemCube;
 }
 
 let nextUid = (Date.now() % 1000000) * 10;

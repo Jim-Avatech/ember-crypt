@@ -1,3 +1,4 @@
+import { MAT_COLOR } from "./data/cube";
 /**
  * Pixel-art renderer. The world is drawn on a low-resolution canvas (1 canvas px = 1 art px) and
  * scaled up with nearest-neighbour by CSS. Text (labels, damage numbers, boss name) is drawn on a
@@ -445,6 +446,14 @@ export class Renderer {
       const v = L.crafter;
       list.push({ d: v.x + v.y, f: () => this.drawCrafter(game) });
     }
+    if (L.cube) {
+      const c = L.cube;
+      list.push({ d: c.x + c.y, f: () => this.drawCube(game) });
+    }
+    for (const mo of game.motes) {
+      if (Math.abs(mo.x - p.x) > R || Math.abs(mo.y - p.y) > R) continue;
+      list.push({ d: mo.x + mo.y + 0.2, f: () => this.drawMote(game, mo) });
+    }
     list.push({ d: pD, f: () => this.drawPlayer(game) });
     for (const al of game.allies) list.push({ d: al.x + al.y, f: () => this.drawAlly(game, al) });
     for (const q of game.projectiles) list.push({ d: q.x + q.y + 0.3, f: () => this.drawProjectile(q) });
@@ -562,6 +571,18 @@ export class Renderer {
       const yy = this.cy(v.x, v.y) - 50 * this.ascale;
       f.strokeText("Brann the Runesmith", this.cx(v.x, v.y), yy);
       f.fillText("Brann the Runesmith", this.cx(v.x, v.y), yy);
+    }
+    if (L.cube) {
+      const c = L.cube;
+      const near = game.nearCube();
+      f.font = "bold 12px Georgia, 'Times New Roman', serif";
+      f.textAlign = "center";
+      f.lineWidth = 3;
+      f.strokeStyle = "rgba(0,0,0,.85)";
+      f.fillStyle = near ? "#ffe9a8" : "#e0b070";
+      const yy = this.cy(c.x, c.y) - 34 * this.ascale;
+      f.strokeText("Horadric Cube", this.cx(c.x, c.y), yy);
+      f.fillText("Horadric Cube", this.cx(c.x, c.y), yy);
     }
     if (game.inTown && game.player.towerOpen) {
       const near = game.nearTowerPortal();
@@ -1777,6 +1798,103 @@ export class Renderer {
     ctx.drawImage(fr.c, sx - fr.ax, sy - fr.ay);
   }
 
+  /** v1.71: the Horadric Cube: a dark iron-bound box with glowing runes on a stone plinth, pulsing embers above */
+  private drawCube(game: Game) {
+    const c = game.level.cube!;
+    const ctx = this.ctx;
+    const sx = this.ax(c.x, c.y);
+    const sy = this.ay(c.x, c.y);
+    const t = game.time;
+    const pulse = 0.55 + 0.45 * Math.sin(t * 2.4);
+    // warm glow on the ground
+    const gr = ctx.createRadialGradient(sx, sy - 4, 2, sx, sy - 4, 26);
+    gr.addColorStop(0, "rgba(255,150,60," + (0.32 + 0.18 * pulse).toFixed(3) + ")");
+    gr.addColorStop(1, "rgba(255,120,40,0)");
+    ctx.fillStyle = gr;
+    ctx.fillRect(sx - 28, sy - 30, 56, 44);
+    this.shadow(sx, sy, 9);
+    // stone plinth
+    ctx.fillStyle = "#4a4640";
+    ctx.beginPath(); ctx.moveTo(sx, sy + 2); ctx.lineTo(sx - 12, sy - 4); ctx.lineTo(sx, sy - 10); ctx.lineTo(sx + 12, sy - 4); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#35322d";
+    ctx.beginPath(); ctx.moveTo(sx - 12, sy - 4); ctx.lineTo(sx, sy + 2); ctx.lineTo(sx, sy + 5); ctx.lineTo(sx - 12, sy - 1); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#2a2724";
+    ctx.beginPath(); ctx.moveTo(sx + 12, sy - 4); ctx.lineTo(sx, sy + 2); ctx.lineTo(sx, sy + 5); ctx.lineTo(sx + 12, sy - 1); ctx.closePath(); ctx.fill();
+    // the cube (bobs a hair)
+    const w = 9;
+    const h = 12;
+    const by = sy - 4 - Math.round(Math.sin(t * 1.6) * 1);
+    const face = (pts: number[][], col: string) => {
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (const q of pts.slice(1)) ctx.lineTo(q[0], q[1]);
+      ctx.closePath();
+      ctx.fill();
+    };
+    const L0 = [[sx - w, by - w / 2], [sx, by], [sx, by - h], [sx - w, by - w / 2 - h]];
+    const R0 = [[sx + w, by - w / 2], [sx, by], [sx, by - h], [sx + w, by - w / 2 - h]];
+    const T0 = [[sx, by - h], [sx - w, by - w / 2 - h], [sx, by - w - h], [sx + w, by - w / 2 - h]];
+    face(L0, "#3b2a1c");
+    face(R0, "#2a1d13");
+    face(T0, "#5c4329");
+    // gold banding
+    ctx.strokeStyle = "#d9a441";
+    ctx.lineWidth = 1;
+    for (const f of [L0, R0, T0]) {
+      ctx.beginPath();
+      ctx.moveTo(f[0][0], f[0][1]);
+      for (const q of f.slice(1)) ctx.lineTo(q[0], q[1]);
+      ctx.closePath();
+      ctx.stroke();
+    }
+    // runes: one glowing glyph per side face, the top seam glows
+    ctx.fillStyle = "rgba(255," + Math.round(150 + 80 * pulse) + ",80," + (0.6 + 0.4 * pulse).toFixed(3) + ")";
+    ctx.fillRect(sx - 6, by - 9, 2, 4); ctx.fillRect(sx - 5, by - 7, 3, 1);
+    ctx.fillStyle = "rgba(190,140,255," + (0.5 + 0.5 * pulse).toFixed(3) + ")";
+    ctx.fillRect(sx + 4, by - 9, 2, 4); ctx.fillRect(sx + 3, by - 8, 3, 1);
+    ctx.fillStyle = "rgba(255,210,120," + (0.35 + 0.4 * pulse).toFixed(3) + ")";
+    ctx.fillRect(sx - 1, by - h - w / 2 - 1, 3, 2);
+    // embers drifting up
+    for (let i = 0; i < 3; i++) {
+      const k = (t * 0.6 + i / 3) % 1;
+      ctx.fillStyle = "rgba(255," + Math.round(170 - 80 * k) + ",60," + (1 - k).toFixed(3) + ")";
+      ctx.fillRect(sx - 4 + i * 4 + Math.sin(t * 3 + i) * 2, by - h - w - k * 16, 1, 1);
+    }
+  }
+
+  hitCube(game: Game, x: number, y: number): boolean {
+    const c = game.level.cube;
+    if (!c) return false;
+    const cx = this.cx(c.x, c.y);
+    const cy = this.cy(c.x, c.y) - 12 * this.ascale;
+    return Math.abs(x - cx) < 16 * this.ascale && Math.abs(y - cy) < 18 * this.ascale;
+  }
+
+  /** v1.71: a Cube material mote: a glowing shard that bobs, then streaks to you */
+  private drawMote(game: Game, mo: Game["motes"][number]) {
+    const ctx = this.ctx;
+    const col = MAT_COLOR[mo.k];
+    const sx = this.ax(mo.x, mo.y);
+    const bob = mo.fly ? 0 : Math.sin(game.time * 4 + mo.id) * 1.5;
+    const sy = this.ay(mo.x, mo.y) - 7 + bob;
+    const big = mo.k === "p" ? 1.5 : mo.k === "s" ? 1.2 : 1;
+    const gr = ctx.createRadialGradient(sx, sy, 1, sx, sy, 11 * big);
+    gr.addColorStop(0, col + "cc");
+    gr.addColorStop(1, col + "00");
+    ctx.fillStyle = gr;
+    ctx.fillRect(sx - 12 * big, sy - 12 * big, 24 * big, 24 * big);
+    if (!mo.fly) {
+      ctx.fillStyle = "rgba(0,0,0,.3)";
+      ctx.fillRect(sx - 3, this.ay(mo.x, mo.y) - 1, 6, 2);
+    }
+    const r = 3.2 * big;
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.moveTo(sx, sy - r * 1.4); ctx.lineTo(sx + r, sy); ctx.lineTo(sx, sy + r * 1.4); ctx.lineTo(sx - r, sy); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.85)";
+    ctx.fillRect(sx - 1, sy - r, 1, 2);
+  }
+
   hitCrafter(game: Game, x: number, y: number): boolean {
     const v = game.level.crafter;
     if (!v) return false;
@@ -1967,6 +2085,8 @@ export class Renderer {
     if (game.waypointHere()) dot(L.waypoint.x, L.waypoint.y, "#5aa8ff", 5);
     if (L.vendor) dot(L.vendor.x, L.vendor.y, "#ffe08a", 4);
     if (L.crafter) dot(L.crafter.x, L.crafter.y, "#ffb46a", 4);
+    if (L.cube) dot(L.cube.x, L.cube.y, "#ff8a3c", 4);
+    for (const mo of game.motes) dot(mo.x, mo.y, MAT_COLOR[mo.k], 3);
     for (const m of game.monsters) {
       if (m.state === "dead" || !L.explored[idx(Math.floor(m.x), Math.floor(m.y))]) continue;
       if (Math.hypot(m.x - p.x, m.y - p.y) > 9) continue;

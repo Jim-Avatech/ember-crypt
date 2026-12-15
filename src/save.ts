@@ -167,21 +167,23 @@ export interface SharedStash {
   tabs: unknown[][];
   /** how many tabs have been opened on this device */
   open: number;
+  /** v1.71 Horadric Cube materials (absent before v1.71) */
+  mats?: { c: number; s: number; p: number };
 }
 export function loadSharedStash(): SharedStash | null {
   try {
     const o = JSON.parse(ls()?.getItem(SHARED) ?? "null");
     if (o && o.v === SAVE_VERSION && num(o.at) && Array.isArray(o.tabs)) {
-      return { v: o.v, at: o.at, tabs: o.tabs.filter((t: unknown) => Array.isArray(t)), open: num(o.open) ? Math.floor(o.open) : 3 };
+      return { v: o.v, at: o.at, tabs: o.tabs.filter((t: unknown) => Array.isArray(t)), open: num(o.open) ? Math.floor(o.open) : 3, ...(o.mats && typeof o.mats === "object" ? { mats: o.mats } : {}) };
     }
     return null;
   } catch {
     return null;
   }
 }
-export function saveSharedStash(at: number, tabs: unknown[][], open = 3) {
+export function saveSharedStash(at: number, tabs: unknown[][], open = 3, mats?: { c: number; s: number; p: number }) {
   try {
-    ls()?.setItem(SHARED, JSON.stringify({ v: SAVE_VERSION, at, tabs, open }));
+    ls()?.setItem(SHARED, JSON.stringify({ v: SAVE_VERSION, at, tabs, open, ...(mats ? { mats } : {}) }));
   } catch {
     /* full: each hero still has its own copy */
   }

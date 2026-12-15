@@ -1,5 +1,7 @@
 import { GAME_VERSION, PATCH_NOTES } from "./data/patchNotes";
-import { MAX_AFFIXES, modText } from "./data/affixes";
+import { CUBE_CAT_OF, MAX_AFFIXES, modText, type CubeCat } from "./data/affixes";
+import * as CUBE from "./data/cube";
+import type { Mod } from "./data/items";
 import { RES_LABEL, RES_ORDER, modLine } from "./tints";
 import {
   BASE_BY_ID, EQUIP_LABEL, type EquipSlot, type Item, QUALITY_LABEL, SLOT_LABEL, baseDamage, baseDefense, beltSlotsOf, ilvlOf,
@@ -38,7 +40,9 @@ const floorLabel = (f: number) =>
 /** v1.8.1: m:ss */
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
-export type PanelTab = "char" | "inv" | "skills" | "arts" | "guide" | "settings" | "shop" | "wp" | "stash" | "craft";
+export type PanelTab = "char" | "inv" | "skills" | "arts" | "guide" | "settings" | "shop" | "wp" | "stash" | "craft" | "cube";
+/** v1.71: short names of what a Cube line grants (the Temper category list) */
+const CUBE_STAT_NAME: Record<string, string> = { edmg: "Enhanced Damage", edmg_ar: "Damage + Attack Rating", ar: "Attack Rating", t_ar: "Attack Rating", mindmg: "Min Damage", maxdmg: "Max Damage", ias: "Attack Speed", t_ias: "Attack Speed", fcr: "Faster Cast", sdmg: "Spell Damage", t_sdmg: "Spell Damage", tiersk: "+Skills", edef: "Enhanced Defense", def: "Defense", life: "Life", t_life: "Life", vit: "Vitality", t_vit: "Vitality", fres: "Fire Resist", cres: "Cold Resist", lres: "Lightning Resist", pres: "Poison Resist", ares: "All Resists", t_ares: "All Resists", ll: "Life Leech", str: "Strength", dex: "Dexterity", ene: "Energy", mana: "Arcane/Mana", mf: "Magic Find", gf: "Gold Find", frw: "Run/Walk" };
 
 const $ = <T extends HTMLElement = HTMLElement>(root: ParentNode, sel: string) => root.querySelector(sel) as T;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -382,6 +386,7 @@ export class Ui {
     else if (a === "ascend") g.ascend();
     else if (a === "trade") this.open("shop");
     else if (a === "craft") this.open("craft");
+    else if (a === "cube") this.open("cube");
     else if (a === "stash") this.open("stash");
     else if (a === "waypoint") this.open("wp");
     else if (a === "portal") g.usePortal();
@@ -511,7 +516,7 @@ export class Ui {
       : ctx === "altar" ? (g.missingArtifacts().length ? `✧ Altar of the Four · ${4 - g.missingArtifacts().length}/4 artifacts` : "✧ Place the four artifacts")
       : ctx === "portal" && left !== null ? `◎ Portal back to ${floorLabel(g.portal?.floor ?? 1)} · ${mmss(left)}`
       : ctx === "ascend" ? (g.floor === 1 ? "↩ Back to Ember Camp" : isTower(g.floor) ? `↩ Back to tower floor ${towerLevel(g.floor - 1)}` : isSanctum(g.floor) ? `↩ Back to ${floorLabel(g.floor - 1)}` : levelInAct(g.floor) === 1 ? `↩ Back to Act ${actDef(g.floor - 1).roman}, Level ${levelInAct(g.floor - 1)}` : `↩ Back to Level ${levelInAct(g.floor - 1)}`)
-      : ctx === "descend" ? (isSanctum(nx) ? "▼ Enter the Sanctum of the Four" : isTower(nx) ? `▲ Climb to tower floor ${towerLevel(nx)}` : levelInAct(nx) === 1 ? `▼ Enter Act ${actDef(nx).roman}: ${actDef(nx).area}` : `▼ Descend to Level ${levelInAct(nx)}`) : ctx === "trade" ? "⚖ Trade with Hilde" : ctx === "craft" ? "⚒ Craft with Brann" : ctx === "stash" ? "▣ Open stash" : ctx === "waypoint" ? "✦ Waypoint" : ctx === "portal" ? `◎ Portal back to ${floorLabel(g.portal?.floor ?? 1)}` : "";
+      : ctx === "descend" ? (isSanctum(nx) ? "▼ Enter the Sanctum of the Four" : isTower(nx) ? `▲ Climb to tower floor ${towerLevel(nx)}` : levelInAct(nx) === 1 ? `▼ Enter Act ${actDef(nx).roman}: ${actDef(nx).area}` : `▼ Descend to Level ${levelInAct(nx)}`) : ctx === "trade" ? "⚖ Trade with Hilde" : ctx === "craft" ? "⚒ Craft with Brann" : ctx === "cube" ? "◈ Open the Horadric Cube" : ctx === "stash" ? "▣ Open stash" : ctx === "waypoint" ? "✦ Waypoint" : ctx === "portal" ? `◎ Portal back to ${floorLabel(g.portal?.floor ?? 1)}` : "";
     // v1.5: where you are, right above the minimap; v1.5.1: the level within the act ("Act 4 · Level 7")
     const where = whereLabel(g.inTown ? 0 : g.floor);
     const wEl = $(r, "#where");
@@ -575,12 +580,17 @@ export class Ui {
       this.toast("Brann the Runesmith works in Ember Camp");
       return;
     }
+    if (tab === "cube" && !this.game().inTown) {
+      this.toast("The Horadric Cube is in Ember Camp");
+      return;
+    }
     this.craftAt = null;
     this.craftNew = null;
     this.hooks.click();
     this.viewAlt = false;
     if (tab === "shop") this.game().ensureVendorStock();
     this.openTab = tab;
+    if (tab === "cube") this.cubeOpen();
     this.suConfirm = "";
     this.suPatch = PATCH_NOTES[0].version; // Settings → About always opens with the newest patch note expanded
     this.sel = null;
@@ -668,6 +678,7 @@ export class Ui {
     if (tab === "wp") tabs.unshift(["wp", "Waypoint"]);
     if (tab === "stash") tabs.unshift(["stash", "Stash"]);
     if (tab === "craft") tabs.unshift(["craft", "Craft"]);
+    if (tab === "cube") tabs.unshift(["cube", "Cube"]);
     let body = "";
     if (tab === "char") body = this.charHtml();
     else if (tab === "inv") body = this.invHtml();
@@ -675,6 +686,7 @@ export class Ui {
     else if (tab === "shop") body = this.shopHtml();
     else if (tab === "stash") body = this.stashHtml();
     else if (tab === "craft") body = this.craftHtml();
+    else if (tab === "cube") body = this.cubeHtml();
     else if (tab === "wp") body = this.wpHtml();
     else if (tab === "arts") body = this.artsHtml();
     else if (tab === "guide") body = guideHtml(this.guideSec);
@@ -688,7 +700,7 @@ export class Ui {
           ${this.hooks.report ? `<button class="prep" data-act="report" aria-label="Report or feedback" title="Report / Feedback">✉</button>` : ""}
           <button class="pclose" data-act="close" aria-label="Close">✕</button>
         </div>
-        <div class="pbody pbody-${tab}${tab === "settings" ? " sui" : ""}${["shop", "stash", "inv", "craft"].includes(tab) ? " kit" : ""}">${body}</div>
+        <div class="pbody pbody-${tab}${tab === "settings" ? " sui" : ""}${["shop", "stash", "inv", "craft"].includes(tab) ? " kit" : ""}${tab === "cube" ? " kit" : ""}">${body}</div>
         ${this.sheetHtml()}
         ${tab === "craft" ? this.craftOverlayHtml() : ""}
       </div>`;
@@ -743,6 +755,12 @@ export class Ui {
     const act = el.dataset.act!;
     this.hooks.click();
     const selItem = this.selItem();
+    if (act.startsWith("cube-") && this.openTab === "cube") {
+      if ((el as HTMLButtonElement).disabled) return;
+      this.cubeAct(act, el);
+      this.renderPanel();
+      return;
+    }
     switch (act) {
       case "cmp-close":
         this.sel = null;
@@ -1347,6 +1365,242 @@ export class Ui {
   /** v1.14: what the last confirmed craft added to that item (the overlay shows it) */
   private craftNew: { uid: number; rows: string[]; cost: number } | null = null;
   /** v1.14: Brann's page is your Inventory page: worn gear and backpack (weapon sets I / II too); a tap opens the overlay */
+
+  // ------------------------------------------------------------ v1.71 Horadric Cube
+  private cubeAt: { uid?: number; slot?: EquipSlot } | null = null;
+  private cubeView: "main" | "pick" | "temper" | "enchant" | "mw" = "main";
+  private cubeCat: CubeCat | null = null;
+  private cubeLine: string | null = null;
+  private cubeMsg = "";
+  /** the item the Cube is working on (null when it is gone or can't go in the Cube) */
+  private cubeItem(): Item | null {
+    if (!this.cubeAt) return null;
+    const it = this.game().craftItem(this.cubeAt);
+    return it && !CUBE.cubeBlock(it) ? it : null;
+  }
+  /** worn gear first, then the backpack: everything the Cube can work on */
+  private cubeCandidates(): { at: { uid?: number; slot?: EquipSlot }; it: Item; worn: boolean }[] {
+    const p = this.game().player;
+    const out: { at: { uid?: number; slot?: EquipSlot }; it: Item; worn: boolean }[] = [];
+    for (const sl of ["main", "off", "head", "chest", "gloves", "boots", "belt", "ring1", "ring2", "amulet"] as EquipSlot[]) {
+      const it = p.equip[sl];
+      if (it && !CUBE.cubeBlock(it)) out.push({ at: { slot: sl }, it, worn: true });
+    }
+    for (const e of p.bag) if (!CUBE.cubeBlock(e.item)) out.push({ at: { uid: e.item.uid }, it: e.item, worn: false });
+    return out;
+  }
+  private cubeOpen() {
+    this.cubeView = "main";
+    this.cubeCat = null;
+    this.cubeLine = null;
+    this.cubeMsg = "";
+    if (!this.cubeItem()) {
+      const first = this.cubeCandidates()[0];
+      this.cubeAt = first ? first.at : null;
+    }
+    if (!this.cubeAt) this.cubeView = "pick";
+  }
+  private cubeChip(c: CubeCat | null) {
+    return c ? '<span class="cchip c-' + c + '">' + CUBE.CUBE_CAT_TAG[c] + "</span>" : '<span class="cchip c-none">—</span>';
+  }
+  private cubeModText(m: Mod) {
+    const g = this.game();
+    return esc(modText(m, g.hasResourceBar() ? g.resourceName() : undefined));
+  }
+  private cubePips(it: Item) {
+    const dm = (on: boolean) => '<i class="cdm' + (on ? " on" : "") + '"></i>';
+    const t = CUBE.tempersUsed(it);
+    const e = CUBE.enchantsUsed(it);
+    let s = '<span>Tempers ';
+    for (let i = 0; i < CUBE.TEMPER_MAX; i++) s += dm(i < t);
+    s += '</span><span>Enchants ';
+    for (let i = 0; i < CUBE.ENCHANT_MAX; i++) s += dm(i < e);
+    s += '</span><span>Rank <b>' + CUBE.mwRank(it) + "/" + CUBE.MW_MAX + "</b></span>";
+    return '<div class="cpips">' + s + "</div>";
+  }
+  private cubeCard(it: Item | null) {
+    const kh = this.kitHead("Horadric Cube", "◈", '<button class="cchange" data-act="cube-pick">Change item ▸</button>');
+    if (!it) return '<div class="kfcol cube-a">' + kh + '<div class="kfbody"><div class="cnote">Pick an item to work on. The Cube takes normal, magic and rare gear, worn or in your backpack.</div></div></div>';
+    const q = qualityOf(it);
+    const b = BASE_BY_ID[it.baseId];
+    const lines = CUBE.cubeLines(it)
+      .map((ln) => {
+        const tag = ln.kind === "tempered" ? "<small>⚒ tempered</small>" : ln.locked ? "<small>🔒 enchanted</small>" : "";
+        return '<div class="cln ' + (ln.kind === "tempered" ? "tmp" : ln.locked ? "enc" : "") + '">' + this.cubeChip(ln.cat) + "<span>" + ln.mods.map((m) => this.cubeModText(m)).join(", ") + "</span>" + tag + "</div>";
+      })
+      .join("");
+    return '<div class="kfcol cube-a">' + kh + '<div class="kfbody"><div class="cname q-' + q + '">' + esc(itemName(it)) + '</div><div class="csub">' + QUALITY_LABEL[q] + " " + esc(b.name) + " · Item level " + ilvlOf(it) + "</div>" +
+      '<div class="clist">' + (lines || '<div class="cnote">No lines yet. Temper adds one; Brann adds plain ones.</div>') + "</div>" + this.cubePips(it) + "</div></div>";
+  }
+  private cubeCostHtml(c: CUBE.CubeCost) {
+    return '<span class="ccost">' + esc(CUBE.costText(c)) + "</span>";
+  }
+  private cubeWork(it: Item | null): string {
+    const g = this.game();
+    if (this.cubeView === "pick" || !it) {
+      const rows = this.cubeCandidates()
+        .map((c) => {
+          const on = this.cubeAt && ((c.at.slot && this.cubeAt.slot === c.at.slot) || (c.at.uid !== undefined && this.cubeAt.uid === c.at.uid));
+          const marks = (CUBE.tempersUsed(c.it) ? " ⚒" + CUBE.tempersUsed(c.it) : "") + (CUBE.enchantsUsed(c.it) ? " ✦" + CUBE.enchantsUsed(c.it) : "") + (CUBE.mwRank(c.it) ? " ★" + CUBE.mwRank(c.it) : "");
+          const at = c.at.slot ? 'data-slot="' + c.at.slot + '"' : 'data-uid="' + c.at.uid + '"';
+          return '<button class="gbtn cpick' + (on ? " sel" : "") + '" data-act="cube-item" ' + at + '><b class="q-' + qualityOf(c.it) + '">' + esc(itemName(c.it)) + "</b><small>" + (c.worn ? "Worn" : "Backpack") + " · " + esc(BASE_BY_ID[c.it.baseId].name) + " · ilvl " + ilvlOf(c.it) + marks + "</small></button>";
+        })
+        .join("");
+      return '<div class="kfcol cube-b">' + this.kitHead("Pick an item", "◇") + '<div class="kfbody cpicklist">' + (rows || '<div class="cnote">Nothing here can go in the Cube yet. Wear or carry a normal, magic or rare item.</div>') + "</div></div>";
+    }
+    const msg = this.cubeMsg ? '<div class="cmsg">' + this.cubeMsg + "</div>" : "";
+    const pd = it.cube?.pend;
+    if (pd) {
+      const old = pd.oldMods.map((m) => this.cubeModText(m)).join(", ");
+      const nu = pd.nuMods.map((m) => this.cubeModText(m)).join(", ");
+      const cat = CUBE_CAT_OF[pd.nu] ?? null;
+      return '<div class="kfcol cube-b">' + this.kitHead("Enchant · keep or revert", "✦") + '<div class="kfbody cact">' +
+        '<div class="ckr"><small>Was</small><div class="cln">' + this.cubeChip(cat) + "<span>" + old + "</span></div></div>" +
+        '<div class="ckr new"><small>New</small><div class="cln enc">' + this.cubeChip(cat) + "<span>" + nu + "</span></div></div>" +
+        '<div class="cnote">The cost is spent either way. ' + (CUBE.ENCHANT_MAX - CUBE.enchantsUsed(it)) + " enchant" + (CUBE.ENCHANT_MAX - CUBE.enchantsUsed(it) === 1 ? "" : "s") + " left on this item, only on this line.</div>" +
+        '<div class="cbrow"><button class="gbtn hot" data-act="cube-keep">Keep new</button><button class="gbtn" data-act="cube-revert">Revert</button></div></div></div>';
+    }
+    if (this.cubeView === "temper") {
+      const ch = CUBE.temperChoices(it, g.player.cls);
+      const q = g.temperQuote(it, this.cubeCat);
+      const cats = CUBE.CUBE_CATS.map((c) => {
+        const ids = ch[c];
+        const names = [...new Set(ids.map((id) => CUBE_STAT_NAME[id] ?? id))].join(", ");
+        const dis = !ids.length;
+        return '<button class="gbtn ccat' + (this.cubeCat === c ? " sel" : "") + (dis ? " dim" : "") + '" data-act="cube-cat" data-c="' + c + '"' + (dis ? " disabled" : "") + ">" + this.cubeChip(c) + '<span class="cct">' + CUBE.CUBE_CAT_NAME[c] + "<small>" + esc(names || "nothing can roll here") + '</small></span><span class="cn">' + ids.length + "<br/>can roll</span></button>";
+      }).join("");
+      const n = this.cubeCat ? ch[this.cubeCat].length : 0;
+      const help = this.cubeCat
+        ? (n === 1 ? "A sure pick" : "One of the " + n + " is picked at random") + ", with a random roll for its tier. " + this.cubeCostHtml(q.cost) + ". No undo."
+        : "Pick a category. The Cube picks the line inside it. " + this.cubeCostHtml(q.cost) + ".";
+      return '<div class="kfcol cube-b">' + this.kitHead("Temper · pick a category", "⚒") + '<div class="kfbody cact">' + cats + '<div class="cnote">' + help + "</div>" + (q.ok || !this.cubeCat ? "" : '<div class="cwhy">' + esc(q.why ?? "") + "</div>") + msg +
+        '<div class="cbrow"><button class="gbtn hot" data-act="cube-temper"' + (q.ok && this.cubeCat ? "" : " disabled") + ">Temper" + (this.cubeCat ? " · " + CUBE.CUBE_CAT_NAME[this.cubeCat] : "") + '</button><button class="gbtn" data-act="cube-view" data-v="main">Back</button></div></div></div>';
+    }
+    if (this.cubeView === "enchant") {
+      const lock = it.cube?.lock;
+      const lines = CUBE.cubeLines(it).filter((ln) => ln.kind !== "tempered");
+      const rows = lines.map((ln) => {
+        const why = CUBE.enchantLineBlock(it, ln, g.player.cls);
+        return '<button class="gbtn cline' + (this.cubeLine === ln.id ? " sel" : "") + (why ? " dim" : "") + '" data-act="cube-line" data-id="' + (ln.id ?? "") + '"' + (why ? " disabled" : "") + '><span class="cln">' + this.cubeChip(ln.cat) + "<span>" + ln.mods.map((m) => this.cubeModText(m)).join(", ") + "</span>" + (ln.locked ? "<small>🔒</small>" : "") + "</span>" + (why ? "<small>" + esc(why) + "</small>" : "") + "</button>";
+      }).join("");
+      const q = g.enchantQuote(it, this.cubeLine);
+      const help = (lock ? "Only the locked line can be enchanted again." : "The first enchant locks that line: later enchants only reroll it.") + " " + this.cubeCostHtml(q.cost) + ".";
+      return '<div class="kfcol cube-b">' + this.kitHead("Enchant · pick a line", "✦", CUBE.ENCHANT_MAX - CUBE.enchantsUsed(it) + " left") + '<div class="kfbody cact">' + (rows || '<div class="cnote">No plain lines to enchant.</div>') + '<div class="cnote">' + help + "</div>" + (q.ok || !this.cubeLine ? "" : '<div class="cwhy">' + esc(q.why ?? "") + "</div>") + msg +
+        '<div class="cbrow"><button class="gbtn hot" data-act="cube-enchant"' + (q.ok && this.cubeLine ? "" : " disabled") + '>Enchant</button><button class="gbtn" data-act="cube-view" data-v="main">Back</button></div></div></div>';
+    }
+    if (this.cubeView === "mw") {
+      const q = g.mwQuote(it);
+      const rk = CUBE.mwRank(it);
+      const prev = (it.mods ?? []).filter(CUBE.mwBoosts).slice(0, 6).map((m) => {
+        const b = m.b ?? m.v;
+        const nx = rk < CUBE.MW_MAX ? CUBE.mwValue(b, rk + 1) : m.v;
+        return '<div class="cmwr"><span>' + this.cubeModText(m) + "</span>" + (nx !== m.v ? "<b>→ " + nx + "</b>" : "") + "</div>";
+      }).join("");
+      return '<div class="kfcol cube-b">' + this.kitHead("Masterwork · rank " + rk + "/" + CUBE.MW_MAX, "★") + '<div class="kfbody cact">' +
+        '<div class="cnote">Every number on this item\'s lines rises ' + CUBE.MW_PCT + "% of its base per rank (at least +1). " + (rk < CUBE.MW_MAX ? "Chance: <b>" + Math.round(q.chance * 100) + "%</b>. A miss spends the materials and keeps the rank. " + this.cubeCostHtml(q.cost) + "." : "") + "</div>" +
+        '<div class="cmwlist">' + prev + "</div>" + (q.ok ? "" : '<div class="cwhy">' + esc(q.why ?? "") + "</div>") + msg +
+        '<div class="cbrow"><button class="gbtn hot" data-act="cube-mw"' + (q.ok ? "" : " disabled") + ">Masterwork · " + Math.round(q.chance * 100) + '%</button><button class="gbtn" data-act="cube-view" data-v="main">Back</button></div></div></div>';
+    }
+    const tq = g.temperQuote(it, null);
+    const eq = g.enchantQuote(it, null);
+    const mq = g.mwQuote(it);
+    const tl = CUBE.TEMPER_MAX - CUBE.tempersUsed(it);
+    const el = CUBE.ENCHANT_MAX - CUBE.enchantsUsed(it);
+    const rk = CUBE.mwRank(it);
+    const btn = (act: string, v: string, title: string, right: string, body: string, ok: boolean, hot: boolean) =>
+      '<button class="gbtn cbig' + (hot ? " hot" : "") + (ok ? "" : " dim") + '" data-act="' + act + '" data-v="' + v + '"><b>' + title + "<i>" + right + "</i></b><small>" + body + "</small></button>";
+    return '<div class="kfcol cube-b">' + this.kitHead("Work the item", "⚒") + '<div class="kfbody cact">' +
+      btn("cube-view", "temper", "Temper", tl + " LEFT", "Add a line from a category you pick. " + (tl ? this.cubeCostHtml(tq.cost) : "Both tempers used."), tl > 0, tq.ok) +
+      btn("cube-view", "enchant", "Enchant", el + " LEFT", "Reroll one line inside its category, keep or revert, and the slot locks. " + (el ? this.cubeCostHtml(eq.cost) : "All enchants used."), el > 0, false) +
+      btn("cube-view", "mw", "Masterwork", "RANK " + rk + "/" + CUBE.MW_MAX, "+" + CUBE.MW_PCT + "% to every number per rank. Ranks 3-5 can fail. " + (rk < CUBE.MW_MAX ? this.cubeCostHtml(mq.cost) : "Top rank."), rk < CUBE.MW_MAX, false) +
+      msg + '<div class="cnote cfoot">Brann still adds plain affixes up to 4. Tempered lines sit on top of the 4.</div></div></div>';
+  }
+  private cubeStores(): string {
+    const g = this.game();
+    const gem = { c: "cin", s: "sgl", p: "pyr" } as const;
+    const from = { c: "everything drops them", s: "elites, champions, bosses", p: "tower floor bosses, Act V bosses" } as const;
+    const rows = CUBE.MAT_KEYS.map((k) => '<div class="cmat"><i class="cgem ' + gem[k] + '"></i><div class="cmt">' + CUBE.MAT_NAME[k] + "<small>" + from[k] + '</small></div><div class="cmc">' + g.mats[k].toLocaleString() + (g.matsRun[k] ? "<small>+" + g.matsRun[k] + " last run</small>" : "") + "</div></div>").join("");
+    return '<div class="cube-c"><div class="kfcol cstore">' + this.kitHead("Cube stores", "◆", "all heroes") + '<div class="kfbody">' + rows + '</div></div>' +
+      '<div class="kfcol crec">' + this.kitHead("Recipes", "◇", '<span class="ctag">NEXT UPDATE</span>') + '<div class="kfbody"><div class="gbtn dim cbig"><b>Salvage an item</b><small>Cinder + a chance of Soulglass</small></div><div class="gbtn dim cbig"><b>Refine<i>15 → 1</i></b><small>15 Cinder Shards → 1 Soulglass</small></div></div></div></div>';
+  }
+  private cubeHtml(): string {
+    const it = this.cubeItem();
+    if (!it && this.cubeView !== "pick") this.cubeView = "pick";
+    return this.cubeCard(it) + this.cubeWork(it) + this.cubeStores();
+  }
+  /** v1.71: the Cube screen's buttons; returns true when the act was a Cube act */
+  private cubeAct(act: string, el: HTMLElement): boolean {
+    const g = this.game();
+    const it = this.cubeItem();
+    const res = g.hasResourceBar() ? g.resourceName() : undefined;
+    const rows = (mods: Mod[] | undefined) => (mods ?? []).map((m) => esc(modText(m, res))).join(", ");
+    switch (act) {
+      case "cube-pick":
+        this.cubeView = "pick";
+        this.cubeMsg = "";
+        return true;
+      case "cube-item":
+        this.cubeAt = el.dataset.slot ? { slot: el.dataset.slot as EquipSlot } : { uid: Number(el.dataset.uid) };
+        this.cubeView = "main";
+        this.cubeCat = null;
+        this.cubeLine = null;
+        this.cubeMsg = "";
+        return true;
+      case "cube-view":
+        this.cubeView = (el.dataset.v as typeof this.cubeView) ?? "main";
+        this.cubeCat = null;
+        this.cubeLine = null;
+        this.cubeMsg = "";
+        return true;
+      case "cube-cat":
+        this.cubeCat = el.dataset.c as CubeCat;
+        this.cubeMsg = "";
+        return true;
+      case "cube-line":
+        this.cubeLine = el.dataset.id || null;
+        this.cubeMsg = "";
+        return true;
+      case "cube-temper": {
+        if (!it || !this.cubeAt || !this.cubeCat) return true;
+        const r = g.cubeTemper(this.cubeAt, this.cubeCat);
+        if (r.err) this.toast(r.err);
+        else {
+          this.cubeView = "main";
+          this.cubeMsg = "⚒ Tempered: <b>" + rows(r.mods) + "</b>";
+        }
+        return true;
+      }
+      case "cube-enchant": {
+        if (!it || !this.cubeAt || !this.cubeLine) return true;
+        const r = g.cubeEnchant(this.cubeAt, this.cubeLine);
+        if (r.err) this.toast(r.err);
+        this.cubeMsg = "";
+        return true;
+      }
+      case "cube-keep":
+      case "cube-revert": {
+        if (!this.cubeAt) return true;
+        const pd = it?.cube?.pend;
+        const err = g.cubeResolve(this.cubeAt, act === "cube-keep");
+        if (err) this.toast(err);
+        else {
+          this.cubeView = "main";
+          this.cubeLine = null;
+          this.cubeMsg = act === "cube-keep" ? "✦ Kept: <b>" + rows(pd?.nuMods) + "</b>" : "✦ Reverted to: <b>" + rows(pd?.oldMods) + "</b>";
+        }
+        return true;
+      }
+      case "cube-mw": {
+        if (!it || !this.cubeAt) return true;
+        const r = g.cubeMasterwork(this.cubeAt);
+        if (r.err) this.toast(r.err);
+        else this.cubeMsg = r.up ? "★ Masterwork rank " + CUBE.mwRank(it) + "! Every number rose." : "✗ The Masterwork failed. Materials spent, rank kept at " + CUBE.mwRank(it) + ".";
+        return true;
+      }
+    }
+    return false;
+  }
+
   private craftHtml(): string {
     const p = this.game().player;
     const head = this.kitHead("Brann the Runesmith", "🔨", `${this.setTabs()}<span class="gold">${p.gold.toLocaleString()} gold${p.stashGold ? ` <small>(+${p.stashGold.toLocaleString()} in stash)</small>` : ""}</span>`);
@@ -1529,7 +1783,9 @@ export class Ui {
       // v1.63 Season 2: mana leech no longer hides; it shows greyed "(no effect)" like every retired line (modLine)
       // v1.34: a class resource (Wizard) takes the +mana: it shows as Arcane, with the passive regen it brings
       const res = g.hasResourceBar() ? g.resourceName() : undefined;
-      lines.push(modLine(m, res, isSeasonClass(g.player.cls)));
+      // v1.71: Horadric Cube tags (tempered / enchanted), and the Masterwork rank below
+      const ck = CUBE.lineKindOf(it, m);
+      lines.push(modLine(m, res, isSeasonClass(g.player.cls)) + (ck ? ' <small class="ctagl">' + (ck === "tempered" ? "⚒ tempered" : "🔒 enchanted") + "</small>" : ""));
       if (res && m.s === "mana") lines.push(`<span class="mod arcane-regen">${esc(`+${resourceRegenPerSec(m.v, CLASS_DEF[g.player.cls].manaRegen ?? 1).toFixed(2)} ${res} per second (passive)`)}</span>`);
     }
     // v1.7.2: spells and skill effects leech at a reduced, uncapped rate; all leech is drained on elites / bosses / later acts
