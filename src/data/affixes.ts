@@ -435,12 +435,14 @@ export interface CubeRollOpts {
   /** the hero class working the item */
   cls?: string;
 }
-function cubePool(it: Item, cube: CubeCat, opts: CubeRollOpts): Pick[] {
+/** v1.72: cube = null means every category (Enchant rolls any affix that fits the item) */
+function cubePool(it: Item, cube: CubeCat | null, opts: CubeRollOpts): Pick[] {
   const cat = catOf(it.baseId);
   if (!cat) return [];
   const gone = new Set(opts.ignore ?? []);
   const taken = new Set<StatKey>((it.mods ?? []).filter((m) => !gone.has(m)).map((m) => m.s));
-  return pool(cat, it.ilvl ?? 1, taken, it.baseId, skipStatsFor(opts.cls), undefined, opts.cls, { cube, temper: opts.temper, noIds: opts.noIds });
+  // cube null = Enchant across every category; the tempering-only gap fillers count then too (they are armor's only Offensive lines, a weapon's only Defensive ones)
+  return pool(cat, it.ilvl ?? 1, taken, it.baseId, skipStatsFor(opts.cls), undefined, opts.cls, { cube: cube ?? undefined, temper: cube === null ? true : opts.temper, noIds: opts.noIds });
 }
 /**
  * v1.71 Horadric Cube: every affix one roll in a category could pick on this item (the same pool() as drops and Brann: item
@@ -457,7 +459,25 @@ export function cubeChoices(it: Item, cube: CubeCat, opts: CubeRollOpts = {}): A
  * way (weighted tiers with the v1.54 fade). Returns null when nothing can roll.
  */
 export function cubeRoll(it: Item, cube: CubeCat, r: Rng, opts: CubeRollOpts = {}): { id: string; mods: Mod[] } | null {
-  const pl = cubePool(it, cube, opts);
+  return rollFrom(cubePool(it, cube, opts), it, r, opts);
+}
+
+/**
+ * v1.72 Horadric Cube Enchant: every affix one Enchant could pick on this item, across all categories (Offensive, Defensive,
+ * Utility), through the same pool() as drops: item type, item level, the attack/caster split, never a stat the item already
+ * has. Tempering-only lines are in: on armor, shields, boots and belts they are the only Offensive affixes, and on weapons
+ * the only Defensive ones besides leech. Deduplicated by affix id.
+ */
+export function cubeAnyChoices(it: Item, opts: CubeRollOpts = {}): AffixDef[] {
+  const seen = new Map<string, AffixDef>();
+  for (const p of cubePool(it, null, opts)) seen.set(p.def.id, p.def);
+  return [...seen.values()];
+}
+/** v1.72: roll one line across all categories, the same fair way as cubeRoll (every affix an equal share, then its tier). */
+export function cubeAnyRoll(it: Item, r: Rng, opts: CubeRollOpts = {}): { id: string; mods: Mod[] } | null {
+  return rollFrom(cubePool(it, null, opts), it, r, opts);
+}
+function rollFrom(pl: Pick[], it: Item, r: Rng, opts: CubeRollOpts): { id: string; mods: Mod[] } | null {
   if (!pl.length) return null;
   const ilvl = it.ilvl ?? 1;
   const ids = [...new Set(pl.map((p) => p.def.id))];

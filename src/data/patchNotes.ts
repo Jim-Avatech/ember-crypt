@@ -12,6 +12,17 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.72",
+    date: "2026-12-18",
+    title: "Cube Enchant unlocked",
+    notes: [
+      "Horadric Cube: Enchant can now roll any affix that fits the item, not just one from the same category. Pick any line to enchant.",
+      "The chosen line still locks: once you enchant a line, only that line can be enchanted again on that item. Keep or revert, 3 enchants per item and the costs are unchanged.",
+      "Temper, Masterwork and Brann are unchanged.",
+      "Your saves are safe.",
+    ],
+  },
+  {
     version: "1.71",
     date: "2026-12-14",
     title: "The Horadric Cube",

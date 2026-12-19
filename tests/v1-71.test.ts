@@ -40,7 +40,7 @@ beforeEach(() => { mem.clear(); save.setSlot(1); });
 describe("v1.71 release", () => {
   it("version 1.71, dated plain patch note, cache v108, save version unchanged (8)", () => {
     expect(Number(GAME_VERSION)).toBeGreaterThanOrEqual(1.71);
-    expect(PATCH_NOTES[0].version).toBe("1.71");
+    expect(PATCH_NOTES.some((x) => x.version === "1.71")).toBe(true); // v1.72 is on top now
     const n = PATCH_NOTES.find((x) => x.version === "1.71")!;
     expect(n.date).toBe("2026-12-14");
     const t = n.notes.join(" ");
@@ -147,14 +147,14 @@ describe("Temper", () => {
 });
 
 describe("Enchant", () => {
-  it("rerolls a plain line inside its category, keep or revert, and the first enchant locks that slot", () => {
+  it("rerolls a plain line (v1.72: any affix that fits), keep or revert, and the first enchant locks that slot", () => {
     const it = rare("amulet", 70, 5);
     const lines = C.cubeLines(it).filter((l) => l.kind === "plain" && !C.enchantLineBlock(it, l));
     const ln = lines[0];
     const before = clone(it.mods);
     const res = C.doEnchant(it, ln.id!, rng(8))!;
     expect(res).toBeTruthy();
-    expect(A.AFFIX_BY_ID[res.id].cube).toBe(ln.cat);
+    expect(A.AFFIX_BY_ID[res.id].cube).toBeTruthy(); // v1.72: any category
     expect(res.id).not.toBe(ln.id);
     expect(it.mods).toEqual(before); // nothing changes until Keep
     expect(it.cube!.lock).toBe(ln.id);
@@ -191,7 +191,8 @@ describe("Enchant", () => {
     const it = makeItem("axe", 40);
     it.q = "magic"; it.mods = [{ s: "ll", v: 5 }]; it.aff = ["ll"];
     const ln = C.cubeLines(it)[0];
-    expect(C.enchantLineBlock(it, ln)).toMatch(/Nothing else Defensive/); // leech is the only plain Defensive weapon line
+    // v1.72: Enchant crosses categories, so leech (the only plain Defensive weapon line) can now roll something else
+    expect(C.enchantLineBlock(it, ln)).toBeNull();
     C.doTemper(it, "utl", rng(1));
     const t = C.cubeLines(it).find((l) => l.kind === "tempered")!;
     expect(C.enchantLineBlock(it, t)).toMatch(/Tempered/);

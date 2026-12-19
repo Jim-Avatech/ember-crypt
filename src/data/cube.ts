@@ -3,12 +3,12 @@
  * materials that drop as motes, fly to you and go straight into the Cube (no backpack space, shared by every hero, safe on
  * death):
  *  - Temper: add one line from a category you pick (Offensive / Defensive / Utility). 2 per item, outside the 4-affix cap.
- *  - Enchant: reroll one plain line inside its category, then keep the new line or revert. 3 per item; the first enchant locks
- *    that slot, so later enchants only reroll that same line.
+ *  - Enchant: reroll one plain line you pick into any affix that fits the item (any category; v1.72, was inside its category),
+ *    then keep the new line or revert. 3 per item; the first enchant locks that slot, so later enchants only reroll that same line.
  *  - Masterwork: every number on the item's lines rises 4% per rank (at least +1). 5 ranks; ranks 3-5 can fail.
  * Every action has a cost and a random roll, so you steer an item but never finish it on demand. All rolls go through pool().
  */
-import { AFFIX_BY_ID, CUBE_CATS, type CubeCat, affixDef, catHasAffixes, catOf, cubeChoices, cubeRoll, magicName, rareName, statsOf, tierNameOn } from "./affixes";
+import { AFFIX_BY_ID, CUBE_CATS, type CubeCat, affixDef, catHasAffixes, catOf, cubeAnyChoices, cubeAnyRoll, cubeChoices, cubeRoll, magicName, rareName, statsOf, tierNameOn } from "./affixes";
 import { BASE_BY_ID, type Item, type ItemCube, type Mod, type StatKey } from "./items";
 
 type Rng = () => number;
@@ -235,7 +235,7 @@ export function enchantLineBlock(it: Item, ln: CubeLine, cls?: string): string |
   if (ln.kind !== "plain" || !ln.id || !ln.cat) return "This old line can't be enchanted";
   const lock = it.cube?.lock;
   if (lock && lock !== ln.id) return "Only the enchanted line can be enchanted again";
-  if (!cubeChoices(it, ln.cat, { ignore: ln.mods, noIds: new Set([ln.id]), cls }).length) return "Nothing else " + CUBE_CAT_NAME[ln.cat] + " can roll here";
+  if (!cubeAnyChoices(it, { ignore: ln.mods, noIds: new Set([ln.id]), cls }).length) return "Nothing else can roll here";
   return null;
 }
 export function enchantBlock(it: Item): string | null {
@@ -250,7 +250,7 @@ export function doEnchant(it: Item, id: string, r: Rng, cls?: string): { id: str
   if (enchantBlock(it)) return null;
   const ln = cubeLines(it).find((l) => l.id === id);
   if (!ln || enchantLineBlock(it, ln, cls)) return null;
-  const roll = cubeRoll(it, ln.cat!, r, { ignore: ln.mods, noIds: new Set([id]), cls });
+  const roll = cubeAnyRoll(it, r, { ignore: ln.mods, noIds: new Set([id]), cls });
   if (!roll) return null;
   boostNew(it, roll.mods);
   const st = state(it);

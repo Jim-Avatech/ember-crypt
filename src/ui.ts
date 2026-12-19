@@ -1484,7 +1484,7 @@ export class Ui {
         return '<button class="gbtn cline' + (this.cubeLine === ln.id ? " sel" : "") + (why ? " dim" : "") + '" data-act="cube-line" data-id="' + (ln.id ?? "") + '"' + (why ? " disabled" : "") + '><span class="cln">' + this.cubeChip(ln.cat) + "<span>" + ln.mods.map((m) => this.cubeModText(m)).join(", ") + "</span>" + (ln.locked ? "<small>🔒</small>" : "") + "</span>" + (why ? "<small>" + esc(why) + "</small>" : "") + "</button>";
       }).join("");
       const q = g.enchantQuote(it, this.cubeLine);
-      const help = (lock ? "Only the locked line can be enchanted again." : "The first enchant locks that line: later enchants only reroll it.") + " " + this.cubeCostHtml(q.cost) + ".";
+      const help = (lock ? "Only the locked line can be enchanted again." : "Any line can roll any affix that fits. The first enchant locks that line: later enchants only reroll it.") + " " + this.cubeCostHtml(q.cost) + ".";
       return '<div class="kfcol cube-b">' + this.kitHead("Enchant · pick a line", "✦", CUBE.ENCHANT_MAX - CUBE.enchantsUsed(it) + " left") + '<div class="kfbody cact">' + (rows || '<div class="cnote">No plain lines to enchant.</div>') + '<div class="cnote">' + help + "</div>" + (q.ok || !this.cubeLine ? "" : '<div class="cwhy">' + esc(q.why ?? "") + "</div>") + msg +
         '<div class="cbrow"><button class="gbtn hot" data-act="cube-enchant"' + (q.ok && this.cubeLine ? "" : " disabled") + '>Enchant</button><button class="gbtn" data-act="cube-view" data-v="main">Back</button></div></div></div>';
     }
@@ -1511,7 +1511,7 @@ export class Ui {
       '<button class="gbtn cbig' + (hot ? " hot" : "") + (ok ? "" : " dim") + '" data-act="' + act + '" data-v="' + v + '"><b>' + title + "<i>" + right + "</i></b><small>" + body + "</small></button>";
     return '<div class="kfcol cube-b">' + this.kitHead("Work the item", "⚒") + '<div class="kfbody cact">' +
       btn("cube-view", "temper", "Temper", tl + " LEFT", "Add a line from a category you pick. " + (tl ? this.cubeCostHtml(tq.cost) : "Both tempers used."), tl > 0, tq.ok) +
-      btn("cube-view", "enchant", "Enchant", el + " LEFT", "Reroll one line inside its category, keep or revert, and the slot locks. " + (el ? this.cubeCostHtml(eq.cost) : "All enchants used."), el > 0, false) +
+      btn("cube-view", "enchant", "Enchant", el + " LEFT", "Reroll any line you pick into any affix that fits the item, keep or revert, and that line locks. " + (el ? this.cubeCostHtml(eq.cost) : "All enchants used."), el > 0, false) +
       btn("cube-view", "mw", "Masterwork", "RANK " + rk + "/" + CUBE.MW_MAX, "+" + CUBE.MW_PCT + "% to every number per rank. Ranks 3-5 can fail. " + (rk < CUBE.MW_MAX ? this.cubeCostHtml(mq.cost) : "Top rank."), rk < CUBE.MW_MAX, false) +
       msg + '<div class="cnote cfoot">Brann still adds plain affixes up to 4. Tempered lines sit on top of the 4.</div></div></div>';
   }
