@@ -37,7 +37,7 @@ describe("kit panels are permanent (no ?kit=1 switch, no old markup)", () => {
   });
   it("the shop, stash, inventory and Brann all draw their frames with the kit; shop/stash/inv/craft bodies carry .kit", () => {
     expect(uiSrc).toMatch(/\["shop", "stash", "inv", "craft"\]\.includes\(tab\) \? " kit" : ""/);
-    for (const f of ["shopHtml", "stashHtml", "invHtml", "craftHtml"]) expect(fn(f), f).toMatch(/kitHead\(/);
+    for (const f of ["shopHtml", "stashHtml", "invHtml", "brPickHtml"]) expect(fn(f), f).toMatch(/kitHead\(/);
     expect(fn("shopHtml")).toMatch(/kitShopSide\(\)/);
     expect(fn("stashHtml")).toMatch(/kitStashSide\(\)/);
     expect(fn("invHtml")).toMatch(/kitInvSide\(\)/);
@@ -67,10 +67,10 @@ describe("kit panels are permanent (no ?kit=1 switch, no old markup)", () => {
     expect(lay).toMatch(/this\.VC = Math\.max\(14, this\.VC - 2\)/);
     expect(lay).toMatch(/const kitH = this\.itemsTab\(\) \? 26 : 0/);
   });
-  it("Brann's page keeps weapon sets I | II in the header and a framed How Brann works", () => {
-    const c = fn("craftHtml");
+  it("Brann's page keeps weapon sets I | II in the header and a framed right column", () => {
+    const c = fn("brPickHtml");
     expect(c).toMatch(/setTabs\(\)/);
-    expect(c).toMatch(/How Brann works/);
+    expect(c).toMatch(/Selected item/);
     expect(fn("invHtml")).toMatch(/setTabs\(\)/);
   });
   it("every button the old panels had still has its handler", () => {

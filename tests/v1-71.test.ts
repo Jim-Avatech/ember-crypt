@@ -21,7 +21,7 @@ const { Game, SAVE_VERSION, migrateSave } = await import("../src/game");
 const { makeItem, ITEM_BASES } = await import("../src/data/items");
 const A = await import("../src/data/affixes");
 const C = await import("../src/data/cube");
-const { generateTown, CUBE_AT, isFloor } = await import("../src/map");
+const { generateTown, isFloor } = await import("../src/map");
 type Item = import("../src/data/items").Item;
 type Monster = import("../src/game").Monster;
 type CubeCat = import("../src/data/affixes").CubeCat;
@@ -332,21 +332,18 @@ describe("save upgrade (v1.70 save, SAVE_VERSION 8, no bump)", () => {
 });
 
 describe("camp", () => {
-  it("the Cube stands east of the stash chest, on its own solid tile, reachable", () => {
+  it("v1.73 unified crafting into Brann: no standalone Cube prop in camp, spawn and Brann reachable", () => {
     const t = generateTown();
-    expect(t.cube).toEqual({ x: CUBE_AT.x + 0.5, y: CUBE_AT.y + 0.5 });
-    expect(isFloor(t, CUBE_AT.x, CUBE_AT.y)).toBe(false);
-    expect(t.cube!.x).toBeGreaterThan(t.stash!.x);
-    expect(Math.hypot(t.cube!.x - t.stash!.x, t.cube!.y - t.stash!.y)).toBeLessThan(4);
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) expect(isFloor(t, CUBE_AT.x + dx, CUBE_AT.y + dy)).toBe(true);
+    expect((t as { cube?: unknown }).cube).toBeUndefined();
+    expect(t.crafter).toBeTruthy();
     expect(isFloor(t, Math.floor(t.spawn.x), Math.floor(t.spawn.y))).toBe(true);
   });
-  it("standing by it shows the Cube button; the closer of stash and Cube wins; Brann is unchanged", () => {
+  it("standing by Brann shows craft; standing by stash shows stash", () => {
     const g = new Game(events, null, 3, { cls: "wildlance" });
     g.goTown(true);
-    const c = g.level.cube!;
-    g.player.x = c.x + 1.1; g.player.y = c.y;
-    expect(g.contextAction()).toBe("cube");
+    const b = g.level.crafter!;
+    g.player.x = b.x + 1.1; g.player.y = b.y;
+    expect(g.contextAction()).toBe("craft");
     const s = g.level.stash!;
     g.player.x = s.x + 0.6; g.player.y = s.y;
     expect(g.contextAction()).toBe("stash");

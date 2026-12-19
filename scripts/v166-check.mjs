@@ -100,12 +100,11 @@ for (const [engine, ename] of [[chromium, "chromium"], [webkit, "webkit"]].filte
   await tap('[data-act="cmp-close"]'); C("Compare sheet: closes", (await cnt(".cmpsheet")) === 0);
   await close();
   await open("craft"); await tapAt(".bagwrap .grid .gi", 1);
-  C("Brann: craft confirm opens", (await cnt(".craftov")) === 1);
-  const conf = page.locator('.craftov [data-act="craft-ok"], .craftov .gbtn.hot, .craftov .gbtn').first();
-  const cancel = page.locator('.craftov [data-act="craft-no"], .craftov .gbtn.dim').first();
-  C("Brann: confirm has Confirm and Cancel", (await cnt(".craftov .gbtn")) >= 2);
-  if (await cancel.count()) { await cancel.tap().catch(() => cancel.click()); await page.waitForTimeout(250); }
-  C("Brann: Cancel closes it", (await cnt(".craftov")) === 0);
+  C("Brann: tapping gear selects it and shows Craft this item", (await cnt('[data-act="br-open"]')) === 1);
+  await tap('[data-act="br-open"]');
+  C("Brann: workshop opens with 4 action cards", (await cnt(".br-card")) === 4);
+  await tap('[data-act="br-pick"]');
+  C("Brann: Pick another item returns to gear picker", (await cnt(".br-pick-l")) === 1);
   await close();
   // ---- waypoint
   await open("wp");

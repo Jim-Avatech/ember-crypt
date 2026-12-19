@@ -169,28 +169,27 @@ describe("Brann's craft rules the overlay shows are unchanged", () => {
 });
 
 describe("Craft page wiring (the UI is driven in the browser script)", () => {
-  it("the Craft tab is the Inventory layout: paperdoll + backpack grid + weapon set tabs + gold; the old list is gone", () => {
-    const craftHtml = uiSrc.slice(uiSrc.indexOf("private craftHtml()"), uiSrc.indexOf("private craftOverlayHtml()"));
-    expect(craftHtml).toMatch(/dollHtml\(\)/);
-    expect(craftHtml).toMatch(/bagGrid\(\)/);
-    expect(craftHtml).toMatch(/setTabs\(\)/);
-    expect(craftHtml).toMatch(/gold/);
+  it("the Craft tab starts with the Inventory layout: paperdoll + backpack grid + weapon set tabs + gold; the old list is gone", () => {
+    const pickHtml = uiSrc.slice(uiSrc.indexOf("private brPickHtml()"), uiSrc.indexOf("private brWorkLeft("));
+    expect(pickHtml).toMatch(/dollHtml\(\)/);
+    expect(pickHtml).toMatch(/bagGrid\(\)/);
+    expect(pickHtml).toMatch(/setTabs\(\)/);
+    expect(pickHtml).toMatch(/brMatsStrip\(\)/);
     expect(uiSrc).not.toMatch(/craft-sel|craft-ask|craftAsk/);
     expect(cssSrc).not.toMatch(/\.craftlist|\.crow\b|\.craftdetail/);
   });
-  it("a tap opens the overlay (never the inventory item sheet), nothing can be dragged on this page, weapon sets work here", () => {
+  it("a tap selects the item for crafting (never the inventory item sheet), nothing can be dragged on this page, weapon sets work here", () => {
     expect(uiSrc).toMatch(/this\.craftAt = pr\.sel\.src === "eq"/);
     expect(uiSrc).toMatch(/openTab === "craft"/);
     expect(uiSrc).toMatch(/itemsTab\(\)/);
-    expect(uiSrc).toMatch(/Tap a piece of gear/);
+    expect(uiSrc).toMatch(/Tap any piece of gear/);
   });
-  it("the overlay has Confirm (disabled with the reason when blocked), Cancel, Done and Add another, and shows the added affix", () => {
-    const ov = uiSrc.slice(uiSrc.indexOf("private craftOverlayHtml()"));
-    for (const a of ["craft-yes", "craft-no", "craft-done", "craft-again"]) expect(ov).toContain(a);
-    expect(ov).toMatch(/craftQuote/);
-    expect(ov).toMatch(/disabled/);
-    expect(ov).toMatch(/Brann added/);
-    expect(ov).toMatch(/MAX_AFFIXES/);
-    expect(cssSrc).toMatch(/\.craftov/);
+  it("the unified Brann workshop has Add Affix, Temper, Enchant, Masterwork and Possible Rolls", () => {
+    const ws = uiSrc.slice(uiSrc.indexOf("private brPendingHtml("), uiSrc.indexOf("private craftHtml()"));
+    for (const a of ["br-do-add", "br-do-temper", "br-do-enchant", "br-keep", "br-revert", "br-do-mw", "br-rolls"]) expect(ws).toContain(a);
+    expect(ws).toMatch(/craftQuote/);
+    expect(ws).toMatch(/disabled/);
+    expect(ws).toMatch(/MAX_AFFIXES/);
+    expect(cssSrc).toMatch(/\.pbody-craft/);
   });
 });

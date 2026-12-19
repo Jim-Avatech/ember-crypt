@@ -12,6 +12,16 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.73",
+    date: "2026-12-18",
+    title: "All crafting unified at Brann + live possible rolls",
+    notes: [
+      "All crafting now lives with Brann the Runesmith in camp — the separate Horadric Cube station is gone. Open Brann, pick any worn or backpack item, and choose Add Affix, Temper, Enchant or Masterwork in one workshop.",
+      "New live Possible Rolls view: right inside Add Affix, Temper and Enchant, tap See possible rolls to see every affix and value range that can roll on that item, with already-covered lines muted.",
+      "Cinder Shards, Soulglass and Pyre Cores still drop as auto-pickup motes and stay shared across all your heroes. Your saves and existing crafted gear are safe.",
+    ],
+  },
+  {
     version: "1.72",
     date: "2026-12-18",
     title: "Cube Enchant unlocked",

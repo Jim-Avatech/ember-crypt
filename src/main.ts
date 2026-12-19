@@ -810,9 +810,6 @@ function step(now: number) {
       else if (renderer.hitStash(game, t.x, t.y)) {
         if (game.nearStash()) ui.open("stash");
         else ui.toast("Walk up to the stash chest to open it");
-      } else if (renderer.hitCube(game, t.x, t.y)) {
-        if (game.nearCube()) ui.open("cube");
-        else ui.toast("Walk up to the Horadric Cube to use it");
       } else if (renderer.hitCrafter(game, t.x, t.y)) {
         if (game.nearCrafter()) ui.open("craft");
         else ui.toast("Walk up to Brann to craft");

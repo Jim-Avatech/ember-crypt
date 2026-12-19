@@ -1,5 +1,5 @@
 import { GAME_VERSION, PATCH_NOTES } from "./data/patchNotes";
-import { CUBE_CAT_OF, MAX_AFFIXES, modText, type CubeCat } from "./data/affixes";
+import { MAX_AFFIXES, affixCount, modText, type CubeCat } from "./data/affixes";
 import * as CUBE from "./data/cube";
 import type { Mod } from "./data/items";
 import { RES_LABEL, RES_ORDER, modLine } from "./tints";
@@ -40,9 +40,7 @@ const floorLabel = (f: number) =>
 /** v1.8.1: m:ss */
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
-export type PanelTab = "char" | "inv" | "skills" | "arts" | "guide" | "settings" | "shop" | "wp" | "stash" | "craft" | "cube";
-/** v1.71: short names of what a Cube line grants (the Temper category list) */
-const CUBE_STAT_NAME: Record<string, string> = { edmg: "Enhanced Damage", edmg_ar: "Damage + Attack Rating", ar: "Attack Rating", t_ar: "Attack Rating", mindmg: "Min Damage", maxdmg: "Max Damage", ias: "Attack Speed", t_ias: "Attack Speed", fcr: "Faster Cast", sdmg: "Spell Damage", t_sdmg: "Spell Damage", tiersk: "+Skills", edef: "Enhanced Defense", def: "Defense", life: "Life", t_life: "Life", vit: "Vitality", t_vit: "Vitality", fres: "Fire Resist", cres: "Cold Resist", lres: "Lightning Resist", pres: "Poison Resist", ares: "All Resists", t_ares: "All Resists", ll: "Life Leech", str: "Strength", dex: "Dexterity", ene: "Energy", mana: "Arcane/Mana", mf: "Magic Find", gf: "Gold Find", frw: "Run/Walk" };
+export type PanelTab = "char" | "inv" | "skills" | "arts" | "guide" | "settings" | "shop" | "wp" | "stash" | "craft";
 
 const $ = <T extends HTMLElement = HTMLElement>(root: ParentNode, sel: string) => root.querySelector(sel) as T;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -386,8 +384,7 @@ export class Ui {
     else if (a === "ascend") g.ascend();
     else if (a === "trade") this.open("shop");
     else if (a === "craft") this.open("craft");
-    else if (a === "cube") this.open("cube");
-    else if (a === "stash") this.open("stash");
+        else if (a === "stash") this.open("stash");
     else if (a === "waypoint") this.open("wp");
     else if (a === "portal") g.usePortal();
     else if (a === "tower") g.enterTower();
@@ -516,7 +513,7 @@ export class Ui {
       : ctx === "altar" ? (g.missingArtifacts().length ? `✧ Altar of the Four · ${4 - g.missingArtifacts().length}/4 artifacts` : "✧ Place the four artifacts")
       : ctx === "portal" && left !== null ? `◎ Portal back to ${floorLabel(g.portal?.floor ?? 1)} · ${mmss(left)}`
       : ctx === "ascend" ? (g.floor === 1 ? "↩ Back to Ember Camp" : isTower(g.floor) ? `↩ Back to tower floor ${towerLevel(g.floor - 1)}` : isSanctum(g.floor) ? `↩ Back to ${floorLabel(g.floor - 1)}` : levelInAct(g.floor) === 1 ? `↩ Back to Act ${actDef(g.floor - 1).roman}, Level ${levelInAct(g.floor - 1)}` : `↩ Back to Level ${levelInAct(g.floor - 1)}`)
-      : ctx === "descend" ? (isSanctum(nx) ? "▼ Enter the Sanctum of the Four" : isTower(nx) ? `▲ Climb to tower floor ${towerLevel(nx)}` : levelInAct(nx) === 1 ? `▼ Enter Act ${actDef(nx).roman}: ${actDef(nx).area}` : `▼ Descend to Level ${levelInAct(nx)}`) : ctx === "trade" ? "⚖ Trade with Hilde" : ctx === "craft" ? "⚒ Craft with Brann" : ctx === "cube" ? "◈ Open the Horadric Cube" : ctx === "stash" ? "▣ Open stash" : ctx === "waypoint" ? "✦ Waypoint" : ctx === "portal" ? `◎ Portal back to ${floorLabel(g.portal?.floor ?? 1)}` : "";
+      : ctx === "descend" ? (isSanctum(nx) ? "▼ Enter the Sanctum of the Four" : isTower(nx) ? `▲ Climb to tower floor ${towerLevel(nx)}` : levelInAct(nx) === 1 ? `▼ Enter Act ${actDef(nx).roman}: ${actDef(nx).area}` : `▼ Descend to Level ${levelInAct(nx)}`) : ctx === "trade" ? "⚖ Trade with Hilde" : ctx === "craft" ? "⚒ Craft with Brann" : ctx === "stash" ? "▣ Open stash" : ctx === "waypoint" ? "✦ Waypoint" : ctx === "portal" ? `◎ Portal back to ${floorLabel(g.portal?.floor ?? 1)}` : "";
     // v1.5: where you are, right above the minimap; v1.5.1: the level within the act ("Act 4 · Level 7")
     const where = whereLabel(g.inTown ? 0 : g.floor);
     const wEl = $(r, "#where");
@@ -580,17 +577,15 @@ export class Ui {
       this.toast("Brann the Runesmith works in Ember Camp");
       return;
     }
-    if (tab === "cube" && !this.game().inTown) {
-      this.toast("The Horadric Cube is in Ember Camp");
-      return;
-    }
     this.craftAt = null;
-    this.craftNew = null;
+    this.craftView = "pick";
+    this.craftCat = "off";
+    this.craftLine = null;
+    this.craftMsg = "";
     this.hooks.click();
     this.viewAlt = false;
     if (tab === "shop") this.game().ensureVendorStock();
     this.openTab = tab;
-    if (tab === "cube") this.cubeOpen();
     this.suConfirm = "";
     this.suPatch = PATCH_NOTES[0].version; // Settings → About always opens with the newest patch note expanded
     this.sel = null;
@@ -678,7 +673,6 @@ export class Ui {
     if (tab === "wp") tabs.unshift(["wp", "Waypoint"]);
     if (tab === "stash") tabs.unshift(["stash", "Stash"]);
     if (tab === "craft") tabs.unshift(["craft", "Craft"]);
-    if (tab === "cube") tabs.unshift(["cube", "Cube"]);
     let body = "";
     if (tab === "char") body = this.charHtml();
     else if (tab === "inv") body = this.invHtml();
@@ -686,7 +680,6 @@ export class Ui {
     else if (tab === "shop") body = this.shopHtml();
     else if (tab === "stash") body = this.stashHtml();
     else if (tab === "craft") body = this.craftHtml();
-    else if (tab === "cube") body = this.cubeHtml();
     else if (tab === "wp") body = this.wpHtml();
     else if (tab === "arts") body = this.artsHtml();
     else if (tab === "guide") body = guideHtml(this.guideSec);
@@ -700,9 +693,8 @@ export class Ui {
           ${this.hooks.report ? `<button class="prep" data-act="report" aria-label="Report or feedback" title="Report / Feedback">✉</button>` : ""}
           <button class="pclose" data-act="close" aria-label="Close">✕</button>
         </div>
-        <div class="pbody pbody-${tab}${tab === "settings" ? " sui" : ""}${["shop", "stash", "inv", "craft"].includes(tab) ? " kit" : ""}${tab === "cube" ? " kit" : ""}">${body}</div>
+        <div class="pbody pbody-${tab}${tab === "settings" ? " sui" : ""}${["shop", "stash", "inv", "craft"].includes(tab) ? " kit" : ""}">${body}</div>
         ${this.sheetHtml()}
-        ${tab === "craft" ? this.craftOverlayHtml() : ""}
       </div>`;
     this.panel.querySelectorAll<HTMLElement>(".ccard").forEach((c) => Ui.markMore(c));
     if (keep) {
@@ -755,9 +747,9 @@ export class Ui {
     const act = el.dataset.act!;
     this.hooks.click();
     const selItem = this.selItem();
-    if (act.startsWith("cube-") && this.openTab === "cube") {
-      if ((el as HTMLButtonElement).disabled) return;
-      this.cubeAct(act, el);
+    if (act.startsWith("br-") && this.openTab === "craft") {
+      if ((el as HTMLButtonElement).disabled || el.classList.contains("dis")) return;
+      this.craftAct(act, el);
       this.renderPanel();
       return;
     }
@@ -776,7 +768,8 @@ export class Ui {
         this.viewAlt = k !== (g.player.weaponSet === 1 ? 1 : 0);
         this.sel = null;
         this.craftAt = null;
-        this.craftNew = null;
+        this.craftView = "pick";
+        this.craftMsg = "";
         this.renderPanel();
         return;
       }
@@ -840,7 +833,8 @@ export class Ui {
         this.openTab = el.dataset.tab as PanelTab;
         this.sel = null;
         this.craftAt = null;
-        this.craftNew = null;
+        this.craftView = "pick";
+        this.craftMsg = "";
         this.suConfirm = "";
         this.suPatch = PATCH_NOTES[0].version; // Settings → About always opens with the newest patch note expanded
         break;
@@ -966,22 +960,6 @@ export class Ui {
           else this.sel = null;
         }
         break;
-      case "craft-no":
-      case "craft-done":
-        this.craftAt = null;
-        this.craftNew = null;
-        break;
-      case "craft-again":
-        this.craftNew = null;
-        break;
-      case "craft-yes": {
-        if (this.craftAt) {
-          const err = g.craft(this.craftAt);
-          if (err) this.toast(err);
-          else if (g.lastCraft) this.craftNew = { uid: g.lastCraft.uid, rows: g.lastCraft.added.map((m) => modText(m, g.hasResourceBar() ? g.resourceName() : undefined)), cost: g.lastCraft.cost };
-        }
-        break;
-      }
       case "buy":
         if (this.sel?.src === "vendor" && this.sel.uid !== undefined) {
           const err = g.buy(this.sel.uid);
@@ -1270,10 +1248,10 @@ export class Ui {
     const g = this.game();
     this.hooks.click();
     if (this.openTab === "craft") {
-      // v1.14: in Brann's window a tap on a worn or carried item opens its crafting overlay (no equipping, moving or dropping here)
+      // v1.73: in Brann's pick screen a tap on a worn or carried item selects it for preview
       if (pr.sel && (pr.sel.src === "eq" || pr.sel.src === "bag")) {
         this.craftAt = pr.sel.src === "eq" ? { slot: pr.sel.slot } : { uid: pr.sel.uid };
-        this.craftNew = null;
+        this.craftMsg = "";
       }
       return;
     }
@@ -1359,285 +1337,544 @@ export class Ui {
     this.sel = null;
   }
 
-  // ------------------------------------------------------------ v1.4: Brann the Runesmith (crafting)
-  /** v1.14: the item whose crafting overlay is open (worn slot, or a backpack item) */
+  // ------------------------------------------------------------ v1.73: Unified Brann the Runesmith (crafting)
   private craftAt: { uid?: number; slot?: EquipSlot } | null = null;
-  /** v1.14: what the last confirmed craft added to that item (the overlay shows it) */
-  private craftNew: { uid: number; rows: string[]; cost: number } | null = null;
-  /** v1.14: Brann's page is your Inventory page: worn gear and backpack (weapon sets I / II too); a tap opens the overlay */
+  private craftView: "pick" | "workshop" | "add" | "temper" | "enchant" | "mw" | "rolls" = "pick";
+  private craftRollsMode: CUBE.RollMode = "temper";
+  private craftRollsBack: "workshop" | "add" | "temper" | "enchant" = "workshop";
+  private craftCat: CubeCat = "off";
+  private craftLine: string | null = null;
+  private craftMsg = "";
 
-  // ------------------------------------------------------------ v1.71 Horadric Cube
-  private cubeAt: { uid?: number; slot?: EquipSlot } | null = null;
-  private cubeView: "main" | "pick" | "temper" | "enchant" | "mw" = "main";
-  private cubeCat: CubeCat | null = null;
-  private cubeLine: string | null = null;
-  private cubeMsg = "";
-  /** the item the Cube is working on (null when it is gone or can't go in the Cube) */
-  private cubeItem(): Item | null {
-    if (!this.cubeAt) return null;
-    const it = this.game().craftItem(this.cubeAt);
-    return it && !CUBE.cubeBlock(it) ? it : null;
+  private brItem(): Item | null {
+    return this.craftAt ? this.game().craftItem(this.craftAt) : null;
   }
-  /** worn gear first, then the backpack: everything the Cube can work on */
-  private cubeCandidates(): { at: { uid?: number; slot?: EquipSlot }; it: Item; worn: boolean }[] {
-    const p = this.game().player;
-    const out: { at: { uid?: number; slot?: EquipSlot }; it: Item; worn: boolean }[] = [];
-    for (const sl of ["main", "off", "head", "chest", "gloves", "boots", "belt", "ring1", "ring2", "amulet"] as EquipSlot[]) {
-      const it = p.equip[sl];
-      if (it && !CUBE.cubeBlock(it)) out.push({ at: { slot: sl }, it, worn: true });
-    }
-    for (const e of p.bag) if (!CUBE.cubeBlock(e.item)) out.push({ at: { uid: e.item.uid }, it: e.item, worn: false });
-    return out;
-  }
-  private cubeOpen() {
-    this.cubeView = "main";
-    this.cubeCat = null;
-    this.cubeLine = null;
-    this.cubeMsg = "";
-    if (!this.cubeItem()) {
-      const first = this.cubeCandidates()[0];
-      this.cubeAt = first ? first.at : null;
-    }
-    if (!this.cubeAt) this.cubeView = "pick";
-  }
-  private cubeChip(c: CubeCat | null) {
-    return c ? '<span class="cchip c-' + c + '">' + CUBE.CUBE_CAT_TAG[c] + "</span>" : '<span class="cchip c-none">—</span>';
-  }
-  private cubeModText(m: Mod) {
+
+  /** compact gold + Cinder / Soulglass / Pyre Core strip for Brann's headers */
+  private brMatsStrip(): string {
     const g = this.game();
-    return esc(modText(m, g.hasResourceBar() ? g.resourceName() : undefined));
+    const funds = g.respecFunds();
+    return (
+      '<div class="br-mats">' +
+      '<span class="br-gold"><i class="br-coin"></i>' + funds.toLocaleString() + "</span>" +
+      '<span><i class="br-gem cin"></i>' + g.mats.c.toLocaleString() + "</span>" +
+      '<span><i class="br-gem sgl"></i>' + g.mats.s.toLocaleString() + "</span>" +
+      '<span><i class="br-gem pyr"></i>' + g.mats.p.toLocaleString() + "</span>" +
+      "</div>"
+    );
   }
-  private cubePips(it: Item) {
-    const dm = (on: boolean) => '<i class="cdm' + (on ? " on" : "") + '"></i>';
-    const t = CUBE.tempersUsed(it);
-    const e = CUBE.enchantsUsed(it);
-    let s = '<span>Tempers ';
-    for (let i = 0; i < CUBE.TEMPER_MAX; i++) s += dm(i < t);
-    s += '</span><span>Enchants ';
-    for (let i = 0; i < CUBE.ENCHANT_MAX; i++) s += dm(i < e);
-    s += '</span><span>Rank <b>' + CUBE.mwRank(it) + "/" + CUBE.MW_MAX + "</b></span>";
-    return '<div class="cpips">' + s + "</div>";
+
+  private brCatChip(c: CubeCat | null): string {
+    if (!c) return '<span class="br-chip old">OLD</span>';
+    const cls = c === "off" ? "o" : c === "def" ? "d" : "u";
+    return '<span class="br-chip ' + cls + '">' + CUBE.CUBE_CAT_TAG[c] + "</span>";
   }
-  private cubeCard(it: Item | null) {
-    const kh = this.kitHead("Horadric Cube", "◈", '<button class="cchange" data-act="cube-pick">Change item ▸</button>');
-    if (!it) return '<div class="kfcol cube-a">' + kh + '<div class="kfbody"><div class="cnote">Pick an item to work on. The Cube takes normal, magic and rare gear, worn or in your backpack.</div></div></div>';
-    const q = qualityOf(it);
+
+  private brPips(it: Item, showAffix = true): string {
+    const ac = affixCount(it);
+    const tu = CUBE.tempersUsed(it);
+    const eu = CUBE.enchantsUsed(it);
+    const rk = CUBE.mwRank(it);
+    const dms = (n: number, max: number) => Array.from({ length: max }, (_, i) => '<i class="br-dm' + (i < n ? " on" : "") + '"></i>').join("");
+    return (
+      '<div class="br-pips">' +
+      (showAffix ? "<span>Affixes <b>" + ac + "/" + MAX_AFFIXES + "</b></span>" : "") +
+      "<span>Tempers" + dms(tu, CUBE.TEMPER_MAX) + "</span>" +
+      "<span>Enchants" + dms(eu, CUBE.ENCHANT_MAX) + "</span>" +
+      "<span>Rank <b>" + rk + "/" + CUBE.MW_MAX + "</b></span>" +
+      "</div>"
+    );
+  }
+
+  private brLinesHtml(it: Item, showEmpty = true): string {
+    const g = this.game();
+    const res = g.hasResourceBar() ? g.resourceName() : undefined;
+    const rows = CUBE.cubeLines(it).map((ln) => {
+      const txt = ln.mods.map((m) => esc(modText(m, res))).join(" / ");
+      const tag = ln.kind === "tempered" ? "<small>tempered</small>" : ln.locked ? "<small>locked</small>" : "";
+      return '<div class="br-ln' + (ln.kind === "tempered" ? " tmp" : "") + '">' + this.brCatChip(ln.cat) + "<span>" + txt + "</span>" + tag + "</div>";
+    });
+    const empty = MAX_AFFIXES - affixCount(it);
+    if (showEmpty && empty > 0 && !CUBE.cubeBlock(it)) {
+      rows.push('<div class="br-ln empty"><span class="br-chip emp">+</span><span>' + empty + " empty affix slot" + (empty > 1 ? "s" : "") + "</span></div>");
+    }
+    return rows.join("") || '<div class="br-ln empty"><span>No affixes yet</span></div>';
+  }
+
+  private brBaseStats(it: Item): string {
     const b = BASE_BY_ID[it.baseId];
-    const lines = CUBE.cubeLines(it)
-      .map((ln) => {
-        const tag = ln.kind === "tempered" ? "<small>⚒ tempered</small>" : ln.locked ? "<small>🔒 enchanted</small>" : "";
-        return '<div class="cln ' + (ln.kind === "tempered" ? "tmp" : ln.locked ? "enc" : "") + '">' + this.cubeChip(ln.cat) + "<span>" + ln.mods.map((m) => this.cubeModText(m)).join(", ") + "</span>" + tag + "</div>";
-      })
-      .join("");
-    return '<div class="kfcol cube-a">' + kh + '<div class="kfbody"><div class="cname q-' + q + '">' + esc(itemName(it)) + '</div><div class="csub">' + QUALITY_LABEL[q] + " " + esc(b.name) + " · Item level " + ilvlOf(it) + "</div>" +
-      '<div class="clist">' + (lines || '<div class="cnote">No lines yet. Temper adds one; Brann adds plain ones.</div>') + "</div>" + this.cubePips(it) + "</div></div>";
+    if (!b) return "";
+    const dmg = itemDamage(it);
+    if (dmg) {
+      const bd = baseDamage(b, ilvlOf(it));
+      const blue = !!bd && (dmg[0] !== bd[0] || dmg[1] !== bd[1]);
+      const label = b.hands === 2 ? "Two-Hand Damage:" : "One-Hand Damage:";
+      return '<div class="br-base">' + label + ' <b class="' + (blue ? "mod" : "") + '">' + dmg[0] + " to " + dmg[1] + "</b></div>";
+    }
+    const def = itemDefense(it);
+    if (def) {
+      const blue = def !== baseDefense(b, ilvlOf(it));
+      return '<div class="br-base">Defense: <b class="' + (blue ? "mod" : "") + '">' + def + "</b></div>";
+    }
+    return "";
   }
-  private cubeCostHtml(c: CUBE.CubeCost) {
-    return '<span class="ccost">' + esc(CUBE.costText(c)) + "</span>";
+
+  private brCostPills(c: CUBE.CubeCost): string {
+    const parts: string[] = [];
+    if (c.p) parts.push('<span><i class="br-gem pyr"></i>' + c.p + " Pyre Core" + (c.p > 1 ? "s" : "") + "</span>");
+    if (c.s) parts.push('<span><i class="br-gem sgl"></i>' + c.s + " Soulglass</span>");
+    if (c.c) parts.push('<span><i class="br-gem cin"></i>' + c.c + " Cinder</span>");
+    if (c.gold) parts.push('<span class="br-gold"><i class="br-coin"></i>' + c.gold.toLocaleString() + " gold</span>");
+    return '<div class="br-cost">' + parts.join("") + "</div>";
   }
-  private cubeWork(it: Item | null): string {
+
+  private brItemHead(it: Item, showBaseStats: boolean, showAffixCount: boolean): string {
+    const b = BASE_BY_ID[it.baseId];
+    const q = qualityOf(it);
+    const ac = affixCount(it);
+    const k = Math.min(46 / (b.w * 24), 56 / (b.h * 24), 1.4);
+    const iw = Math.round(b.w * 24 * k);
+    const ih = Math.round(b.h * 24 * k);
+    return (
+      '<div class="br-ihead">' +
+      '<div class="br-ibox q-' + q + '"><img src="' + itemIconUrl(it) + '" alt="" style="width:' + iw + "px;height:" + ih + 'px" draggable="false"/></div>' +
+      '<div class="br-imeta">' +
+      '<div class="br-nm q-' + q + '">' + esc(itemName(it)) + "</div>" +
+      (q === "rare" ? '<div class="br-bname">' + esc(b.name) + "</div>" : "") +
+      '<div class="br-sub">' + QUALITY_LABEL[q] + " · Item level " + ilvlOf(it) + (showAffixCount ? " · " + ac + "/" + MAX_AFFIXES + " affixes" : "") + "</div>" +
+      (showBaseStats ? this.brBaseStats(it) : "") +
+      "</div></div>"
+    );
+  }
+
+  /** Screen 1: Opening Brann — paperdoll + backpack on left, selected item preview on right */
+  private brPickHtml(): string {
     const g = this.game();
-    if (this.cubeView === "pick" || !it) {
-      const rows = this.cubeCandidates()
-        .map((c) => {
-          const on = this.cubeAt && ((c.at.slot && this.cubeAt.slot === c.at.slot) || (c.at.uid !== undefined && this.cubeAt.uid === c.at.uid));
-          const marks = (CUBE.tempersUsed(c.it) ? " ⚒" + CUBE.tempersUsed(c.it) : "") + (CUBE.enchantsUsed(c.it) ? " ✦" + CUBE.enchantsUsed(c.it) : "") + (CUBE.mwRank(c.it) ? " ★" + CUBE.mwRank(c.it) : "");
-          const at = c.at.slot ? 'data-slot="' + c.at.slot + '"' : 'data-uid="' + c.at.uid + '"';
-          return '<button class="gbtn cpick' + (on ? " sel" : "") + '" data-act="cube-item" ' + at + '><b class="q-' + qualityOf(c.it) + '">' + esc(itemName(c.it)) + "</b><small>" + (c.worn ? "Worn" : "Backpack") + " · " + esc(BASE_BY_ID[c.it.baseId].name) + " · ilvl " + ilvlOf(c.it) + marks + "</small></button>";
+    const it = this.brItem();
+    const head = this.kitHead("Brann the Runesmith", "🔨", this.setTabs() + this.brMatsStrip());
+    const left =
+      '<div class="kititems kcol br-pick-l"><div class="kitspan">' + head + '</div><div class="kitrow">' +
+      this.dollHtml() + '<div class="bagwrap"><div class="dnd">' + this.bagGrid() + "</div></div></div></div>";
+
+    let rightBody: string;
+    if (!it) {
+      rightBody =
+        '<div class="br-empty">' +
+        "<p><b>Tap any piece of gear</b> on the left — worn or in your backpack — to craft and modify it.</p>" +
+        "<p>Brann handles <b>Add Affix</b>, <b>Temper</b>, <b>Enchant</b> and <b>Masterwork</b> in one place, using your gold and shared crafting materials.</p>" +
+        "</div>";
+    } else {
+      const blk = CUBE.cubeBlock(it);
+      const aq = g.craftQuote(it);
+      const tLeft = CUBE.TEMPER_MAX - CUBE.tempersUsed(it);
+      const eLeft = CUBE.ENCHANT_MAX - CUBE.enchantsUsed(it);
+      const rk = CUBE.mwRank(it);
+      const addSum = aq.count >= MAX_AFFIXES ? "full" : aq.cost.toLocaleString() + " gold";
+      const encSum = it.cube?.pend ? "pending!" : eLeft + " left";
+      rightBody =
+        this.brItemHead(it, false, true) +
+        '<div class="br-lines">' + this.brLinesHtml(it, true) + "</div>" +
+        (blk
+          ? '<div class="br-why bad">' + esc(blk) + "</div>"
+          : this.brPips(it, true) +
+            '<div class="br-sum">' +
+            '<div class="br-st"><span>Add Affix</span><small>' + addSum + "</small></div>" +
+            '<div class="br-st"><span>Temper</span><small>' + tLeft + " left</small></div>" +
+            '<div class="br-st"><span>Enchant</span><small>' + encSum + "</small></div>" +
+            '<div class="br-st"><span>Masterwork</span><small>rank ' + rk + "/" + CUBE.MW_MAX + "</small></div>" +
+            "</div>") +
+        '<button class="gbtn hot br-go" data-act="br-open"' + (blk ? " disabled" : "") + ">Craft this item →</button>";
+    }
+    const right = '<div class="kfcol br-pick-r">' + this.kitHead("Selected item", "", '<span class="br-hint">tap any gear to pick it</span>') + '<div class="kfbody br-pbody">' + rightBody + "</div></div>";
+    return left + right;
+  }
+
+  /** Left column shared by Screen 2 (Workshop) and Screen 3 (Possible Rolls) */
+  private brWorkLeft(it: Item, forRolls: boolean): string {
+    const msg = !forRolls && this.craftMsg ? '<div class="br-msg">' + this.craftMsg + "</div>" : "";
+    const note = forRolls ? '<div class="br-note">Lines already on the item can&#39;t roll again, so they show muted in every list.</div>' : "";
+    const btn = forRolls
+      ? '<button class="gbtn dim br-back" data-act="br-rolls-back">← Back to crafting</button>'
+      : '<button class="gbtn dim br-back" data-act="br-pick">← Pick another item</button>';
+    return (
+      '<div class="kfcol br-work-l">' +
+      this.kitHead("Working on", "🔨") +
+      '<div class="kfbody br-wlbody">' +
+      this.brItemHead(it, !forRolls, false) +
+      '<div class="br-lines">' + this.brLinesHtml(it, !forRolls) + "</div>" +
+      this.brPips(it, !forRolls) +
+      msg + note + btn +
+      "</div></div>"
+    );
+  }
+
+  /** Pending Enchant keep-or-revert panel inside the workshop */
+  private brPendingHtml(it: Item): string {
+    const g = this.game();
+    const res = g.hasResourceBar() ? g.resourceName() : undefined;
+    const pd = it.cube!.pend!;
+    const rows = (mods: Mod[]) => mods.map((m) => esc(modText(m, res))).join(" / ");
+    return (
+      '<div class="br-subview">' +
+      '<div class="br-svh"><b>Enchant rolled — Keep or Revert</b><span>Other crafts wait until you choose</span></div>' +
+      '<div class="br-pend">' +
+      '<div class="br-pbox old"><small>Old line</small><b>' + rows(pd.oldMods) + "</b></div>" +
+      '<div class="br-pbox nu"><small>New line</small><b>' + rows(pd.nuMods) + "</b></div>" +
+      "</div>" +
+      '<div class="br-svfoot">' +
+      '<button class="gbtn dim" data-act="br-revert">Revert to old</button>' +
+      '<button class="gbtn hot" data-act="br-keep">Keep new line</button>' +
+      "</div></div>"
+    );
+  }
+
+  /** Screen 2: Item Workshop — 2x2 action grid or inline sub-view */
+  private brWorkshopHtml(it: Item): string {
+    const g = this.game();
+    const res = g.hasResourceBar() ? g.resourceName() : undefined;
+    let body: string;
+
+    if (it.cube?.pend) {
+      body = this.brPendingHtml(it);
+    } else if (this.craftView === "workshop") {
+      const aq = g.craftQuote(it);
+      const tq = g.temperQuote(it, null);
+      const eq = g.enchantQuote(it, null);
+      const mq = g.mwQuote(it);
+      const addRolls = CUBE.possibleRolls(it, "add", { cls: g.player.cls, res });
+      const tLeft = CUBE.TEMPER_MAX - CUBE.tempersUsed(it);
+      const eLeft = CUBE.ENCHANT_MAX - CUBE.enchantsUsed(it);
+      const rk = CUBE.mwRank(it);
+      const dms = Array.from({ length: CUBE.MW_MAX }, (_, i) => '<i class="br-dm' + (i < rk ? " on" : "") + '"></i>').join("");
+      const addStep = aq.count >= MAX_AFFIXES ? "At 4/4 affixes (max)." : QUALITY_LABEL[aq.from] + " (" + aq.count + ") → " + QUALITY_LABEL[aq.to] + " (" + (aq.count + 1) + ").";
+
+      body =
+        '<div class="br-grid">' +
+        // 1. Add Affix
+        '<div class="br-card' + (aq.count >= MAX_AFFIXES ? " dim" : "") + '" data-act="br-sub" data-v="add">' +
+        '<div class="br-ch"><b>Add Affix</b><span>' + aq.count + "/" + MAX_AFFIXES + " AFFIXES</span></div>" +
+        '<div class="br-cd">Brann adds one random plain affix. ' + addStep + "</div>" +
+        '<div class="br-crow"><button type="button" class="br-peek" data-act="br-rolls" data-mode="add" data-back="workshop">◉ See possible rolls · ' + addRolls.can.length + "</button></div>" +
+        (aq.count >= MAX_AFFIXES ? '<div class="br-cost"><span>Max plain affixes reached</span></div>' : '<div class="br-cost"><span class="br-gold"><i class="br-coin"></i>' + aq.cost.toLocaleString() + " gold</span></div>") +
+        "</div>" +
+        // 2. Temper
+        '<div class="br-card' + (tLeft <= 0 ? " dim" : "") + '" data-act="br-sub" data-v="temper">' +
+        '<div class="br-ch"><b>Temper</b><span>' + tLeft + " LEFT</span></div>" +
+        '<div class="br-cd">Add a line from a category you pick. Sits outside the 4 affixes.</div>' +
+        '<div class="br-crow">' +
+        '<button type="button" class="br-chip o" data-act="br-sub" data-v="temper" data-c="off">OFF</button>' +
+        '<button type="button" class="br-chip d" data-act="br-sub" data-v="temper" data-c="def">DEF</button>' +
+        '<button type="button" class="br-chip u" data-act="br-sub" data-v="temper" data-c="utl">UTL</button>' +
+        '<button type="button" class="br-peek" data-act="br-rolls" data-mode="temper" data-back="workshop">◉ See possible rolls</button>' +
+        "</div>" +
+        (tLeft <= 0 ? '<div class="br-cost"><span>Both tempers used</span></div>' : this.brCostPills(tq.cost)) +
+        "</div>" +
+        // 3. Enchant
+        '<div class="br-card' + (eLeft <= 0 ? " dim" : "") + '" data-act="br-sub" data-v="enchant">' +
+        '<div class="br-ch"><b>Enchant</b><span>' + eLeft + " LEFT</span></div>" +
+        '<div class="br-cd">Reroll any line you pick into any affix that fits, then keep or revert. The first enchant locks that row.</div>' +
+        '<div class="br-crow"><button type="button" class="br-peek" data-act="br-rolls" data-mode="enchant" data-back="workshop">◉ See possible rolls · all categories</button></div>' +
+        (eLeft <= 0 ? '<div class="br-cost"><span>All 3 enchants used</span></div>' : this.brCostPills(eq.cost)) +
+        "</div>" +
+        // 4. Masterwork
+        '<div class="br-card' + (rk >= CUBE.MW_MAX ? " dim" : "") + '" data-act="br-sub" data-v="mw">' +
+        '<div class="br-ch"><b>Masterwork</b><span>RANK ' + rk + "/" + CUBE.MW_MAX + "</span></div>" +
+        '<div class="br-cd">+4% to every number on the item per rank. Ranks 3–5 can fail; a miss keeps the rank.</div>' +
+        '<div class="br-crow br-mwpips">Ranks ' + dms + "</div>" +
+        (rk >= CUBE.MW_MAX ? '<div class="br-cost"><span>Top rank reached</span></div>' : this.brCostPills(mq.cost)) +
+        "</div>" +
+        "</div>";
+    } else if (this.craftView === "add") {
+      const aq = g.craftQuote(it);
+      const rolls = CUBE.possibleRolls(it, "add", { cls: g.player.cls, res });
+      const funds = g.respecFunds();
+      body =
+        '<div class="br-subview">' +
+        '<div class="br-svh"><b>Add Affix · Brann</b><span>' + aq.count + "/" + MAX_AFFIXES + " plain affixes</span></div>" +
+        (aq.count < MAX_AFFIXES
+          ? '<div class="br-svtxt">Turns this item from <b>' + QUALITY_LABEL[aq.from] + " (" + aq.count + ')</b> into <b class="q-' + aq.to + '">' + QUALITY_LABEL[aq.to] + " (" + (aq.count + 1) + ")</b>. Rolls one random plain affix that fits this item (no Temper-only lines, never a stat it already has).</div>"
+          : '<div class="br-svtxt">This item already holds ' + MAX_AFFIXES + " plain affixes, the most Brann can add.</div>") +
+        '<div class="br-crow"><button type="button" class="br-peek" data-act="br-rolls" data-mode="add" data-back="add">◉ See possible rolls · ' + rolls.can.length + " can roll</button></div>" +
+        (aq.ok ? '<div class="br-svnote">Costs <b>' + aq.cost.toLocaleString() + " gold</b> (carried gold first, then stash; you have " + funds.toLocaleString() + ").</div>" : '<div class="br-why bad">' + esc(aq.why ?? "") + "</div>") +
+        '<div class="br-svfoot">' +
+        '<button class="gbtn dim" data-act="br-work">Back</button>' +
+        '<button class="gbtn hot" data-act="br-do-add"' + (aq.ok ? "" : " disabled") + ">Add Affix<small>" + aq.cost.toLocaleString() + " gold</small></button>" +
+        "</div></div>";
+    } else if (this.craftView === "temper") {
+      const ch = CUBE.temperChoices(it, g.player.cls);
+      const tq = g.temperQuote(it, this.craftCat);
+      const catBtns = CUBE.CUBE_CATS.map((c) => {
+        const n = ch[c].length;
+        const on = this.craftCat === c ? " on" : "";
+        return '<button type="button" class="br-cb' + on + '" data-act="br-cat" data-c="' + c + '"' + (n ? "" : " disabled") + ">" + this.brCatChip(c) + CUBE.CUBE_CAT_NAME[c] + "<small>" + n + " can roll</small></button>";
+      }).join("");
+      body =
+        '<div class="br-subview">' +
+        '<div class="br-svh"><b>Temper · Pick a category</b><span>' + (CUBE.TEMPER_MAX - CUBE.tempersUsed(it)) + " of " + CUBE.TEMPER_MAX + " left</span></div>" +
+        '<div class="br-cats">' + catBtns + "</div>" +
+        '<div class="br-crow"><button type="button" class="br-peek" data-act="br-rolls" data-mode="temper" data-c="' + this.craftCat + '" data-back="temper">◉ See ' + CUBE.CUBE_CAT_NAME[this.craftCat] + " possible rolls · " + ch[this.craftCat].length + " can roll</button></div>" +
+        (tq.ok ? this.brCostPills(tq.cost) : '<div class="br-why bad">' + esc(tq.why ?? "") + "</div>") +
+        '<div class="br-svfoot">' +
+        '<button class="gbtn dim" data-act="br-work">Back</button>' +
+        '<button class="gbtn hot" data-act="br-do-temper"' + (tq.ok ? "" : " disabled") + ">Temper · " + CUBE.CUBE_CAT_NAME[this.craftCat] + "<small>" + CUBE.costText(tq.cost) + "</small></button>" +
+        "</div></div>";
+    } else if (this.craftView === "enchant") {
+      const lines = CUBE.cubeLines(it);
+      const list = lines
+        .map((ln) => {
+          const why = CUBE.enchantLineBlock(it, ln, g.player.cls);
+          const on = !why && this.craftLine === ln.id ? " on" : "";
+          const txt = ln.mods.map((m) => esc(modText(m, res))).join(" / ");
+          return (
+            '<button type="button" class="br-lbtn' + on + '" data-act="br-line" data-id="' + esc(ln.id ?? "") + '"' + (why ? " disabled" : "") + ">" +
+            this.brCatChip(ln.cat) + "<span>" + txt + "</span>" +
+            (why ? "<small>" + esc(why) + "</small>" : ln.locked ? "<small>locked row</small>" : "<small>tap to pick</small>") +
+            "</button>"
+          );
         })
         .join("");
-      return '<div class="kfcol cube-b">' + this.kitHead("Pick an item", "◇") + '<div class="kfbody cpicklist">' + (rows || '<div class="cnote">Nothing here can go in the Cube yet. Wear or carry a normal, magic or rare item.</div>') + "</div></div>";
-    }
-    const msg = this.cubeMsg ? '<div class="cmsg">' + this.cubeMsg + "</div>" : "";
-    const pd = it.cube?.pend;
-    if (pd) {
-      const old = pd.oldMods.map((m) => this.cubeModText(m)).join(", ");
-      const nu = pd.nuMods.map((m) => this.cubeModText(m)).join(", ");
-      const cat = CUBE_CAT_OF[pd.nu] ?? null;
-      return '<div class="kfcol cube-b">' + this.kitHead("Enchant · keep or revert", "✦") + '<div class="kfbody cact">' +
-        '<div class="ckr"><small>Was</small><div class="cln">' + this.cubeChip(cat) + "<span>" + old + "</span></div></div>" +
-        '<div class="ckr new"><small>New</small><div class="cln enc">' + this.cubeChip(cat) + "<span>" + nu + "</span></div></div>" +
-        '<div class="cnote">The cost is spent either way. ' + (CUBE.ENCHANT_MAX - CUBE.enchantsUsed(it)) + " enchant" + (CUBE.ENCHANT_MAX - CUBE.enchantsUsed(it) === 1 ? "" : "s") + " left on this item, only on this line.</div>" +
-        '<div class="cbrow"><button class="gbtn hot" data-act="cube-keep">Keep new</button><button class="gbtn" data-act="cube-revert">Revert</button></div></div></div>';
-    }
-    if (this.cubeView === "temper") {
-      const ch = CUBE.temperChoices(it, g.player.cls);
-      const q = g.temperQuote(it, this.cubeCat);
-      const cats = CUBE.CUBE_CATS.map((c) => {
-        const ids = ch[c];
-        const names = [...new Set(ids.map((id) => CUBE_STAT_NAME[id] ?? id))].join(", ");
-        const dis = !ids.length;
-        return '<button class="gbtn ccat' + (this.cubeCat === c ? " sel" : "") + (dis ? " dim" : "") + '" data-act="cube-cat" data-c="' + c + '"' + (dis ? " disabled" : "") + ">" + this.cubeChip(c) + '<span class="cct">' + CUBE.CUBE_CAT_NAME[c] + "<small>" + esc(names || "nothing can roll here") + '</small></span><span class="cn">' + ids.length + "<br/>can roll</span></button>";
-      }).join("");
-      const n = this.cubeCat ? ch[this.cubeCat].length : 0;
-      const help = this.cubeCat
-        ? (n === 1 ? "A sure pick" : "One of the " + n + " is picked at random") + ", with a random roll for its tier. " + this.cubeCostHtml(q.cost) + ". No undo."
-        : "Pick a category. The Cube picks the line inside it. " + this.cubeCostHtml(q.cost) + ".";
-      return '<div class="kfcol cube-b">' + this.kitHead("Temper · pick a category", "⚒") + '<div class="kfbody cact">' + cats + '<div class="cnote">' + help + "</div>" + (q.ok || !this.cubeCat ? "" : '<div class="cwhy">' + esc(q.why ?? "") + "</div>") + msg +
-        '<div class="cbrow"><button class="gbtn hot" data-act="cube-temper"' + (q.ok && this.cubeCat ? "" : " disabled") + ">Temper" + (this.cubeCat ? " · " + CUBE.CUBE_CAT_NAME[this.cubeCat] : "") + '</button><button class="gbtn" data-act="cube-view" data-v="main">Back</button></div></div></div>';
-    }
-    if (this.cubeView === "enchant") {
-      const lock = it.cube?.lock;
-      const lines = CUBE.cubeLines(it).filter((ln) => ln.kind !== "tempered");
-      const rows = lines.map((ln) => {
-        const why = CUBE.enchantLineBlock(it, ln, g.player.cls);
-        return '<button class="gbtn cline' + (this.cubeLine === ln.id ? " sel" : "") + (why ? " dim" : "") + '" data-act="cube-line" data-id="' + (ln.id ?? "") + '"' + (why ? " disabled" : "") + '><span class="cln">' + this.cubeChip(ln.cat) + "<span>" + ln.mods.map((m) => this.cubeModText(m)).join(", ") + "</span>" + (ln.locked ? "<small>🔒</small>" : "") + "</span>" + (why ? "<small>" + esc(why) + "</small>" : "") + "</button>";
-      }).join("");
-      const q = g.enchantQuote(it, this.cubeLine);
-      const help = (lock ? "Only the locked line can be enchanted again." : "Any line can roll any affix that fits. The first enchant locks that line: later enchants only reroll it.") + " " + this.cubeCostHtml(q.cost) + ".";
-      return '<div class="kfcol cube-b">' + this.kitHead("Enchant · pick a line", "✦", CUBE.ENCHANT_MAX - CUBE.enchantsUsed(it) + " left") + '<div class="kfbody cact">' + (rows || '<div class="cnote">No plain lines to enchant.</div>') + '<div class="cnote">' + help + "</div>" + (q.ok || !this.cubeLine ? "" : '<div class="cwhy">' + esc(q.why ?? "") + "</div>") + msg +
-        '<div class="cbrow"><button class="gbtn hot" data-act="cube-enchant"' + (q.ok && this.cubeLine ? "" : " disabled") + '>Enchant</button><button class="gbtn" data-act="cube-view" data-v="main">Back</button></div></div></div>';
-    }
-    if (this.cubeView === "mw") {
-      const q = g.mwQuote(it);
+      const eq = g.enchantQuote(it, this.craftLine);
+      body =
+        '<div class="br-subview">' +
+        '<div class="br-svh"><b>Enchant · Pick a line to reroll</b><span>' + (CUBE.ENCHANT_MAX - CUBE.enchantsUsed(it)) + " of " + CUBE.ENCHANT_MAX + " left</span></div>" +
+        '<div class="br-llist">' + (list || '<div class="br-note">No plain lines on this item yet.</div>') + "</div>" +
+        '<div class="br-crow"><button type="button" class="br-peek" data-act="br-rolls" data-mode="enchant" data-back="enchant">◉ See possible rolls · all categories</button></div>' +
+        (!this.craftLine ? '<div class="br-svnote">Pick a line above. It can roll any affix that fits this item across all categories, then you keep or revert.</div>' : eq.ok ? this.brCostPills(eq.cost) : '<div class="br-why bad">' + esc(eq.why ?? "") + "</div>") +
+        '<div class="br-svfoot">' +
+        '<button class="gbtn dim" data-act="br-work">Back</button>' +
+        '<button class="gbtn hot" data-act="br-do-enchant"' + (this.craftLine && eq.ok ? "" : " disabled") + ">Enchant line<small>" + CUBE.costText(eq.cost) + "</small></button>" +
+        "</div></div>";
+    } else {
+      // mw
       const rk = CUBE.mwRank(it);
-      const prev = (it.mods ?? []).filter(CUBE.mwBoosts).slice(0, 6).map((m) => {
-        const b = m.b ?? m.v;
-        const nx = rk < CUBE.MW_MAX ? CUBE.mwValue(b, rk + 1) : m.v;
-        return '<div class="cmwr"><span>' + this.cubeModText(m) + "</span>" + (nx !== m.v ? "<b>→ " + nx + "</b>" : "") + "</div>";
-      }).join("");
-      return '<div class="kfcol cube-b">' + this.kitHead("Masterwork · rank " + rk + "/" + CUBE.MW_MAX, "★") + '<div class="kfbody cact">' +
-        '<div class="cnote">Every number on this item\'s lines rises ' + CUBE.MW_PCT + "% of its base per rank (at least +1). " + (rk < CUBE.MW_MAX ? "Chance: <b>" + Math.round(q.chance * 100) + "%</b>. A miss spends the materials and keeps the rank. " + this.cubeCostHtml(q.cost) + "." : "") + "</div>" +
-        '<div class="cmwlist">' + prev + "</div>" + (q.ok ? "" : '<div class="cwhy">' + esc(q.why ?? "") + "</div>") + msg +
-        '<div class="cbrow"><button class="gbtn hot" data-act="cube-mw"' + (q.ok ? "" : " disabled") + ">Masterwork · " + Math.round(q.chance * 100) + '%</button><button class="gbtn" data-act="cube-view" data-v="main">Back</button></div></div></div>';
+      const mq = g.mwQuote(it);
+      const next = rk + 1;
+      const preview = (it.mods ?? [])
+        .map((m) => {
+          const cur = esc(modText(m, res));
+          if (!CUBE.mwBoosts(m) || rk >= CUBE.MW_MAX) return '<div class="br-mwr"><span>' + cur + "</span><b>unchanged</b></div>";
+          const nv = CUBE.mwValue(m.b ?? m.v, next);
+          return '<div class="br-mwr"><span>' + cur + "</span><b>→ " + nv + "</b></div>";
+        })
+        .join("");
+      body =
+        '<div class="br-subview">' +
+        '<div class="br-svh"><b>Masterwork · Rank ' + rk + " → " + Math.min(CUBE.MW_MAX, next) + "</b><span>" + Math.round(mq.chance * 100) + "% success chance</span></div>" +
+        '<div class="br-mwlist">' + (preview || '<div class="br-note">No lines to raise yet.</div>') + "</div>" +
+        (mq.ok ? this.brCostPills(mq.cost) : '<div class="br-why bad">' + esc(mq.why ?? "") + "</div>") +
+        '<div class="br-svfoot">' +
+        '<button class="gbtn dim" data-act="br-work">Back</button>' +
+        '<button class="gbtn hot" data-act="br-do-mw"' + (mq.ok ? "" : " disabled") + ">Masterwork to Rank " + Math.min(CUBE.MW_MAX, next) + "<small>" + CUBE.costText(mq.cost) + "</small></button>" +
+        "</div></div>";
     }
-    const tq = g.temperQuote(it, null);
-    const eq = g.enchantQuote(it, null);
-    const mq = g.mwQuote(it);
-    const tl = CUBE.TEMPER_MAX - CUBE.tempersUsed(it);
-    const el = CUBE.ENCHANT_MAX - CUBE.enchantsUsed(it);
-    const rk = CUBE.mwRank(it);
-    const btn = (act: string, v: string, title: string, right: string, body: string, ok: boolean, hot: boolean) =>
-      '<button class="gbtn cbig' + (hot ? " hot" : "") + (ok ? "" : " dim") + '" data-act="' + act + '" data-v="' + v + '"><b>' + title + "<i>" + right + "</i></b><small>" + body + "</small></button>";
-    return '<div class="kfcol cube-b">' + this.kitHead("Work the item", "⚒") + '<div class="kfbody cact">' +
-      btn("cube-view", "temper", "Temper", tl + " LEFT", "Add a line from a category you pick. " + (tl ? this.cubeCostHtml(tq.cost) : "Both tempers used."), tl > 0, tq.ok) +
-      btn("cube-view", "enchant", "Enchant", el + " LEFT", "Reroll any line you pick into any affix that fits the item, keep or revert, and that line locks. " + (el ? this.cubeCostHtml(eq.cost) : "All enchants used."), el > 0, false) +
-      btn("cube-view", "mw", "Masterwork", "RANK " + rk + "/" + CUBE.MW_MAX, "+" + CUBE.MW_PCT + "% to every number per rank. Ranks 3-5 can fail. " + (rk < CUBE.MW_MAX ? this.cubeCostHtml(mq.cost) : "Top rank."), rk < CUBE.MW_MAX, false) +
-      msg + '<div class="cnote cfoot">Brann still adds plain affixes up to 4. Tempered lines sit on top of the 4.</div></div></div>';
+
+    const right = '<div class="kfcol br-work-r">' + this.kitHead("Craft & modify", "⚒", this.brMatsStrip()) + '<div class="kfbody br-wrbody">' + body + "</div></div>";
+    return this.brWorkLeft(it, false) + right;
   }
-  private cubeStores(): string {
+
+  /** Screen 3: Live Possible Rolls */
+  private brRollsHtml(it: Item): string {
     const g = this.game();
-    const gem = { c: "cin", s: "sgl", p: "pyr" } as const;
-    const from = { c: "everything drops them", s: "elites, champions, bosses", p: "tower floor bosses, Act V bosses" } as const;
-    const rows = CUBE.MAT_KEYS.map((k) => '<div class="cmat"><i class="cgem ' + gem[k] + '"></i><div class="cmt">' + CUBE.MAT_NAME[k] + "<small>" + from[k] + '</small></div><div class="cmc">' + g.mats[k].toLocaleString() + (g.matsRun[k] ? "<small>+" + g.matsRun[k] + " last run</small>" : "") + "</div></div>").join("");
-    return '<div class="cube-c"><div class="kfcol cstore">' + this.kitHead("Cube stores", "◆", "all heroes") + '<div class="kfbody">' + rows + '</div></div>' +
-      '<div class="kfcol crec">' + this.kitHead("Recipes", "◇", '<span class="ctag">NEXT UPDATE</span>') + '<div class="kfbody"><div class="gbtn dim cbig"><b>Salvage an item</b><small>Cinder + a chance of Soulglass</small></div><div class="gbtn dim cbig"><b>Refine<i>15 → 1</i></b><small>15 Cinder Shards → 1 Soulglass</small></div></div></div></div>';
-  }
-  private cubeHtml(): string {
-    const it = this.cubeItem();
-    if (!it && this.cubeView !== "pick") this.cubeView = "pick";
-    return this.cubeCard(it) + this.cubeWork(it) + this.cubeStores();
-  }
-  /** v1.71: the Cube screen's buttons; returns true when the act was a Cube act */
-  private cubeAct(act: string, el: HTMLElement): boolean {
-    const g = this.game();
-    const it = this.cubeItem();
     const res = g.hasResourceBar() ? g.resourceName() : undefined;
-    const rows = (mods: Mod[] | undefined) => (mods ?? []).map((m) => esc(modText(m, res))).join(", ");
-    switch (act) {
-      case "cube-pick":
-        this.cubeView = "pick";
-        this.cubeMsg = "";
-        return true;
-      case "cube-item":
-        this.cubeAt = el.dataset.slot ? { slot: el.dataset.slot as EquipSlot } : { uid: Number(el.dataset.uid) };
-        this.cubeView = "main";
-        this.cubeCat = null;
-        this.cubeLine = null;
-        this.cubeMsg = "";
-        return true;
-      case "cube-view":
-        this.cubeView = (el.dataset.v as typeof this.cubeView) ?? "main";
-        this.cubeCat = null;
-        this.cubeLine = null;
-        this.cubeMsg = "";
-        return true;
-      case "cube-cat":
-        this.cubeCat = el.dataset.c as CubeCat;
-        this.cubeMsg = "";
-        return true;
-      case "cube-line":
-        this.cubeLine = el.dataset.id || null;
-        this.cubeMsg = "";
-        return true;
-      case "cube-temper": {
-        if (!it || !this.cubeAt || !this.cubeCat) return true;
-        const r = g.cubeTemper(this.cubeAt, this.cubeCat);
-        if (r.err) this.toast(r.err);
-        else {
-          this.cubeView = "main";
-          this.cubeMsg = "⚒ Tempered: <b>" + rows(r.mods) + "</b>";
-        }
-        return true;
-      }
-      case "cube-enchant": {
-        if (!it || !this.cubeAt || !this.cubeLine) return true;
-        const r = g.cubeEnchant(this.cubeAt, this.cubeLine);
-        if (r.err) this.toast(r.err);
-        this.cubeMsg = "";
-        return true;
-      }
-      case "cube-keep":
-      case "cube-revert": {
-        if (!this.cubeAt) return true;
-        const pd = it?.cube?.pend;
-        const err = g.cubeResolve(this.cubeAt, act === "cube-keep");
-        if (err) this.toast(err);
-        else {
-          this.cubeView = "main";
-          this.cubeLine = null;
-          this.cubeMsg = act === "cube-keep" ? "✦ Kept: <b>" + rows(pd?.nuMods) + "</b>" : "✦ Reverted to: <b>" + rows(pd?.oldMods) + "</b>";
-        }
-        return true;
-      }
-      case "cube-mw": {
-        if (!it || !this.cubeAt) return true;
-        const r = g.cubeMasterwork(this.cubeAt);
-        if (r.err) this.toast(r.err);
-        else this.cubeMsg = r.up ? "★ Masterwork rank " + CUBE.mwRank(it) + "! Every number rose." : "✗ The Masterwork failed. Materials spent, rank kept at " + CUBE.mwRank(it) + ".";
-        return true;
-      }
+    const mode = this.craftRollsMode;
+    const tabs: [CUBE.RollMode, string][] = [
+      ["temper", "Temper · adds a line"],
+      ["enchant", "Enchant · rerolls a line"],
+      ["add", "Add Affix · Brann"],
+    ];
+    const modeTabs =
+      '<div class="br-rtabs">' +
+      tabs.map(([m, lbl]) => '<button type="button" class="br-rtab' + (mode === m ? " on" : "") + '" data-act="br-rolls-mode" data-mode="' + m + '">' + lbl + "</button>").join("") +
+      "</div>";
+
+    let catRow = "";
+    if (mode === "temper") {
+      const ch = CUBE.temperChoices(it, g.player.cls);
+      catRow =
+        '<div class="br-cats">' +
+        CUBE.CUBE_CATS.map((c) => '<button type="button" class="br-cb' + (this.craftCat === c ? " on" : "") + '" data-act="br-cat" data-c="' + c + '">' + this.brCatChip(c) + CUBE.CUBE_CAT_NAME[c] + "<small>" + ch[c].length + " can roll</small></button>").join("") +
+        "</div>";
     }
-    return false;
+
+    const rOpts = CUBE.possibleRolls(it, mode, {
+      cat: mode === "temper" ? this.craftCat : undefined,
+      cls: g.player.cls,
+      res,
+      replaceId: mode === "enchant" && this.craftLine ? this.craftLine : undefined,
+    });
+
+    const canRows =
+      rOpts.can
+        .map((o) => '<div class="br-rw">' + this.brCatChip(o.cat) + '<span class="br-rlbl">' + esc(o.label) + '</span><span class="br-rg">' + esc(o.range) + "</span></div>")
+        .join("") || '<div class="br-rw empty"><span>Nothing left can roll here.</span></div>';
+
+    const wontRows =
+      rOpts.wont
+        .map((o) => '<div class="br-rw had">' + this.brCatChip(o.cat) + '<span class="br-rlbl">' + esc(o.label) + '</span><span class="br-hadt">' + esc(o.why ?? "already on item") + "</span></div>")
+        .join("") || '<div class="br-rw empty"><span>None covered yet.</span></div>';
+
+    const canHead = (mode === "temper" ? this.brCatChip(this.craftCat) : "") + "<b>Can roll · " + rOpts.can.length + '</b><span class="br-lh-r">' + (mode === "add" ? "tier-weighted" : "equal chance") + "</span>";
+    const wontHead = "<b>Won't roll · " + rOpts.wont.length + '</b><span class="br-lh-r">already covered</span>';
+
+    // Direct action CTA in footer
+    let cta: string;
+    if (mode === "temper") {
+      const tq = g.temperQuote(it, this.craftCat);
+      cta = '<button class="gbtn hot br-rcta" data-act="br-do-temper"' + (tq.ok ? "" : " disabled") + ">Temper · " + CUBE.CUBE_CAT_NAME[this.craftCat] + "<small>" + CUBE.costText(tq.cost) + "</small></button>";
+    } else if (mode === "enchant") {
+      const eq = g.enchantQuote(it, this.craftLine);
+      if (this.craftLine && eq.ok) {
+        cta = '<button class="gbtn hot br-rcta" data-act="br-do-enchant">Enchant line<small>' + CUBE.costText(eq.cost) + "</small></button>";
+      } else {
+        cta = '<button class="gbtn hot br-rcta" data-act="br-sub" data-v="enchant"' + (CUBE.enchantBlock(it) ? " disabled" : "") + ">Pick a line to Enchant →<small>" + CUBE.costText(eq.cost) + "</small></button>";
+      }
+    } else {
+      const aq = g.craftQuote(it);
+      cta = '<button class="gbtn hot br-rcta" data-act="br-do-add"' + (aq.ok ? "" : " disabled") + ">Add Affix<small>" + aq.cost.toLocaleString() + " gold</small></button>";
+    }
+
+    const right =
+      '<div class="kfcol br-work-r">' +
+      this.kitHead("Possible rolls", "", this.brMatsStrip()) +
+      '<div class="kfbody br-rbody">' +
+      modeTabs +
+      catRow +
+      '<div class="br-rlist"><div class="br-rgroups">' +
+      '<div class="br-rgrp"><div class="br-rlh">' + canHead + "</div>" + canRows + "</div>" +
+      '<div class="br-rgrp muted"><div class="br-rlh">' + wontHead + "</div>" + wontRows + "</div>" +
+      "</div></div>" +
+      '<div class="br-rfoot">' +
+      '<div class="br-rsame"><b>Enchant</b> and <b>Add Affix</b> use this same live list. Enchant shows every category together; Add Affix leaves out Temper-only lines.</div>' +
+      '<button class="gbtn dim br-rback" data-act="br-rolls-back">Back</button>' +
+      cta +
+      "</div></div></div>";
+
+    return this.brWorkLeft(it, true) + right;
   }
 
   private craftHtml(): string {
-    const p = this.game().player;
-    const head = this.kitHead("Brann the Runesmith", "🔨", `${this.setTabs()}<span class="gold">${p.gold.toLocaleString()} gold${p.stashGold ? ` <small>(+${p.stashGold.toLocaleString()} in stash)</small>` : ""}</span>`);
-    const intro = gFrame("How Brann works", `<div class="gu-help"><b>Tap a piece of gear</b> to have Brann add one random affix for gold.<br/>normal → magic (1) → magic (2) → rare (3) → rare (4); ${MAX_AFFIXES} is the most an item can hold. Worn gear and your backpack are both here; weapon set II is under I | II.</div>`, { icon: "🔨", cls: "kitside" });
-    return `<div class="kititems kcol"><div class="kitspan">${head}</div><div class="kitrow">${this.dollHtml()}<div class="bagwrap"><div class="dnd">${this.bagGrid()}</div></div></div></div>
-      <div class="idetail craftintro">${intro}</div>`;
+    const it = this.brItem();
+    if (!it || CUBE.cubeBlock(it)) this.craftView = "pick";
+    if (this.craftView === "pick") return this.brPickHtml();
+    if (this.craftView === "rolls") return this.brRollsHtml(it!);
+    return this.brWorkshopHtml(it!);
   }
-  private craftOverlayHtml(): string {
-    if (!this.craftAt) return "";
+
+  private craftAct(act: string, el: HTMLElement) {
     const g = this.game();
-    const p = g.player;
-    const it = g.craftItem(this.craftAt);
-    if (!it) return "";
-    const qt = g.craftQuote(it);
-    const funds = g.respecFunds();
-    const where = p.stashGold ? `carried gold first, then stash gold; you have ${funds.toLocaleString()}` : `you carry ${p.gold.toLocaleString()}`;
-    const done = this.craftNew && this.craftNew.uid === it.uid ? this.craftNew : null;
-    const q = qualityOf(it);
-    const card = `<div class="ccard selc"><div class="iname q-${q}">${esc(itemName(it))}</div>
-      ${q === "rare" ? `<div class="iname q-rare sub">${esc(BASE_BY_ID[it.baseId].name)}</div>` : ""}
-      <div class="itype">${QUALITY_LABEL[q]} · Item level ${ilvlOf(it)} · <b>${qt.count}/${MAX_AFFIXES} affixes</b></div>
-      <div class="clines">${this.itemLines(it)}</div></div>`;
-    let side: string;
-    if (done) {
-      side = `<div class="rsp-t">✓ Brann added</div>
-        <div class="cnew">${done.rows.map(esc).join("<br/>")}</div>
-        <div class="rsp-c">It cost <b class="gold">${done.cost.toLocaleString()} gold</b>. It is now <span class="q-${q}">${QUALITY_LABEL[q]}</span> with ${qt.count}/${MAX_AFFIXES} affixes.</div>
-        ${qt.ok ? `<div class="rsp-c">Another affix: <b class="gold">${qt.cost.toLocaleString()} gold</b> → <span class="q-${qt.to}">${QUALITY_LABEL[qt.to]}</span> (${qt.count + 1}).</div>` : `<div class="rsp-why bad craftwhy">${esc(qt.why ?? "")}</div>`}
-        <div class="ibtns">${qt.ok ? `<button class="gbtn" data-act="craft-again">Add another · ${qt.cost.toLocaleString()} gold</button>` : ""}<button class="gbtn dim" data-act="craft-done">Done</button></div>`;
-    } else {
-      side = `<div class="rsp-t">Add one random affix?</div>
-        ${qt.count >= MAX_AFFIXES ? "" : `<div class="cstep">${QUALITY_LABEL[qt.from]} (${qt.count}) → <span class="q-${qt.to}">${QUALITY_LABEL[qt.to]} (${qt.count + 1})</span></div>
-        <div class="rsp-c">Costs <b class="gold">${qt.cost.toLocaleString()} gold</b> (${where}). The affix is random (for this item type and level, never a stat it already has).</div>`}
-        ${qt.ok ? "" : `<div class="rsp-why bad craftwhy">${esc(qt.why ?? "")}</div>`}
-        <div class="ibtns"><button class="gbtn" data-act="craft-yes" ${qt.ok ? "" : "disabled"}>${qt.ok ? `Confirm · ${qt.cost.toLocaleString()} gold` : "Can't craft this"}</button><button class="gbtn dim" data-act="craft-no">Cancel</button></div>`;
+    const it = this.brItem();
+    const res = g.hasResourceBar() ? g.resourceName() : undefined;
+    const rows = (mods: Mod[] | undefined) => (mods ?? []).map((m) => esc(modText(m, res))).join(", ");
+    switch (act) {
+      case "br-open":
+        if (it && !CUBE.cubeBlock(it)) {
+          this.craftView = "workshop";
+          this.craftMsg = "";
+        }
+        return;
+      case "br-pick":
+        this.craftView = "pick";
+        this.craftMsg = "";
+        return;
+      case "br-work":
+        this.craftView = "workshop";
+        return;
+      case "br-rolls-back":
+        this.craftView = this.craftRollsBack;
+        return;
+      case "br-sub": {
+        if (!it) return;
+        const v = (el.dataset.v as typeof this.craftView) ?? "workshop";
+        this.craftView = v;
+        this.craftMsg = "";
+        if (v === "temper") {
+          if (el.dataset.c) this.craftCat = el.dataset.c as CubeCat;
+          else {
+            const ch = CUBE.temperChoices(it, g.player.cls);
+            this.craftCat = CUBE.CUBE_CATS.find((c) => ch[c].length > 0) ?? "off";
+          }
+        } else if (v === "enchant") {
+          const lines = CUBE.cubeLines(it);
+          const open = lines.filter((l) => !CUBE.enchantLineBlock(it, l, g.player.cls));
+          this.craftLine = it.cube?.lock && open.some((l) => l.id === it.cube?.lock) ? it.cube.lock : open.length === 1 ? open[0].id : null;
+        }
+        return;
+      }
+      case "br-rolls": {
+        if (!it) return;
+        this.craftRollsMode = (el.dataset.mode as CUBE.RollMode) ?? "temper";
+        this.craftRollsBack = (el.dataset.back as typeof this.craftRollsBack) ?? "workshop";
+        if (el.dataset.c) this.craftCat = el.dataset.c as CubeCat;
+        else if (this.craftRollsMode === "temper") {
+          const ch = CUBE.temperChoices(it, g.player.cls);
+          if (!ch[this.craftCat]?.length) this.craftCat = CUBE.CUBE_CATS.find((c) => ch[c].length > 0) ?? "off";
+        }
+        this.craftView = "rolls";
+        return;
+      }
+      case "br-rolls-mode":
+        this.craftRollsMode = (el.dataset.mode as CUBE.RollMode) ?? "temper";
+        return;
+      case "br-cat":
+        this.craftCat = (el.dataset.c as CubeCat) ?? "off";
+        return;
+      case "br-line":
+        this.craftLine = el.dataset.id || null;
+        return;
+      case "br-do-add": {
+        if (!this.craftAt) return;
+        const err = g.craft(this.craftAt);
+        if (err) this.toast(err);
+        else {
+          this.craftMsg = "✓ Added: <b>" + rows(g.lastCraft?.added) + "</b>";
+          this.craftView = "workshop";
+        }
+        return;
+      }
+      case "br-do-temper": {
+        if (!this.craftAt) return;
+        const r = g.cubeTemper(this.craftAt, this.craftCat);
+        if (r.err) this.toast(r.err);
+        else {
+          this.craftMsg = "⚒ Tempered: <b>" + rows(r.mods) + "</b>";
+          this.craftView = "workshop";
+        }
+        return;
+      }
+      case "br-do-enchant": {
+        if (!this.craftAt || !this.craftLine) return;
+        const r = g.cubeEnchant(this.craftAt, this.craftLine);
+        if (r.err) this.toast(r.err);
+        else {
+          this.craftMsg = "";
+          this.craftView = "workshop";
+        }
+        return;
+      }
+      case "br-keep":
+      case "br-revert": {
+        if (!this.craftAt) return;
+        const pd = it?.cube?.pend;
+        const err = g.cubeResolve(this.craftAt, act === "br-keep");
+        if (err) this.toast(err);
+        else {
+          this.craftLine = null;
+          this.craftView = "workshop";
+          this.craftMsg = act === "br-keep" ? "✦ Kept: <b>" + rows(pd?.nuMods) + "</b>" : "✦ Reverted to: <b>" + rows(pd?.oldMods) + "</b>";
+        }
+        return;
+      }
+      case "br-do-mw": {
+        if (!this.craftAt || !it) return;
+        const r = g.cubeMasterwork(this.craftAt);
+        if (r.err) this.toast(r.err);
+        else {
+          this.craftMsg = r.up ? "★ Masterwork rank " + CUBE.mwRank(it) + "! Every number rose." : "✗ Masterwork failed. Materials spent, rank kept at " + CUBE.mwRank(it) + ".";
+          if (CUBE.mwRank(it) >= CUBE.MW_MAX) this.craftView = "workshop";
+        }
+        return;
+      }
     }
-    return `<div class="rsp-back"><div class="rsp craftov" role="dialog" aria-label="Craft">${card}<div class="cside">${side}</div></div></div>`;
   }
 
   /** v1.48: apply a respec immediately, with no confirm pop-up. Respecs stay free while RESPEC_FREE. */
@@ -1797,8 +2034,9 @@ export class Ui {
   private itemBox(it: Item, src: Src, x: number, y: number, C: number, extra = "") {
     const b = BASE_BY_ID[it.baseId];
     const sel = this.sel && this.sel.src === src && this.sel.uid === it.uid;
+    const pick = this.openTab === "craft" && src === "bag" && this.craftAt?.uid === it.uid;
     const bad = src !== "vendor" && !b.potion && !this.game().meetsReq(it);
-    return `<div class="gi q-${qualityOf(it)} ${sel ? "sel" : ""} ${bad ? "bad" : ""}" data-src="${src}" data-uid="${it.uid}" data-q="${qualityOf(it)}" style="left:${x * C}px;top:${y * C}px;width:${b.w * C}px;height:${b.h * C}px" ${extra}>
+    return `<div class="gi q-${qualityOf(it)} ${sel ? "sel" : ""} ${pick ? "pick" : ""} ${bad ? "bad" : ""}" data-src="${src}" data-uid="${it.uid}" data-q="${qualityOf(it)}" style="left:${x * C}px;top:${y * C}px;width:${b.w * C}px;height:${b.h * C}px" ${extra}>
       <img src="${itemIconUrl(it)}" alt="${esc(b.name)}" draggable="false"/>${b.thrown || b.ammo ? `<span class="qty ${(it.qty ?? 0) === 0 ? "out" : ""}">${it.qty ?? 0}</span>` : b.potion && potQty(it) > 1 ? `<span class="qty pq">${potQty(it)}</span>` : ""}</div>`;
   }
 
@@ -1819,6 +2057,7 @@ export class Ui {
         const it = p.equip[s];
         const blocked = s === "off" && offBlocked(p.equip.main, null) && !isBow(p.equip.main);
         const sel = this.sel?.src === "eq" && this.sel.slot === s;
+        const pick = this.openTab === "craft" && this.craftAt?.slot === s && !!it;
         let inner = `<em>${EQUIP_LABEL[s]}</em>`;
         if (it) {
           const b = BASE_BY_ID[it.baseId];
@@ -1828,7 +2067,7 @@ export class Ui {
           const b = BASE_BY_ID[p.equip.main.baseId];
           inner = `<img class="ghost2h" src="${itemIconUrl(p.equip.main)}" alt="" draggable="false" style="width:${b.w * U * 0.9}px;height:${b.h * U * 0.9}px"/><em>2-handed</em>`;
         }
-        return `<div class="slot ${it ? "full" : ""} ${sel ? "sel" : ""} ${blocked ? "blocked" : ""}" data-slot="${s}" style="left:${x * U}px;top:${y * U}px;width:${w * U}px;height:${h * U}px">${inner}</div>`;
+        return `<div class="slot ${it ? "full" : ""} ${sel ? "sel" : ""} ${pick ? "pick" : ""} ${blocked ? "blocked" : ""}" data-slot="${s}" style="left:${x * U}px;top:${y * U}px;width:${w * U}px;height:${h * U}px">${inner}</div>`;
       })
       .join("");
     return `<div class="doll dnd" style="width:${DOLL_W * U}px;height:${DOLL_H * U}px">${slots}</div>`;

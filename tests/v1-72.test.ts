@@ -52,14 +52,15 @@ function rolledCats(it: Item, id: string, n = 400) {
 }
 
 describe("v1.72 release", () => {
-  it("version 1.72, plain patch note, cache v109, save version unchanged (8)", () => {
-    expect(GAME_VERSION).toBe("1.72");
-    expect(PATCH_NOTES[0].version).toBe("1.72");
-    expect(PATCH_NOTES[0].date).toBe("2026-12-18");
-    const t = PATCH_NOTES[0].notes.join(" ");
+  it("v1.72 patch note stays in history and save version unchanged (8)", () => {
+    const p72 = PATCH_NOTES.find((p) => p.version === "1.72");
+    expect(p72).toBeTruthy();
+    expect(p72!.date).toBe("2026-12-18");
+    const t = p72!.notes.join(" ");
     expect(t).toMatch(/any affix that fits the item/);
     expect(t).toMatch(/locks/);
-    expect(swSrc).toMatch(/ember-crypt-shell-v109/);
+    expect(Number(GAME_VERSION)).toBeGreaterThanOrEqual(1.72);
+    expect(swSrc).toMatch(/ember-crypt-shell-v1\d\d/);
     expect(SAVE_VERSION).toBe(8);
   });
 });

@@ -52,8 +52,6 @@ export interface Level {
   stash: { x: number; y: number } | null;
   /** v1.4: Brann the Runesmith, the crafter (town only) */
   crafter?: { x: number; y: number } | null;
-  /** v1.71: the Horadric Cube (town only), a solid tile drawn like an NPC */
-  cube?: { x: number; y: number } | null;
   spawn: { x: number; y: number };
   /** 1 = floor, 0 = solid */
   tiles: Uint8Array;
@@ -68,9 +66,6 @@ export interface Level {
   decals: Decal[];
   torches: Torch[];
 }
-
-/** v1.71: the Horadric Cube's tile in Ember Camp (east of the stash chest at 14,17; the spawn is 19.5,17.5) */
-export const CUBE_AT = { x: 17, y: 16 };
 
 export function idx(x: number, y: number) {
   return y * MAP_W + x;
@@ -627,8 +622,6 @@ export function generateTown(): Level {
     place("tree", x, y);
     n++;
   }
-  // v1.71: the Horadric Cube, on the dirt path just east of the stash chest (after the trees, so the town's rng is unchanged)
-  solid(CUBE_AT.x, CUBE_AT.y);
   return {
     kind: "town",
     w: MAP_W,
@@ -648,7 +641,6 @@ export function generateTown(): Level {
     stash: { x: 14.5, y: 17.5 },
     // v1.4: northwest of the campfire, on open grass between the tent and the paths (blocks nothing)
     crafter: { x: 10.5, y: 8.5 },
-    cube: { x: CUBE_AT.x + 0.5, y: CUBE_AT.y + 0.5 },
     spawn: { x: 19.5, y: 17.5 },
   };
 }

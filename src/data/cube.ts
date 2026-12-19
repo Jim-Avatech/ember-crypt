@@ -8,7 +8,7 @@
  *  - Masterwork: every number on the item's lines rises 4% per rank (at least +1). 5 ranks; ranks 3-5 can fail.
  * Every action has a cost and a random roll, so you steer an item but never finish it on demand. All rolls go through pool().
  */
-import { AFFIX_BY_ID, CUBE_CATS, type CubeCat, affixDef, catHasAffixes, catOf, cubeAnyChoices, cubeAnyRoll, cubeChoices, cubeRoll, magicName, rareName, statsOf, tierNameOn } from "./affixes";
+import { AFFIX_BY_ID, CUBE_CATS, type AffixDef, type CubeCat, type RollMode, affixDef, catHasAffixes, catOf, cubeAnyChoices, cubeAnyRoll, cubeChoices, cubeRoll, magicName, rareName, rollPoolEntries, statsOf, tierNameOn } from "./affixes";
 import { BASE_BY_ID, type Item, type ItemCube, type Mod, type StatKey } from "./items";
 
 type Rng = () => number;
@@ -144,9 +144,9 @@ function state(it: Item): ItemCube {
 /** can the Cube work on this item at all? (null = yes) */
 export function cubeBlock(it: Item): string | null {
   const b = BASE_BY_ID[it.baseId];
-  if (!b || b.potion) return "Potions can't go in the Cube";
+  if (!b || b.potion) return "Potions can't be crafted";
   const cat = catOf(it.baseId);
-  if (!cat || !catHasAffixes(cat)) return b.name + "s can't go in the Cube";
+  if (!cat || !catHasAffixes(cat)) return b.name + "s can't be crafted";
   const q = it.q ?? "normal";
   if (q !== "normal" && q !== "magic" && q !== "rare") return "Only normal, magic and rare items";
   return null;
@@ -308,3 +308,117 @@ export function doMasterwork(it: Item, r: Rng): boolean {
 
 /** a temper-only affix id? (for tests and labels) */
 export const isTemperOnly = (id: string) => !!AFFIX_BY_ID[id]?.temper;
+
+// ------------------------------------------------------------------ v1.73 live possible rolls (Brann unified UI)
+export type { RollMode };
+export interface RollOption {
+  id: string;
+  cat: CubeCat | null;
+  label: string;
+  range: string;
+  why?: "already on item" | "same stat on item" | "current line";
+  temperOnly?: boolean;
+}
+export interface RollOptionsResult {
+  can: RollOption[];
+  wont: RollOption[];
+}
+
+const CAT_ORDER: Record<CubeCat, number> = { off: 0, def: 1, utl: 2 };
+
+export function affixLabel(a: AffixDef, res?: string): string {
+  if (a.id === "edmg_ar") return "+% Enhanced Damage + AR";
+  const s = a.tiers[0]?.mods[0]?.[0];
+  switch (s) {
+    case "edmg": return "+% Enhanced Damage";
+    case "mindmg": return "+ to Minimum Damage";
+    case "maxdmg": return "+ to Maximum Damage";
+    case "ar": return "+ to Attack Rating";
+    case "ias": return "+% Increased Attack Speed";
+    case "fcr": return "+% Faster Cast Rate";
+    case "sdmg": return "+% Spell Damage";
+    case "tiersk": return "+ to Tier Skills";
+    case "clsk": return "+ to Class Skills";
+    case "tabsk": return "+ to Skill Tree";
+    case "skill": return "+ to a Skill";
+    case "edef": return "+% Enhanced Defense";
+    case "def": return "+ Defense";
+    case "life": return "+ to Life";
+    case "vit": return "+ to Vitality";
+    case "fres": return "Fire Resist +%";
+    case "cres": return "Cold Resist +%";
+    case "lres": return "Lightning Resist +%";
+    case "pres": return "Poison Resist +%";
+    case "ares": return "All Resistances +";
+    case "ll": return "% Life Stolen per Hit";
+    case "ml": return "% Mana Stolen per Hit";
+    case "str": return "+ to Strength";
+    case "dex": return "+ to Dexterity";
+    case "ene": return "+ to Energy";
+    case "mana": return "+ to " + (res ?? "Mana");
+    case "mf": return "% Magic Find";
+    case "gf": return "% Extra Gold";
+    case "frw": return "+% Faster Run/Walk";
+    default: return a.id;
+  }
+}
+
+const PCT_STATS = new Set<StatKey>(["edmg", "ias", "fcr", "sdmg", "edef", "fres", "cres", "lres", "pres", "frw"]);
+const PLAIN_PCT = new Set<StatKey>(["ll", "ml", "mf", "gf"]);
+
+function fmtVal(s: StatKey, v: number): string {
+  if (PCT_STATS.has(s)) return "+" + v + "%";
+  if (PLAIN_PCT.has(s)) return v + "%";
+  return "+" + v;
+}
+
+export function affixRangeText(a: AffixDef, min: number[], max: number[]): string {
+  const parts = a.tiers[0].mods.map((m, i) => {
+    const s = m[0];
+    const lo = min[i];
+    const hi = max[i];
+    if (a.tiers[0].mods.length > 1) return lo === hi ? fmtVal(s, lo) : fmtVal(s, lo) + "–" + hi + (PCT_STATS.has(s) || PLAIN_PCT.has(s) ? "%" : "");
+    return lo === hi ? fmtVal(s, lo) : fmtVal(s, lo) + " to " + fmtVal(s, hi);
+  });
+  return parts.join(" · ");
+}
+
+/** v1.73: live Can roll / Won't roll sets and value ranges for Temper, Enchant, or Brann Add Affix */
+export function possibleRolls(
+  it: Item,
+  mode: RollMode,
+  opts: { cat?: CubeCat; cls?: string; res?: string; replaceId?: string } = {},
+): RollOptionsResult {
+  const replaceLn = mode === "enchant" && opts.replaceId ? cubeLines(it).find((l) => l.id === opts.replaceId) : undefined;
+  const ignore = replaceLn ? replaceLn.mods : undefined;
+  const noIds = replaceLn && replaceLn.id ? new Set([replaceLn.id]) : undefined;
+  const all = rollPoolEntries(it, mode, { cat: opts.cat, cls: opts.cls, ignore, noIds, ignoreTaken: true });
+  const live = rollPoolEntries(it, mode, { cat: opts.cat, cls: opts.cls, ignore, noIds, ignoreTaken: false });
+  const liveMap = new Map(live.map((e) => [e.def.id, e]));
+  const onItem = new Set<string>([...(it.aff ?? []).map((k) => k.replace(/^[ps]:/, "")), ...(it.cube?.t ?? [])]);
+  const can: RollOption[] = [];
+  const wont: RollOption[] = [];
+  for (const e of all) {
+    const a = e.def;
+    const base: RollOption = {
+      id: a.id,
+      cat: a.cube ?? null,
+      label: affixLabel(a, opts.res),
+      range: affixRangeText(a, e.min, e.max),
+      temperOnly: !!a.temper,
+    };
+    if (liveMap.has(a.id)) {
+      can.push(base);
+    } else {
+      const why: RollOption["why"] =
+        replaceLn && replaceLn.id === a.id ? "current line" : onItem.has(a.id) ? "already on item" : "same stat on item";
+      wont.push({ ...base, why });
+    }
+  }
+  if (mode !== "temper") {
+    const cmp = (x: RollOption, y: RollOption) => (x.cat ? CAT_ORDER[x.cat] : 9) - (y.cat ? CAT_ORDER[y.cat] : 9);
+    can.sort(cmp);
+    wont.sort(cmp);
+  }
+  return { can, wont };
+}

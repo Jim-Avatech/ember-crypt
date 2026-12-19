@@ -7435,6 +7435,7 @@ export class Game {
     const from = qualityOf(it);
     const to: Quality = count + 1 >= 3 ? "rare" : "magic";
     const cost = craftCost(ilvlOf(it), Math.min(count, MAX_AFFIXES - 1));
+    if (it.cube?.pend) return { ok: false, why: "Keep or revert the enchant first", cost, count, from, to };
     const block = craftBlock(it, this.player.cls as HeroClass);
     if (block) return { ok: false, why: block, cost, count, from, to };
     if (!this.inTown) return { ok: false, why: "Brann works in Ember Camp", cost, count, from, to };
@@ -7468,11 +7469,6 @@ export class Game {
   lastCraft: { uid: number; added: Mod[]; cost: number } | null = null;
 
   // ------------------------------------------------------------------ v1.71 Horadric Cube
-  /** standing by the Horadric Cube (camp) */
-  nearCube(): boolean {
-    const c = this.level.cube;
-    return !!c && this.inTown && !this.player.dead && Math.hypot(c.x - this.player.x, c.y - this.player.y) < 1.8;
-  }
   /** a kill's materials: one mote per material, at the body (no Magic Find; own generator) */
   private dropMats(m: Monster) {
     if (this.inTown || m.dummy) return;
@@ -7518,7 +7514,7 @@ export class Game {
       this.moteToastT -= dt;
       if (this.moteToastT <= 0) {
         const t = CUBE.MAT_KEYS.filter((k) => this.moteToast[k]).map((k) => "+" + this.moteToast[k] + " " + CUBE.matName(k, this.moteToast[k]));
-        if (t.length) this.events.toast(t.join(" · ") + " → Horadric Cube");
+        if (t.length) this.events.toast(t.join(" · ") + " → Brann's stores");
         this.moteToast = CUBE.noMats();
       }
     }
@@ -7543,7 +7539,7 @@ export class Game {
   }
   /** why an action can't be paid (null = it can) */
   private cubeAfford(c: CUBE.CubeCost): string | null {
-    if (!this.inTown) return "The Horadric Cube is in Ember Camp";
+    if (!this.inTown) return "Brann works in Ember Camp";
     const short = CUBE.matsShort(this.mats, c);
     if (short) return short;
     if (this.respecFunds() < c.gold) return "Not enough gold (" + c.gold.toLocaleString() + " needed)";
@@ -7625,21 +7621,13 @@ export class Game {
   }
 
   /** The one context action shown above the controls. */
-  contextAction(): "descend" | "ascend" | "waypoint" | "trade" | "craft" | "stash" | "cube" | "portal" | "tower" | "altar" | null {
+  contextAction(): "descend" | "ascend" | "waypoint" | "trade" | "craft" | "stash" | "portal" | "tower" | "altar" | null {
     if (this.nearStairs()) return "descend";
     if (this.nearReturn()) return "ascend";
     if (this.nearAltar()) return "altar";
     if (this.nearTowerPortal()) return "tower";
     if (this.nearVendor()) return "trade";
     if (this.nearCrafter()) return "craft";
-    // v1.71: the Cube sits a few steps east of the stash chest; the closer one wins
-    if (this.nearCube() && this.nearStash()) {
-      const c = this.level.cube!;
-      const s = this.level.stash!;
-      const p = this.player;
-      return Math.hypot(c.x - p.x, c.y - p.y) < Math.hypot(s.x - p.x, s.y - p.y) ? "cube" : "stash";
-    }
-    if (this.nearCube()) return "cube";
     if (this.nearStash()) return "stash";
     if (this.nearPortal()) return "portal";
     if (this.nearWaypoint()) return "waypoint";

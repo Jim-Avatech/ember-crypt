@@ -477,6 +477,51 @@ export function cubeAnyChoices(it: Item, opts: CubeRollOpts = {}): AffixDef[] {
 export function cubeAnyRoll(it: Item, r: Rng, opts: CubeRollOpts = {}): { id: string; mods: Mod[] } | null {
   return rollFrom(cubePool(it, null, opts), it, r, opts);
 }
+
+/** v1.73: all (affix, tier, weight) picks that fit an item for Temper / Enchant / Brann Add Affix.
+ *  When `ignoreTaken` is true, returns the full universe for this item (slot/base/ilvl/class) so the UI can split Can roll vs Won't roll. */
+export type RollMode = "temper" | "enchant" | "add";
+export interface RollPoolEntry {
+  def: AffixDef;
+  min: number[];
+  max: number[];
+}
+export function rollPoolEntries(
+  it: Item,
+  mode: RollMode,
+  opts: { cat?: CubeCat; cls?: string; ignore?: Mod[]; noIds?: Set<string>; ignoreTaken?: boolean } = {},
+): RollPoolEntry[] {
+  const cat = catOf(it.baseId);
+  if (!cat) return [];
+  const ilvl = it.ilvl ?? 1;
+  const gone = new Set(opts.ignore ?? []);
+  const taken = opts.ignoreTaken ? new Set<StatKey>() : new Set<StatKey>((it.mods ?? []).filter((m) => !gone.has(m)).map((m) => m.s));
+  const noIds = opts.ignoreTaken ? undefined : opts.noIds;
+  let pl: Pick[];
+  if (mode === "temper") {
+    pl = pool(cat, ilvl, taken, it.baseId, skipStatsFor(opts.cls), undefined, opts.cls, { cube: opts.cat, temper: true, noIds });
+  } else if (mode === "enchant") {
+    pl = pool(cat, ilvl, taken, it.baseId, skipStatsFor(opts.cls), undefined, opts.cls, { temper: true, noIds });
+  } else {
+    const lock = opts.cls && (HERO_CLASSES as string[]).includes(opts.cls) ? (opts.cls as HeroClass) : undefined;
+    pl = pool(cat, ilvl, taken, it.baseId, skipStatsFor(opts.cls), lock, opts.cls);
+  }
+  const byId = new Map<string, RollPoolEntry>();
+  for (const p of pl) {
+    if (p.w <= 0) continue;
+    let e = byId.get(p.def.id);
+    if (!e) {
+      e = { def: p.def, min: p.tier.mods.map((m) => m[1]), max: p.tier.mods.map((m) => m[2]) };
+      byId.set(p.def.id, e);
+    } else {
+      p.tier.mods.forEach((m, i) => {
+        if (m[1] < e!.min[i]) e!.min[i] = m[1];
+        if (m[2] > e!.max[i]) e!.max[i] = m[2];
+      });
+    }
+  }
+  return [...byId.values()];
+}
 function rollFrom(pl: Pick[], it: Item, r: Rng, opts: CubeRollOpts): { id: string; mods: Mod[] } | null {
   if (!pl.length) return null;
   const ilvl = it.ilvl ?? 1;
