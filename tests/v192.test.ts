@@ -232,12 +232,12 @@ describe("game events", () => {
     g.player.towerOpen = true;
     g.goDungeon(towerFloor(1));
     for (let i = 0; i < 100; i++) g.update(0.1, { mx: 0, my: 0, mag: 0, attack: false, skills: [false, false, false] });
-    g.goDungeon(towerFloor(2));
+    g.goDungeon(towerFloor(1, 2));
     g.goTown();
     const t = of("tower_floor");
-    expect(t.map((x) => x.d.tower_floor)).toEqual([1, 2]);
+    expect(t.map((x) => x.d.tower_floor)).toEqual([1, 1]); // v1.74: both floors are pit level 1
     expect(t[0].d.dur_s as number).toBeCloseTo(10, 0);
-    expect(of("floor_enter").map((x) => x.d.tower)).toEqual([1, 2]);
+    expect(of("floor_enter").map((x) => x.d.tower)).toEqual([1, 1]);
     expect(of("floor_enter")[1].d.from).toBe("stairs");
   });
 

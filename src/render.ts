@@ -10,6 +10,7 @@ import { ELEM_COLOR, ELITE_MODS } from "./data/monsters";
 import type { Ally, Game, GroundItem, Monster, MonsterShot, Nova, Projectile } from "./game";
 import { drawGroundAir, drawGroundFlat } from "./vfxDraw";
 import { drawChains } from "./vfxChain";
+import * as GEMS from "./data/gems";
 import { ALTAR_RISE, DUMMY_ZONES, PIERCE_COLOR, TOWER_PORTAL_AT, dummyZoneOf, fmtDps } from "./game";
 /** v1.8.1: portal colors (rgb): the blue camp portal and the Endless Tower's violet-and-gold one */
 const PORTAL_COLORS = { glow: "80,150,255", edge: "170,215,255", swirl: "90,160,255", core: "30,70,170" };
@@ -296,6 +297,8 @@ export class Renderer {
     if (game.portal && game.inTown) this.drawPortal(ctx, game.portal.x, game.portal.y, game.time, 1);
     // v1.8.1: the Endless Tower's portal (violet and gold, taller) once Kharos is beaten
     if (game.inTown && game.player.towerOpen) this.drawPortal(ctx, TOWER_PORTAL_AT.x, TOWER_PORTAL_AT.y, game.time, 1.3, TOWER_PORTAL_COLORS);
+    // v1.74: the portal home by the slain final boss of a cleared pit run
+    if (game.pitExitAt && game.pitDone && !game.inTown) this.drawPortal(ctx, game.pitExitAt.x, game.pitExitAt.y, game.time, 1.1, TOWER_PORTAL_COLORS);
     // v1.8.1: the Sanctum's altar of the four
     if (game.altar && !game.inTown) this.drawAltar(ctx, game);
     // rings
@@ -450,6 +453,10 @@ export class Renderer {
       if (Math.abs(mo.x - p.x) > R || Math.abs(mo.y - p.y) > R) continue;
       list.push({ d: mo.x + mo.y + 0.2, f: () => this.drawMote(game, mo) });
     }
+    for (const mo of game.gemMotes) {
+      if (Math.abs(mo.x - p.x) > R || Math.abs(mo.y - p.y) > R) continue;
+      list.push({ d: mo.x + mo.y + 0.2, f: () => this.drawGemMote(game, mo) });
+    }
     list.push({ d: pD, f: () => this.drawPlayer(game) });
     for (const al of game.allies) list.push({ d: al.x + al.y, f: () => this.drawAlly(game, al) });
     for (const q of game.projectiles) list.push({ d: q.x + q.y + 0.3, f: () => this.drawProjectile(q) });
@@ -575,7 +582,7 @@ export class Renderer {
       f.lineWidth = 3;
       f.strokeStyle = "rgba(0,0,0,.85)";
       f.fillStyle = near ? "#ffe9a8" : "#d0b0ff";
-      const label = `Endless Tower${game.player.towerBest ? ` · best ${game.player.towerBest}` : ""}`;
+      const label = `The Pit${game.pitCleared() ? ` · cleared ${game.pitCleared()}` : ""}`;
       const yy = this.cy(TOWER_PORTAL_AT.x, TOWER_PORTAL_AT.y) - 52 * this.ascale;
       f.strokeText(label, this.cx(TOWER_PORTAL_AT.x, TOWER_PORTAL_AT.y), yy);
       f.fillText(label, this.cx(TOWER_PORTAL_AT.x, TOWER_PORTAL_AT.y), yy);
@@ -1804,6 +1811,35 @@ export class Renderer {
     ctx.beginPath(); ctx.moveTo(sx, sy - r * 1.4); ctx.lineTo(sx + r, sy); ctx.lineTo(sx, sy + r * 1.4); ctx.lineTo(sx - r, sy); ctx.closePath(); ctx.fill();
     ctx.fillStyle = "rgba(255,255,255,.85)";
     ctx.fillRect(sx - 1, sy - r, 1, 2);
+  }
+
+  /** v1.74: a gem on the ground: a faceted stone in its colour, brighter for higher quality */
+  private drawGemMote(game: Game, mo: Game["gemMotes"][number]) {
+    const ctx = this.ctx;
+    const g = GEMS.parseGem(mo.g);
+    if (!g) return;
+    const col = GEMS.GEM_COLOR[g.t];
+    const sx = this.ax(mo.x, mo.y);
+    const bob = mo.fly ? 0 : Math.sin(game.time * 4 + mo.id) * 1.5;
+    const sy = this.ay(mo.x, mo.y) - 7 + bob;
+    const big = 1 + g.q * 0.18;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const gr = ctx.createRadialGradient(sx, sy, 1, sx, sy, 12 * big);
+    gr.addColorStop(0, col + "bb");
+    gr.addColorStop(1, col + "00");
+    ctx.fillStyle = gr;
+    ctx.fillRect(sx - 13 * big, sy - 13 * big, 26 * big, 26 * big);
+    ctx.restore();
+    const r = 3.6 * big;
+    ctx.fillStyle = col;
+    ctx.strokeStyle = "rgba(0,0,0,.7)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(sx - r, sy - r * 0.4); ctx.lineTo(sx - r * 0.5, sy - r); ctx.lineTo(sx + r * 0.5, sy - r); ctx.lineTo(sx + r, sy - r * 0.4);
+    ctx.lineTo(sx, sy + r * 1.2); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,.8)";
+    ctx.fillRect(sx - r * 0.4, sy - r * 0.8, 1.5, 1.5);
   }
 
   hitCrafter(game: Game, x: number, y: number): boolean {

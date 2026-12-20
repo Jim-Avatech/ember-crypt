@@ -1,6 +1,6 @@
 // v1.23: live Sorceress lightning/fire retune, Endless Tower waypoints every 5 floors, Valkyrie pathing.
 import { describe, expect, it } from "vitest";
-import { SANCTUM_FLOOR, hasWaypoint, isSanctum, isTower, towerFloor, towerLevel } from "../src/data/acts";
+import { SANCTUM_FLOOR, hasWaypoint, isSanctum, isTower, towerFloor } from "../src/data/acts";
 import { makeItem } from "../src/data/items";
 import { GAME_VERSION, PATCH_NOTES } from "../src/data/patchNotes";
 import {
@@ -125,8 +125,10 @@ describe("v1.23 Sorceress numbers", () => {
     };
     const t20 = floorOf(20);
     // at tower 20, packs take more chain casts than before (time-to-kill goes up)
-    expect(t20.hitsNew).toBeGreaterThan(t20.hitsOld);
-    expect(t20.packTtkNew).toBeGreaterThan(t20.packTtkOld);
+    // v1.74: pit level 20 is a later global floor than old tower floor 20, so packs there can die in one cast; compare damage instead
+    expect(chain).toBeLessThan(chainOld);
+    expect(t20.hitsNew).toBeGreaterThanOrEqual(t20.hitsOld);
+    expect(t20.packTtkNew).toBeGreaterThanOrEqual(t20.packTtkOld);
     const t1 = floorOf(1);
     expect(t1.boss).toBeTruthy();
     const bossTtkNew = t1.boss!.maxHp / th;
@@ -170,7 +172,7 @@ describe("v1.23 tower waypoints", () => {
     expect(isSanctum(SANCTUM_FLOOR)).toBe(true);
     expect(hasWaypoint(SANCTUM_FLOOR)).toBe(false);
     expect(hasWaypoint(towerFloor(1))).toBe(false);
-    expect([5, 10, 15, 20, 130].map((n) => hasWaypoint(towerFloor(n)))).toEqual([true, true, true, true, true]);
+    expect([5, 10, 15, 20, 130].map((n) => hasWaypoint(towerFloor(n)))).toEqual([false, false, false, false, false]); // v1.74: no pit waypoints
     expect([2, 4, 6, 9, 11].map((n) => hasWaypoint(towerFloor(n)))).toEqual([false, false, false, false, false]);
   });
 
@@ -180,19 +182,20 @@ describe("v1.23 tower waypoints", () => {
     g.player.towerBest = 12;
     g.maxFloor = SANCTUM_FLOOR;
     const raw = g.toSave();
+    delete raw.player.pitCleared; // v1.74: make it a real pre-v1.74 save (no pitCleared)
     expect(raw.v).toBe(8);
     expect(raw.player.towerBest).toBe(12);
     expect(raw.floor).toBeLessThanOrEqual(SANCTUM_FLOOR);
     const g2 = new Game(events, migrateSave(raw)!, 23);
     expect(g2.player.towerBest).toBe(12);
-    expect(g2.canTowerWaypoint(towerFloor(5))).toBe(true);
-    expect(g2.canTowerWaypoint(towerFloor(10))).toBe(true);
+    expect(g2.canTowerWaypoint(towerFloor(5))).toBe(false); // v1.74: no pit waypoints
+    expect(g2.canTowerWaypoint(towerFloor(10))).toBe(false);
     expect(g2.canTowerWaypoint(towerFloor(15))).toBe(false);
     expect(g2.canTowerWaypoint(towerFloor(1))).toBe(false);
+    // v1.74: old tower waypoints are gone; the Pit is entered from its level picker in town
     g2.travel(towerFloor(10));
-    expect(isTower(g2.floor)).toBe(true);
-    expect(towerLevel(g2.floor)).toBe(10);
-    expect(g2.waypointHere()).toBe(true);
+    expect(isTower(g2.floor)).toBe(false);
+    expect(g2.pitUnlocked()).toBe(12);
   });
 
   it("travel still cannot open a tower floor you have not reached, and campaign travel is unchanged", () => {

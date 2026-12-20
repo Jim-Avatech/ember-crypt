@@ -1,6 +1,6 @@
 // v1.73: All crafting unified at Brann the Runesmith + live Possible Rolls; standalone Horadric Cube prop removed.
 import { describe, expect, it } from "vitest";
-import { GAME_VERSION, PATCH_NOTES } from "../src/data/patchNotes";
+import { PATCH_NOTES } from "../src/data/patchNotes";
 import swSrc from "../public/sw.js?raw";
 import uiSrc from "../src/ui.ts?raw";
 import cssSrc from "../src/styles.css?raw";
@@ -21,15 +21,15 @@ function rng(seed: number) {
 }
 
 describe("v1.73 release", () => {
-  it("version 1.73, plain patch note, cache v110, save version unchanged (8)", () => {
-    expect(GAME_VERSION).toBe("1.73");
-    expect(PATCH_NOTES[0].version).toBe("1.73");
-    expect(PATCH_NOTES[0].date).toBe("2026-12-18");
-    const t = PATCH_NOTES[0].notes.join(" ");
+  it("version 1.73+, plain patch note, cache v110+, save version unchanged (8)", () => {
+    expect(PATCH_NOTES.some((n) => n.version === "1.73")).toBe(true);
+    const n73 = PATCH_NOTES.find((n) => n.version === "1.73")!;
+    expect(n73.date).toBe("2026-12-18");
+    const t = n73.notes.join(" ");
     expect(t).toMatch(/Brann/);
     expect(t).toMatch(/Possible Rolls|possible rolls/);
     expect(t).toMatch(/saves/i);
-    expect(swSrc).toMatch(/ember-crypt-shell-v110/);
+    expect(Number(/ember-crypt-shell-v(\d+)/.exec(swSrc)![1])).toBeGreaterThanOrEqual(110);
     expect(SAVE_VERSION).toBe(8);
   });
 });

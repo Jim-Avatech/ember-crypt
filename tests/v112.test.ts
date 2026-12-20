@@ -122,11 +122,11 @@ describe("the benchmark is exactly what it was: floor 60, Act IV, Act V, the San
     expect(curveDmg(81)).toBeCloseTo(1);
     expect(curveDmg(100)).toBeCloseTo(1);
     expect(curveHp(SANCTUM_FLOOR)).toBeCloseTo(1.35);
-    expect(TOWER_HP_GROWTH).toBe(1.04);
-    expect(TOWER_DMG_GROWTH).toBe(1); // v1.55: tower damage is flat (life-only ramp)
+    expect(TOWER_HP_GROWTH).toBe(1.055); // v1.74: the Pit grows x1.055 per pit level (was x1.04)
+    expect(TOWER_DMG_GROWTH).toBe(1.008); // v1.74: pit damage grows x1.008 per pit level (v1.55-v1.73: flat)
     for (const n of [1, 10, 50]) {
-      expect(curveHp(towerFloor(n))).toBeCloseTo(1.35 * 1.04 ** n);
-      expect(curveDmg(towerFloor(n))).toBeCloseTo(1);
+      expect(curveHp(towerFloor(n))).toBeCloseTo(1.35 * 1.055 ** n);
+      expect(curveDmg(towerFloor(n))).toBeCloseTo(1.008 ** n);
       expect(curveHp(towerFloor(n))).toBeCloseTo(postHp(towerFloor(n)));
       expect(curveDmg(towerFloor(n))).toBeCloseTo(postDmg(towerFloor(n)));
     }

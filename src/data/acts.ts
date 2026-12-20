@@ -1,3 +1,4 @@
+import { PIT_STAGES } from "./difficulty";
 /** The five acts (v1.8 adds Act V): a linear run of levels each, a theme, monsters, bosses and the artifact the final boss drops. */
 import type { MonsterKind } from "./monsters";
 
@@ -120,9 +121,17 @@ export const ARTIFACT_COLOR = "#ff9a2a";
 export const SANCTUM_FLOOR = MAX_FLOOR + 1;
 export const isSanctum = (floor: number) => floor === SANCTUM_FLOOR;
 export const isTower = (floor: number) => floor > SANCTUM_FLOOR;
-/** tower floor number (1, 2, 3 ...) of a global floor; 0 outside the tower */
-export const towerLevel = (floor: number) => (isTower(floor) ? floor - SANCTUM_FLOOR : 0);
-export const towerFloor = (n: number) => SANCTUM_FLOOR + Math.max(1, Math.floor(n));
+/**
+ * v1.74: the Endless Tower became the Pit. Each pit level is one run of PIT_STAGES floors in a row:
+ * pit level n, stage s is global floor SANCTUM_FLOOR + (n-1)*PIT_STAGES + s.
+ * towerLevel() is the pit level (1, 2, 3 ...) of a global floor; 0 outside the Pit.
+ */
+export const towerLevel = (floor: number) => (isTower(floor) ? Math.floor((floor - SANCTUM_FLOOR - 1) / PIT_STAGES) + 1 : 0);
+/** stage (1..PIT_STAGES) within the pit level; PIT_STAGES is the final stage with the run's boss */
+export const pitStage = (floor: number) => (isTower(floor) ? ((floor - SANCTUM_FLOOR - 1) % PIT_STAGES) + 1 : 0);
+export const isPitFinalStage = (floor: number) => isTower(floor) && pitStage(floor) === PIT_STAGES;
+/** global floor of pit level n, stage s (default: its first stage) */
+export const towerFloor = (n: number, s = 1) => SANCTUM_FLOOR + (Math.max(1, Math.floor(n)) - 1) * PIT_STAGES + Math.max(1, Math.min(PIT_STAGES, Math.floor(s)));
 /** tower monster level: one past the Sanctum on tower floor 1, +1 every floor after */
 export const TOWER_MLVL0 = 67;
 
@@ -141,7 +150,7 @@ const TOWER_THEME: Theme = {
   flame: "#c890ff", core: "#f4e6ff", glow: "190,130,255", void: "#05030a", decals: { bones: "bones", skull: "skull", blood: "crack", crack: "crack" }, mini: "#6a5a8a",
 };
 export const TOWER_ACTS: ActDef[] = ACTS.map((a) => ({
-  ...a, n: 5, area: "Endless Tower", tagline: "It keeps going up, and so do they", theme: TOWER_THEME, artifact: undefined,
+  ...a, n: 5, area: "The Pit", tagline: "Three floors down, and a boss at the bottom", theme: TOWER_THEME, artifact: undefined,
   mlvl0: TOWER_MLVL0, mlvlStep: 1, reward: 1.25,
 }));
 
@@ -162,15 +171,15 @@ export const mlvlOf = (floor: number) => {
 };
 /** "Sunken Tombs — Level 2" */
 export const floorName = (floor: number) =>
-  floor <= 0 ? "Ember Camp" : isSanctum(floor) ? "the Sanctum of the Four" : isTower(floor) ? `the Endless Tower — Floor ${towerLevel(floor)}` : `${actDef(floor).area} — Level ${levelInAct(floor)}`;
+  floor <= 0 ? "Ember Camp" : isSanctum(floor) ? "the Sanctum of the Four" : isTower(floor) ? `the Pit — Level ${towerLevel(floor)} (${pitStage(floor)}/${PIT_STAGES})` : `${actDef(floor).area} — Level ${levelInAct(floor)}`;
 /**
  * v1.5: the act and level above the minimap. v1.5.1: the level within the act, 1-20 ("Act 4 · Level 7"), like every
  * level number the player sees; floors stay 1-80 inside the game.
  */
 export const whereLabel = (floor: number) =>
-  floor <= 0 ? "Ember Camp" : isSanctum(floor) ? "Sanctum of the Four" : isTower(floor) ? `Tower · Floor ${towerLevel(floor)}` : `Act ${actOf(floor)} · Level ${levelInAct(floor)}`;
+  floor <= 0 ? "Ember Camp" : isSanctum(floor) ? "Sanctum of the Four" : isTower(floor) ? `Pit ${towerLevel(floor)} · ${pitStage(floor)}/${PIT_STAGES}` : `Act ${actOf(floor)} · Level ${levelInAct(floor)}`;
 export const shortFloorName = (floor: number) =>
-  floor <= 0 ? "Camp" : isSanctum(floor) ? "Sanctum" : isTower(floor) ? `Tower ${towerLevel(floor)}` : `Act ${actDef(floor).roman} · ${levelInAct(floor)}/${LEVELS_PER_ACT}`;
+  floor <= 0 ? "Camp" : isSanctum(floor) ? "Sanctum" : isTower(floor) ? `Pit ${towerLevel(floor)}` : `Act ${actDef(floor).roman} · ${levelInAct(floor)}/${LEVELS_PER_ACT}`;
 
 /**
  * XP multiplier when the hero is above the monster (like Diablo II): full XP up to 3 levels
@@ -193,12 +202,9 @@ export const bossName = (a: ActDef, l: number) => {
 };
 
 /** Waypoints sit on level 1, every 5th level and the final level of each act (none in the Sanctum or the tower). */
-/** v1.23: the Endless Tower also has a waypoint every 5 floors (5, 10, 15, …). The Sanctum has none (it has its own camp row). */
+/** v1.74: the Pit has no waypoints (it is entered from its own gate in camp, one level at a time). The Sanctum has none (it has its own camp row). */
 export const hasWaypoint = (floor: number) => {
-  if (isTower(floor)) {
-    const n = towerLevel(floor);
-    return n > 0 && n % 5 === 0;
-  }
+  if (isTower(floor)) return false;
   if (floor > MAX_FLOOR) return false;
   const l = levelInAct(floor);
   return l === 1 || l % 5 === 0;

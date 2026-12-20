@@ -51,7 +51,7 @@ describe("v1.13 release", () => {
 
 describe("the return staircase is there as soon as you arrive", () => {
   it("every level 1-101 and tower floors 2+ have one, in the entrance room, on open floor, near but not under you or the waypoint", () => {
-    for (const f of [...Array.from({ length: SANCTUM_FLOOR }, (_, i) => i + 1), towerFloor(2), towerFloor(7)]) {
+    for (const f of [...Array.from({ length: SANCTUM_FLOOR }, (_, i) => i + 1), towerFloor(1, 2), towerFloor(7, 3)]) {
       const { g } = clockGame(11);
       g.goDungeon(f);
       const r = g.returnStairs();
@@ -250,10 +250,10 @@ describe("level 1, acts, waypoints, Sanctum and the tower", () => {
     kill(g, g.boss as Monster);
     walkTo(g, g.stairs!);
     g.descend(); // the tower's stairs climb: floor 2
-    expect(g.floor).toBe(towerFloor(2));
+    expect(g.floor).toBe(towerFloor(1, 2));
     walkTo(g, g.returnStairs()!);
     expect(g.ascend()).toBe(true);
-    expect(g.floor).toBe(towerFloor(1));
+    expect(g.floor).toBe(towerFloor(1, 1));
     expect(g.player.x).toBe(exitStairs(g.level).x);
     expect(g.towerRun).not.toBeNull();
     // the camp portal from the tower still opens for 5 minutes and closes the run when it expires

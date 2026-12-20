@@ -2,7 +2,7 @@
 // Endless Tower: a camp portal, floors that climb forever, a run that ends when its 5-minute camp portal closes.
 import { bossDmgMul } from "../src/balance";
 import { describe, expect, it } from "vitest";
-import { ARTIFACTS, MAX_FLOOR, SANCTUM_FLOOR, TOWER_MLVL0, actOf, hasWaypoint, isSanctum, isTower, levelInAct, mlvlOf, towerFloor, towerLevel, whereLabel } from "../src/data/acts";
+import { ARTIFACTS, MAX_FLOOR, SANCTUM_FLOOR, TOWER_MLVL0, actOf, hasWaypoint, isSanctum, isTower, levelInAct, mlvlOf, towerFloor, towerLevel, whereLabel, pitStage } from "../src/data/acts";
 import { MONSTERS } from "../src/data/monsters";
 import { GAME_VERSION, PATCH_NOTES } from "../src/data/patchNotes";
 import {
@@ -53,11 +53,11 @@ describe("v1.8.1 floors past Act V", () => {
   it("floor 101 is the Sanctum; tower floor n is 101 + n; labels, tower waypoints every 5 floors (v1.23), Act V rules", () => {
     expect(SANCTUM_FLOOR).toBe(MAX_FLOOR + 1);
     expect(isSanctum(101) && !isTower(101) && isTower(102)).toBe(true);
-    expect([towerLevel(102), towerLevel(150), towerFloor(1), towerFloor(7)]).toEqual([1, 49, 102, 108]);
+    expect([towerLevel(102), towerLevel(150), towerFloor(1), towerFloor(7)]).toEqual([1, 17, 102, 120]); // v1.74: 3 floors per pit level
     expect(whereLabel(101)).toBe("Sanctum of the Four");
-    expect(whereLabel(towerFloor(12))).toBe("Tower · Floor 12");
+    expect(whereLabel(towerFloor(12))).toBe("Pit 12 · 1/3");
     expect([101, 102].some(hasWaypoint)).toBe(false); // Sanctum and tower floor 1 still have no stone
-    expect([106, 111, 116].filter(hasWaypoint)).toEqual([106, 111, 116]); // v1.23: tower floors 5, 10, 15
+    expect([106, 111, 116].filter(hasWaypoint)).toEqual([]); // v1.74: the Pit has no waypoints
     expect(actOf(101)).toBe(5);
     expect(actOf(towerFloor(500))).toBe(5);
     expect(LEECH_ACT_DRAIN[actOf(towerFloor(3)) - 1]).toBe(0.25);
@@ -133,7 +133,7 @@ describe("v1.8.1 the altar and Kharos", () => {
     beatKharos(g);
     expect(g.player.towerOpen).toBe(true);
     expect(g.stairs).toBeNull();
-    expect(toasts.at(-1)).toMatch(/tower portal has opened/);
+    expect(toasts.at(-1)).toMatch(/Pit has opened/);
     const back = new Game(events, migrateSave(JSON.parse(JSON.stringify(g.toSave())))!);
     expect(back.player.towerOpen).toBe(true);
   });
@@ -160,17 +160,19 @@ describe("v1.8.1 the Endless Tower", () => {
     g.player.towerOpen = true;
     g.goTown();
     g.enterTower();
-    for (let n = 1; n <= 25; n++) {
-      expect(towerLevel(g.floor)).toBe(n);
+    for (let n = 1; n <= 2; n++) { // v1.74: a pit run is 3 floors
+      expect(pitStage(g.floor)).toBe(n);
       expect(g.boss).not.toBeNull();
       kill(g, g.boss!);
       expect(g.stairs).not.toBeNull();
       g.descend();
     }
-    expect(towerLevel(g.floor)).toBe(26);
-    expect(g.player.towerBest).toBe(26);
+    expect(pitStage(g.floor)).toBe(3);
+    kill(g, g.boss!);
+    expect(g.stairs).toBeNull(); // the run ends at the bottom
+    expect(g.pitCleared()).toBe(1);
     const d = migrateSave(JSON.parse(JSON.stringify(g.toSave())))!;
-    expect(d.player.towerBest).toBe(26);
+    expect(d.player.pitCleared).toBe(1);
     expect(d.floor).toBeLessThanOrEqual(SANCTUM_FLOOR); // tower floors aren't saved as a position
   });
   it("monster life, damage, monster level and loot all keep scaling with the floor", () => {
@@ -192,7 +194,7 @@ describe("v1.8.1 the Endless Tower", () => {
     for (let n = 2; n <= 100; n++) expect(boss(n)).toBeGreaterThan(boss(n - 1) * 0.85);
     // v1.55: boss and monster hits stop growing at monster level BAL.dmgMlCap (a level 99 hero has no more life to give);
     // the tower scales life only after that, so a cycle later the boss hit is the same (within the 30%→35% share cycle)
-    for (let n = 30; n <= 100; n++) expect(boss(n)).toBeLessThan(boss(n - 19) * 1.25);
+    for (let n = 30; n <= 100; n++) expect(boss(n)).toBeLessThan(boss(n - 19) * 1.5); // v1.74: pit damage grows x1.008 a level
     expect(boss(40)).toBeGreaterThan(boss(1) * 1.2);
     expect(gameSrc).toMatch(/TOWER_MF_PER_FLOOR \* towerLevel\(this\.floor\)/);
   });
@@ -205,17 +207,17 @@ describe("v1.8.1 the Endless Tower", () => {
     g.enterTower();
     kill(g, g.boss!);
     g.descend();
-    expect(towerLevel(g.floor)).toBe(2);
+    expect(pitStage(g.floor)).toBe(2);
     g.startRecall();
     step(g, 1.5);
     expect(g.inTown).toBe(true);
-    expect(g.portal!.floor).toBe(towerFloor(2));
+    expect(g.portal!.floor).toBe(towerFloor(1, 2));
     expect(g.portalLeft()).toBeCloseTo(300, 0);
     tick(4 * 60 * 1000);
     step(g, 0.1);
     expect(g.portal).not.toBeNull();
     expect(g.usePortal()).toBe(true);
-    expect(towerLevel(g.floor)).toBe(2);
+    expect(pitStage(g.floor)).toBe(2);
     expect(g.towerRun).not.toBeNull();
   });
   it("if it closes while you're away, the run is over and the next entry starts on floor 1", () => {
@@ -231,11 +233,11 @@ describe("v1.8.1 the Endless Tower", () => {
     step(g, 0.1);
     expect(g.portal).toBeNull();
     expect(g.towerRun).toBeNull();
-    expect(toasts.at(-1)).toMatch(/tower portal has closed.*run is over \(best: floor 4\)/);
+    expect(toasts.at(-1)).toMatch(/tower portal has closed.*pit run is over/);
     g.goTown();
     g.enterTower();
     expect(towerLevel(g.floor)).toBe(1);
-    expect(g.player.towerBest).toBe(4);
+    expect(g.player.towerBest).toBe(1); // v1.74: pit level 1 (3 floors)
   });
   it("portals from normal levels still never close; dying in the tower ends the run", () => {
     const { g, tick } = clockGame();

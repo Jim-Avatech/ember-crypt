@@ -16,7 +16,9 @@ import type { Settings } from "./save";
 import { type GuideSec, guideHtml } from "./guide";
 import { itemIconUrl } from "./sprites/items";
 import { artifactIcon } from "./sprites/artifacts";
-import { ACTS, ARTIFACTS, LEVELS_PER_ACT, SANCTUM_FLOOR, actDef, actOf, firstFloorOf, hasWaypoint, isFinalLevel, isSanctum, isTower, levelInAct, towerFloor, towerLevel, whereLabel } from "./data/acts";
+import { ACTS, ARTIFACTS, LEVELS_PER_ACT, SANCTUM_FLOOR, actDef, actOf, firstFloorOf, hasWaypoint, isFinalLevel, isSanctum, isTower, levelInAct, towerLevel, whereLabel, pitStage } from "./data/acts";
+import * as DIFF from "./data/difficulty";
+import * as GEMS from "./data/gems";
 import { MONSTERS } from "./data/monsters";
 import { SPELL_ELEM, SORC_IDS, casterSpellDmg } from "./data/sorc";
 import { SPELL_K, type SorcHost, masteryPct, spellDamageText } from "./spells";
@@ -36,11 +38,11 @@ const artifactUrl = (id: string, sil = false) => {
 };
 /** "Ember Crypt · Level 3" */
 const floorLabel = (f: number) =>
-  f <= 0 ? "Ember Camp" : isSanctum(f) ? "Sanctum of the Four" : isTower(f) ? `Endless Tower · Floor ${towerLevel(f)}` : `${actDef(f).area} · Level ${levelInAct(f)}/${LEVELS_PER_ACT}`;
+  f <= 0 ? "Ember Camp" : isSanctum(f) ? "Sanctum of the Four" : isTower(f) ? `Pit ${towerLevel(f)} · ${pitStage(f)}/${DIFF.PIT_STAGES}` : `${actDef(f).area} · Level ${levelInAct(f)}/${LEVELS_PER_ACT}`;
 /** v1.8.1: m:ss */
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
-export type PanelTab = "char" | "inv" | "skills" | "arts" | "guide" | "settings" | "shop" | "wp" | "stash" | "craft";
+export type PanelTab = "char" | "inv" | "skills" | "arts" | "guide" | "settings" | "shop" | "wp" | "stash" | "craft" | "pit" | "diff";
 
 const $ = <T extends HTMLElement = HTMLElement>(root: ParentNode, sel: string) => root.querySelector(sel) as T;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -236,6 +238,7 @@ export class Ui {
         <div class="hud-tl">
           <div id="buffs"></div>
           <div id="where" aria-live="polite"></div>
+          <button type="button" id="btn-diff" class="diffbtn" hidden>Normal</button>
           <canvas id="minimap" width="150" height="90"></canvas>
         </div>
         <div class="hud-tr">
@@ -312,6 +315,7 @@ export class Ui {
       this.game().respawn();
       $(root, "#death").hidden = true;
     });
+    Input.tapButton(root.querySelector<HTMLElement>("#btn-diff")!, () => this.open("diff"));
     root.querySelectorAll<HTMLElement>(".mbtn[data-tab]").forEach((b) => Input.tapButton(b, () => this.open(b.dataset.tab as PanelTab)));
     this.panel.addEventListener("pointerdown", (e) => {
       this.lastPanelDown = performance.now();
@@ -387,7 +391,8 @@ export class Ui {
         else if (a === "stash") this.open("stash");
     else if (a === "waypoint") this.open("wp");
     else if (a === "portal") g.usePortal();
-    else if (a === "tower") g.enterTower();
+    else if (a === "tower") { this.pitSel = g.pitUnlocked(); this.open("pit"); }
+    else if (a === "pitexit") g.leavePit();
     else if (a === "altar") g.useAltar();
   }
 
@@ -509,15 +514,23 @@ export class Ui {
     btn.dataset.kind = ctx ?? "";
     const nx = g.floor + 1;
     const left = g.portalLeft();
-    btn.textContent = ctx === "tower" ? `⟁ Enter the Endless Tower · floor 1${p.towerBest ? ` (best ${p.towerBest})` : ""}`
+    btn.textContent = ctx === "tower" ? `⟁ The Pit · pick a level${g.pitCleared() ? ` (cleared ${g.pitCleared()})` : ""}`
+      : ctx === "pitexit" ? "◎ Return to Ember Camp · pit cleared"
       : ctx === "altar" ? (g.missingArtifacts().length ? `✧ Altar of the Four · ${4 - g.missingArtifacts().length}/4 artifacts` : "✧ Place the four artifacts")
       : ctx === "portal" && left !== null ? `◎ Portal back to ${floorLabel(g.portal?.floor ?? 1)} · ${mmss(left)}`
-      : ctx === "ascend" ? (g.floor === 1 ? "↩ Back to Ember Camp" : isTower(g.floor) ? `↩ Back to tower floor ${towerLevel(g.floor - 1)}` : isSanctum(g.floor) ? `↩ Back to ${floorLabel(g.floor - 1)}` : levelInAct(g.floor) === 1 ? `↩ Back to Act ${actDef(g.floor - 1).roman}, Level ${levelInAct(g.floor - 1)}` : `↩ Back to Level ${levelInAct(g.floor - 1)}`)
-      : ctx === "descend" ? (isSanctum(nx) ? "▼ Enter the Sanctum of the Four" : isTower(nx) ? `▲ Climb to tower floor ${towerLevel(nx)}` : levelInAct(nx) === 1 ? `▼ Enter Act ${actDef(nx).roman}: ${actDef(nx).area}` : `▼ Descend to Level ${levelInAct(nx)}`) : ctx === "trade" ? "⚖ Trade with Hilde" : ctx === "craft" ? "⚒ Craft with Brann" : ctx === "stash" ? "▣ Open stash" : ctx === "waypoint" ? "✦ Waypoint" : ctx === "portal" ? `◎ Portal back to ${floorLabel(g.portal?.floor ?? 1)}` : "";
+      : ctx === "ascend" ? (g.floor === 1 ? "↩ Back to Ember Camp" : isTower(g.floor) ? `↩ Back up to floor ${pitStage(g.floor - 1)} of ${DIFF.PIT_STAGES}` : isSanctum(g.floor) ? `↩ Back to ${floorLabel(g.floor - 1)}` : levelInAct(g.floor) === 1 ? `↩ Back to Act ${actDef(g.floor - 1).roman}, Level ${levelInAct(g.floor - 1)}` : `↩ Back to Level ${levelInAct(g.floor - 1)}`)
+      : ctx === "descend" ? (isSanctum(nx) ? "▼ Enter the Sanctum of the Four" : isTower(nx) ? `▼ Down to floor ${pitStage(nx)} of ${DIFF.PIT_STAGES} (Pit level ${towerLevel(nx)})` : levelInAct(nx) === 1 ? `▼ Enter Act ${actDef(nx).roman}: ${actDef(nx).area}` : `▼ Descend to Level ${levelInAct(nx)}`) : ctx === "trade" ? "⚖ Trade with Hilde" : ctx === "craft" ? "⚒ Craft with Brann" : ctx === "stash" ? "▣ Open stash" : ctx === "waypoint" ? "✦ Waypoint" : ctx === "portal" ? `◎ Portal back to ${floorLabel(g.portal?.floor ?? 1)}` : "";
     // v1.5: where you are, right above the minimap; v1.5.1: the level within the act ("Act 4 · Level 7")
-    const where = whereLabel(g.inTown ? 0 : g.floor);
+    let where = whereLabel(g.inTown ? 0 : g.floor);
+    if (!g.inTown && !isTower(g.floor) && g.tormentSel() > 0) where += " · " + DIFF.tormentName(g.tormentSel());
     const wEl = $(r, "#where");
     if (wEl.textContent !== where) wEl.textContent = where;
+    const db = $(r, "#btn-diff") as HTMLButtonElement;
+    db.hidden = !g.inTown;
+    const dl = DIFF.tormentName(g.tormentSel());
+    if (db.textContent !== dl) db.textContent = dl;
+    db.classList.toggle("t" + g.tormentSel(), true);
+    for (let k = 0; k <= DIFF.TORMENT_MAX; k++) if (k !== g.tormentSel()) db.classList.remove("t" + k);
     // v1.3: one buff bar for everything timed, both classes: icon, seconds left and a draining bar (no rings on the
     // skill buttons: thumbs cover them)
     $(r, "#buffs").innerHTML = tbuffs
@@ -673,6 +686,8 @@ export class Ui {
     if (tab === "wp") tabs.unshift(["wp", "Waypoint"]);
     if (tab === "stash") tabs.unshift(["stash", "Stash"]);
     if (tab === "craft") tabs.unshift(["craft", "Craft"]);
+    if (tab === "pit") tabs.unshift(["pit", "The Pit"]);
+    if (tab === "diff") tabs.unshift(["diff", "Difficulty"]);
     let body = "";
     if (tab === "char") body = this.charHtml();
     else if (tab === "inv") body = this.invHtml();
@@ -681,6 +696,8 @@ export class Ui {
     else if (tab === "stash") body = this.stashHtml();
     else if (tab === "craft") body = this.craftHtml();
     else if (tab === "wp") body = this.wpHtml();
+    else if (tab === "pit") body = this.pitHtml();
+    else if (tab === "diff") body = this.diffHtml();
     else if (tab === "arts") body = this.artsHtml();
     else if (tab === "guide") body = guideHtml(this.guideSec);
     else body = this.settingsHtml();
@@ -693,7 +710,7 @@ export class Ui {
           ${this.hooks.report ? `<button class="prep" data-act="report" aria-label="Report or feedback" title="Report / Feedback">✉</button>` : ""}
           <button class="pclose" data-act="close" aria-label="Close">✕</button>
         </div>
-        <div class="pbody pbody-${tab}${tab === "settings" ? " sui" : ""}${["shop", "stash", "inv", "craft"].includes(tab) ? " kit" : ""}">${body}</div>
+        <div class="pbody pbody-${tab}${tab === "settings" ? " sui" : ""}${["shop", "stash", "inv", "craft", "pit", "diff"].includes(tab) ? " kit" : ""}">${body}</div>
         ${this.sheetHtml()}
       </div>`;
     this.panel.querySelectorAll<HTMLElement>(".ccard").forEach((c) => Ui.markMore(c));
@@ -747,6 +764,11 @@ export class Ui {
     const act = el.dataset.act!;
     this.hooks.click();
     const selItem = this.selItem();
+    if ((act.startsWith("pit-") && this.openTab === "pit") || (act === "tor-set" && this.openTab === "diff")) {
+      if ((el as HTMLButtonElement).disabled) return;
+      this.pitDiffAct(act, el);
+      return;
+    }
     if (act.startsWith("br-") && this.openTab === "craft") {
       if ((el as HTMLButtonElement).disabled || el.classList.contains("dis")) return;
       this.craftAct(act, el);
@@ -1337,9 +1359,179 @@ export class Ui {
     this.sel = null;
   }
 
+  // ------------------------------------------------------------ v1.74: The Pit (level picker) and Difficulty (torments)
+  private pitSel = 1;
+
+  private pitHtml(): string {
+    const g = this.game();
+    const unlocked = g.pitUnlocked();
+    const cleared = g.pitCleared();
+    this.pitSel = Math.max(1, Math.min(unlocked, this.pitSel || unlocked));
+    const sel = this.pitSel;
+    const from = Math.max(1, Math.min(sel - 4, unlocked - 8));
+    const to = Math.max(unlocked, from + 8) + 1;
+    const cells: string[] = [];
+    for (let n = from; n <= to; n++) {
+      const open = n <= unlocked;
+      const st = n <= cleared ? "cleared" : open ? "open" : "locked";
+      cells.push('<button type="button" class="pitcell ' + st + (n === sel ? " sel" : "") + '" data-act="pit-sel" data-n="' + n + '"' + (open ? "" : " disabled") + '><b>' + n + "</b><small>" + (st === "cleared" ? "✓ cleared" : st === "open" ? (n === unlocked && n > 1 ? "new" : "open") : "🔒") + "</small></button>");
+    }
+    const band = DIFF.pitBandName(sel);
+    const left = '<div class="kfcol pit-l">' + this.kitHead("The Pit", "⟁", '<span class="br-hint">cleared: ' + cleared + " · highest open: " + unlocked + "</span>") +
+      '<div class="kfbody pit-lbody">' +
+      '<div class="pit-grid">' + cells.join("") + "</div>" +
+      '<div class="pit-nav"><button type="button" class="gbtn dim" data-act="pit-page" data-d="-9"' + (from <= 1 ? " disabled" : "") + ">‹ Lower</button>" +
+      '<button type="button" class="gbtn dim" data-act="pit-jump">Highest open (' + unlocked + ')</button>' +
+      '<button type="button" class="gbtn dim" data-act="pit-page" data-d="9"' + (to >= unlocked + 1 ? " disabled" : "") + ">Higher ›</button></div>" +
+      '<div class="pit-note">Each pit level is one run of ' + DIFF.PIT_STAGES + ' floors. Beat the boss on floor ' + DIFF.PIT_STAGES + ' to clear it and unlock the next level. Only that final boss drops items.</div>' +
+      "</div></div>";
+    const tor = g.tormentSel();
+    const right = '<div class="kfcol pit-r">' + this.kitHead("Pit level " + sel, "", '<span class="br-hint">' + band + "</span>") +
+      '<div class="kfbody pit-rbody">' +
+      '<div class="pit-big">' + sel + "</div>" +
+      '<div class="pit-band">' + band + "</div>" +
+      '<div class="pit-rows">' +
+      "<div><span>Run</span><b>" + DIFF.PIT_STAGES + " floors, boss at the bottom</b></div>" +
+      "<div><span>Monster level</span><b>" + (67 + sel - 1) + "</b></div>" +
+      "<div><span>Status</span><b>" + (sel <= cleared ? "Cleared" : "Not cleared yet") + "</b></div>" +
+      "<div><span>Difficulty setting</span><b>Does not apply in the Pit</b></div>" +
+      "</div>" +
+      '<div class="pit-tor">Pit levels 1–5 play at Torment I strength and up, five levels per torment. Your difficulty (' + DIFF.tormentName(tor) + ") is for the acts.</div>" +
+      '<button type="button" class="gbtn hot pit-go" data-act="pit-go">Enter Pit level ' + sel + "</button>" +
+      "</div></div>";
+    return '<div class="pitwrap">' + left + right + "</div>";
+  }
+
+  private diffHtml(): string {
+    const g = this.game();
+    const cur = g.tormentSel();
+    const maxT = g.tormentUnlockedMax();
+    const rows: string[] = [];
+    for (let t = 0; t <= DIFF.TORMENT_MAX; t++) {
+      const d = DIFF.tormentDef(t);
+      const un = t <= maxT;
+      rows.push('<button type="button" class="torrow t' + t + (t === cur ? " sel" : "") + (un ? "" : " locked") + '" data-act="tor-set" data-t="' + t + '"' + (un ? "" : " disabled") + ">" +
+        '<span class="torname">' + DIFF.tormentName(t) + (t === cur ? " <small>(current)</small>" : "") + "</span>" +
+        (un
+          ? '<span class="torstat">Monster life ×' + d.hp + "</span><span class=\"torstat\">Damage ×" + d.dmg + "</span><span class=\"torstat\">XP ×" + d.xp + "</span><span class=\"torstat\">Gold ×" + d.gold + "</span><span class=\"torstat\">Magic find +" + d.mf + "</span>"
+          : '<span class="torlock">🔒 ' + DIFF.tormentLockText(t) + "</span>") +
+        "</button>");
+    }
+    return '<div class="diffwrap"><div class="kfcol diff-l">' + this.kitHead("Difficulty", "☠", '<span class="br-hint">current: ' + DIFF.tormentName(cur) + "</span>") +
+      '<div class="kfbody diff-body"><div class="torlist">' + rows.join("") + "</div>" +
+      '<div class="pit-note">Difficulty applies to the acts and the Sanctum, not to the Pit: pit levels are their own ladder. Higher torments unlock by clearing pit levels. Change it here in Ember Camp.</div>' +
+      (g.pitOpen() ? "" : '<div class="pit-note warn">Torment I opens when you beat Kharos in the Sanctum of the Four.</div>') +
+      "</div></div></div>";
+  }
+
+  private pitDiffAct(act: string, el: HTMLElement) {
+    const g = this.game();
+    if (act === "pit-sel") this.pitSel = Number(el.dataset.n) || 1;
+    else if (act === "pit-page") this.pitSel = Math.max(1, Math.min(g.pitUnlocked(), this.pitSel + (Number(el.dataset.d) || 0)));
+    else if (act === "pit-jump") this.pitSel = g.pitUnlocked();
+    else if (act === "pit-go") {
+      if (g.enterTower(this.pitSel)) this.close();
+      return;
+    } else if (act === "tor-set") g.setTorment(Number(el.dataset.t) || 0);
+    this.renderPanel();
+  }
+
+
+  // ------------------------------------------------------------ v1.74 Brann: sockets and gems
+  private gemIcon(t: GEMS.GemType): string {
+    return '<i class="gemic" style="--gc:' + GEMS.GEM_COLOR[t] + '"></i>';
+  }
+  private gemTotalCount(): number {
+    return Object.values(this.game().gems).reduce((a, n) => a + n, 0);
+  }
+  private brSockCard(it: Item): string {
+    const n = GEMS.socketsOf(it);
+    const max = GEMS.maxSockets(it.baseId);
+    const filled = GEMS.socketGems(it).filter((x) => x).length;
+    return (
+      '<div class="br-card' + (max ? "" : " dim") + '" data-act="br-sub" data-v="sock">' +
+      '<div class="br-ch"><b>Sockets &amp; Gems</b><span>' + (max ? n + "/" + max + " SOCKETS" : "NO SOCKETS") + "</span></div>" +
+      '<div class="br-cd">Add a socket, put gems in (free) or take them out (gold). ' + (n ? filled + " filled." : "") + "</div>" +
+      '<div class="br-crow br-sockrow">' + (n ? GEMS.socketGems(it).map((gk) => { const pg = gk ? GEMS.parseGem(gk) : null; return pg ? this.gemIcon(pg.t) : '<i class="br-sockempty">◇</i>'; }).join("") : '<small>No sockets yet</small>') + "</div>" +
+      (max && n < max ? '<div class="br-cost"><span class="br-gold"><i class="br-coin"></i>' + GEMS.addSocketCost(it).toLocaleString() + " gold to add one</span></div>" : '<div class="br-cost"><span>' + (max ? "All sockets added" : "This item can't have sockets") + "</span></div>") +
+      "</div>"
+    );
+  }
+  private brGemsCard(): string {
+    return (
+      '<div class="br-card" data-act="br-sub" data-v="gems">' +
+      '<div class="br-ch"><b>Combine Gems</b><span>' + this.gemTotalCount() + " GEMS</span></div>" +
+      '<div class="br-cd">' + GEMS.COMBINE_N + " gems of one kind and quality make 1 of the next quality.</div>" +
+      '<div class="br-crow br-sockrow">' + GEMS.GEM_TYPES.map((t) => this.gemIcon(t)).join("") + "</div>" +
+      '<div class="br-cost"><span>Chipped → Normal → Flawless → Perfect</span></div>' +
+      "</div>"
+    );
+  }
+
+  private brSockHtml(it: Item): string {
+    const g = this.game();
+    const res = g.hasResourceBar() ? g.resourceName() : undefined;
+    const kind = GEMS.gemSlotKind(it.baseId);
+    const gs = GEMS.socketGems(it);
+    const aq = g.addSocketQuote(it);
+    const sockRows = gs.length
+      ? gs.map((gk, i) => {
+          const pg = gk ? GEMS.parseGem(gk) : null;
+          if (!pg || !kind) return '<div class="sk-row empty"><span class="br-sockempty">◇</span><span>Empty socket</span></div>';
+          const uq = g.unsocketQuote(it, i);
+          return '<div class="sk-row"><span>' + this.gemIcon(pg.t) + "</span><span><b>" + esc(GEMS.gemName(pg.t, pg.q)) + "</b><small>" + esc(GEMS.gemBonusText(kind, pg.t, pg.q, res)) + "</small></span>" +
+            '<button type="button" class="gbtn dim sk-un" data-act="br-unsocket" data-i="' + i + '"' + (uq.ok ? "" : " disabled") + ">Remove<small>" + uq.cost.toLocaleString() + " gold</small></button></div>";
+        }).join("")
+      : '<div class="sk-row empty"><span>No sockets yet. Add one below.</span></div>';
+    const emptyN = gs.filter((x) => !x).length;
+    const gemRows = GEMS.GEM_TYPES.map((t) => {
+      const cells = [0, 1, 2, 3].map((q) => {
+        const k = GEMS.gemKey(t, q);
+        const n = g.gemCount(k);
+        const ok = n > 0 && emptyN > 0;
+        return '<button type="button" class="sk-gem' + (ok ? "" : " off") + '" data-act="br-socket" data-g="' + k + '"' + (ok ? "" : " disabled") + ">" + this.gemIcon(t) + "<small>" + (GEMS.tierName(q) || "Normal") + "</small><b>" + n + "</b></button>";
+      }).join("");
+      const bonus = kind ? GEMS.gemBonusText(kind, t, 0, res).replace(/^\+?\d+%? /, "") : "";
+      return '<div class="sk-grow"><span class="sk-gname">' + GEMS.GEM_NAME[t] + "<small>" + esc(bonus) + "</small></span>" + cells + "</div>";
+    }).join("");
+    const addBtn = aq.max === 0 ? "" : '<button type="button" class="gbtn hot sk-add" data-act="br-addsock"' + (aq.ok ? "" : " disabled") + ">Add a socket (" + aq.n + "/" + aq.max + ")<small>" + aq.cost.toLocaleString() + " gold</small></button>";
+    const body =
+      '<div class="br-subview sk-view">' +
+      '<div class="br-svh"><b>Sockets &amp; Gems</b><span>Socketing is free · removing a gem costs gold</span></div>' +
+      '<div class="sk-cols"><div class="sk-left"><div class="sk-h">Sockets</div>' + sockRows + addBtn + (aq.why && aq.n < aq.max && aq.max ? '<div class="br-why">' + esc(aq.why) + "</div>" : "") +
+      "</div>" +
+      '<div class="sk-right"><div class="sk-h">Your gems · tap one to socket it' + (emptyN ? "" : " (no empty socket)") + "</div>" + gemRows + "</div></div>" +
+      '<div class="br-svfoot"><button type="button" class="gbtn dim" data-act="br-work">← Back to crafting</button><button type="button" class="gbtn dim" data-act="br-sub" data-v="gems">Combine gems →</button></div>' +
+      "</div>";
+    return this.brWorkLeft(it, false) + '<div class="kfcol br-work-r">' + this.kitHead("Sockets & Gems", "💎", this.brMatsStrip()) + '<div class="kfbody br-wlbody sk-body">' + body + "</div></div>";
+  }
+
+  private brGemsHtml(it: Item | null): string {
+    const g = this.game();
+    const rows = GEMS.GEM_TYPES.map((t) => {
+      const cells = [0, 1, 2, 3].map((q) => {
+        const n = g.gemCount(GEMS.gemKey(t, q));
+        const can = q < GEMS.GEM_TIER_MAX && n >= GEMS.COMBINE_N;
+        return '<div class="gm-cell' + (n ? "" : " zero") + '"><span>' + this.gemIcon(t) + "<small>" + (GEMS.tierName(q) || "Normal") + "</small><b>" + n + "</b></span>" +
+          (q < GEMS.GEM_TIER_MAX ? '<button type="button" class="gm-comb" data-act="br-combine" data-t="' + t + '" data-q="' + q + '"' + (can ? "" : " disabled") + ">Combine " + GEMS.COMBINE_N + " →</button>" : '<span class="gm-top">top</span>') + "</div>";
+      }).join("");
+      return '<div class="gm-row"><span class="sk-gname">' + GEMS.GEM_NAME[t] + "</span>" + cells + "</div>";
+    }).join("");
+    const useItem = !!it && !this.gemsFromPick;
+    const back = useItem ? '<button type="button" class="gbtn dim" data-act="br-work">← Back to crafting</button>' : '<button type="button" class="gbtn dim" data-act="br-pick">← Back</button>';
+    const body = '<div class="br-subview gm-view"><div class="br-svh"><b>Combine Gems</b><span>' + GEMS.COMBINE_N + " of a kind and quality → 1 of the next quality · free</span></div><div class=\"gm-list\">" + rows + "</div>" +
+      '<div class="br-svfoot">' + back + "</div></div>";
+    const left = useItem ? this.brWorkLeft(it!, false) : '<div class="kfcol br-work-l">' + this.kitHead("Gems", "💎") + '<div class="kfbody br-wlbody"><p class="gm-help">Gems drop from monsters and fly to you like crafting materials. They are kept in Brann\'s stores and take no backpack space.</p><p class="gm-help">A gem\'s bonus depends on the item it goes into.</p>' +
+      (["weapon", "armor", "jewel"] as GEMS.GemSlotKind[]).map((k) => '<div class="gm-tbl"><b>' + GEMS.gemSlotLabel[k] + "</b>" + GEMS.GEM_TYPES.map((t) => "<span>" + this.gemIcon(t) + " " + esc(GEMS.gemBonusText(k, t, 3).replace(/^\+?\d+%? /, "")) + "</span>").join("") + "</div>").join("") +
+      "</div></div>";
+    return left + '<div class="kfcol br-work-r">' + this.kitHead("Combine Gems", "💎", this.brMatsStrip()) + '<div class="kfbody br-wlbody gm-body">' + body + "</div></div>";
+  }
+
   // ------------------------------------------------------------ v1.73: Unified Brann the Runesmith (crafting)
   private craftAt: { uid?: number; slot?: EquipSlot } | null = null;
-  private craftView: "pick" | "workshop" | "add" | "temper" | "enchant" | "mw" | "rolls" = "pick";
+  private craftView: "pick" | "workshop" | "add" | "temper" | "enchant" | "mw" | "rolls" | "sock" | "gems" = "pick";
+  /** v1.74: Combine Gems opened from Brann's pick screen (back goes to pick) */
+  private gemsFromPick = false;
   private craftRollsMode: CUBE.RollMode = "temper";
   private craftRollsBack: "workshop" | "add" | "temper" | "enchant" = "workshop";
   private craftCat: CubeCat = "off";
@@ -1394,6 +1586,16 @@ export class Ui {
       const tag = ln.kind === "tempered" ? "<small>tempered</small>" : ln.locked ? "<small>locked</small>" : "";
       return '<div class="br-ln' + (ln.kind === "tempered" ? " tmp" : "") + '">' + this.brCatChip(ln.cat) + "<span>" + txt + "</span>" + tag + "</div>";
     });
+    const ns = GEMS.socketsOf(it);
+    if (ns > 0) {
+      const gs = GEMS.socketGems(it);
+      const kind = GEMS.gemSlotKind(it.baseId);
+      rows.push('<div class="br-socks">' + gs.map((gk) => {
+        const pg = gk ? GEMS.parseGem(gk) : null;
+        if (!pg || !kind) return '<span class="br-sock empty" title="Empty socket">◇</span>';
+        return '<span class="br-sock" title="' + esc(GEMS.gemName(pg.t, pg.q)) + '"><i class="gemic" style="--gc:' + GEMS.GEM_COLOR[pg.t] + '"></i>' + esc(GEMS.gemName(pg.t, pg.q)) + ": " + esc(GEMS.gemBonusText(kind, pg.t, pg.q, res)) + "</span>";
+      }).join("") + "</div>");
+    }
     const empty = MAX_AFFIXES - affixCount(it);
     if (showEmpty && empty > 0 && !CUBE.cubeBlock(it)) {
       rows.push('<div class="br-ln empty"><span class="br-chip emp">+</span><span>' + empty + " empty affix slot" + (empty > 1 ? "s" : "") + "</span></div>");
@@ -1461,7 +1663,8 @@ export class Ui {
       rightBody =
         '<div class="br-empty">' +
         "<p><b>Tap any piece of gear</b> on the left — worn or in your backpack — to craft and modify it.</p>" +
-        "<p>Brann handles <b>Add Affix</b>, <b>Temper</b>, <b>Enchant</b> and <b>Masterwork</b> in one place, using your gold and shared crafting materials.</p>" +
+        "<p>Brann handles <b>Add Affix</b>, <b>Temper</b>, <b>Enchant</b> and <b>Masterwork</b> in one place, using your gold and shared crafting materials. He also adds <b>sockets</b> and sets <b>gems</b>.</p>" +
+        '<button type="button" class="gbtn dim br-gempick" data-act="br-gems-pick">💎 Combine gems (' + this.gemTotalCount() + ')</button>' +
         "</div>";
     } else {
       const blk = CUBE.cubeBlock(it);
@@ -1583,6 +1786,8 @@ export class Ui {
         '<div class="br-crow br-mwpips">Ranks ' + dms + "</div>" +
         (rk >= CUBE.MW_MAX ? '<div class="br-cost"><span>Top rank reached</span></div>' : this.brCostPills(mq.cost)) +
         "</div>" +
+        this.brSockCard(it) +
+        this.brGemsCard() +
         "</div>";
     } else if (this.craftView === "add") {
       const aq = g.craftQuote(it);
@@ -1753,10 +1958,13 @@ export class Ui {
   }
 
   private craftHtml(): string {
+    if (this.craftView === "gems" && this.gemsFromPick) return this.brGemsHtml(null);
     const it = this.brItem();
     if (!it || CUBE.cubeBlock(it)) this.craftView = "pick";
     if (this.craftView === "pick") return this.brPickHtml();
     if (this.craftView === "rolls") return this.brRollsHtml(it!);
+    if (this.craftView === "sock") return this.brSockHtml(it!);
+    if (this.craftView === "gems") return this.brGemsHtml(it!);
     return this.brWorkshopHtml(it!);
   }
 
@@ -1774,6 +1982,7 @@ export class Ui {
         return;
       case "br-pick":
         this.craftView = "pick";
+        this.gemsFromPick = false;
         this.craftMsg = "";
         return;
       case "br-work":
@@ -1872,6 +2081,42 @@ export class Ui {
           this.craftMsg = r.up ? "★ Masterwork rank " + CUBE.mwRank(it) + "! Every number rose." : "✗ Masterwork failed. Materials spent, rank kept at " + CUBE.mwRank(it) + ".";
           if (CUBE.mwRank(it) >= CUBE.MW_MAX) this.craftView = "workshop";
         }
+        return;
+      }
+      case "br-gems-pick":
+        this.gemsFromPick = true;
+        this.craftView = "gems";
+        return;
+      case "br-addsock": {
+        if (!it) return;
+        const err = g.addSocket(it);
+        if (err) this.toast(err);
+        else this.craftMsg = "◇ Socket added (" + GEMS.socketsOf(it) + "/" + GEMS.maxSockets(it.baseId) + ")";
+        return;
+      }
+      case "br-socket": {
+        if (!it) return;
+        const key = el.dataset.g ?? "";
+        const err = g.socketGem(it, key);
+        if (err) this.toast(err);
+        else { const pg = GEMS.parseGem(key)!; this.craftMsg = "◆ Socketed: <b>" + esc(GEMS.gemName(pg.t, pg.q)) + "</b>"; }
+        return;
+      }
+      case "br-unsocket": {
+        if (!it) return;
+        const i = Number(el.dataset.i) || 0;
+        const gk = GEMS.socketGems(it)[i];
+        const err = g.unsocketGem(it, i);
+        if (err) this.toast(err);
+        else { const pg = gk ? GEMS.parseGem(gk) : null; this.craftMsg = "◇ Removed" + (pg ? ": <b>" + esc(GEMS.gemName(pg.t, pg.q)) + "</b>" : "") + " → Brann's stores"; }
+        return;
+      }
+      case "br-combine": {
+        const t = el.dataset.t as GEMS.GemType;
+        const q = Number(el.dataset.q) || 0;
+        const err = g.combineGems(t, q);
+        if (err) this.toast(err);
+        else this.toast("Combined " + GEMS.COMBINE_N + " " + GEMS.gemName(t, q) + "s into 1 " + GEMS.gemName(t, q + 1));
         return;
       }
     }
@@ -2024,6 +2269,15 @@ export class Ui {
       const ck = CUBE.lineKindOf(it, m);
       lines.push(modLine(m, res, isSeasonClass(g.player.cls)) + (ck ? ' <small class="ctagl">' + (ck === "tempered" ? "⚒ tempered" : "🔒 enchanted") + "</small>" : ""));
       if (res && m.s === "mana") lines.push(`<span class="mod arcane-regen">${esc(`+${resourceRegenPerSec(m.v, CLASS_DEF[g.player.cls].manaRegen ?? 1).toFixed(2)} ${res} per second (passive)`)}</span>`);
+    }
+    // v1.74: sockets and the gems in them
+    if (GEMS.socketsOf(it) > 0) {
+      const kind = GEMS.gemSlotKind(it.baseId);
+      const rs = g.hasResourceBar() ? g.resourceName() : undefined;
+      for (const gk of GEMS.socketGems(it)) {
+        const pg = gk ? GEMS.parseGem(gk) : null;
+        lines.push(pg && kind ? `<span class="gemline"><i class="gemic" style="--gc:${GEMS.GEM_COLOR[pg.t]}"></i>${esc(GEMS.gemName(pg.t, pg.q))}: ${esc(GEMS.gemBonusText(kind, pg.t, pg.q, rs))}</span>` : `<span class="gemline empty">◇ Empty socket</span>`);
+      }
     }
     // v1.7.2: spells and skill effects leech at a reduced, uncapped rate; all leech is drained on elites / bosses / later acts
     const showMl = g.usesMana() && (it.mods ?? []).some((m) => m.s === "ml");
@@ -2356,20 +2610,10 @@ export class Ui {
     }).join("");
     // v1.8.1: the Sanctum of the Four, once reached, sits under the camp button
     const sanctum = g.maxFloor >= SANCTUM_FLOOR ? row(SANCTUM_FLOOR, "✧ Sanctum of the Four") : "";
-    // v1.23: Endless Tower waypoints every 5 floors, unlocked up to your best
-    let tower = "";
-    if (g.player.towerOpen) {
-      const best = g.player.towerBest ?? 0;
-      const trows: string[] = [];
-      for (let n = 5; n <= best; n += 5) trows.push(row(towerFloor(n), `Floor ${n}`));
-      const next = Math.ceil((Math.max(1, best) + (best % 5 === 0 && best > 0 ? 1 : 0)) / 5) * 5;
-      if (best < next) trows.push(`<div class="wpnext">Best: floor ${best} · next waypoint at ${next}</div>`);
-      tower = `<div class="wpact"><div class="wph">Endless Tower</div>${trows.join("") || `<div class="wpnext">Best: floor ${best} · next waypoint at 5</div>`}</div>`;
-    }
     return `
       <div class="wpwrap">
-        <div class="wpcamp">${row(0, "Ember Camp")}${sanctum}<small class="hint">Waypoints on level 1 and every 5th level of each act, and every 5 floors of the Endless Tower. Use ⌂ Town and the blue portal to come back to any other level. ☠ = the act's final boss (level ${LEVELS_PER_ACT}).</small></div>
-        <div class="wpacts">${cols}${tower}</div>
+        <div class="wpcamp">${row(0, "Ember Camp")}${sanctum}<small class="hint">Waypoints on level 1 and every 5th level of each act. The Pit is entered at its gate in camp. Use ⌂ Town and the blue portal to come back to any other level. ☠ = the act's final boss (level ${LEVELS_PER_ACT}).</small></div>
+        <div class="wpacts">${cols}</div>
       </div>`;
   }
 
@@ -2388,8 +2632,7 @@ export class Ui {
       <div class="artwrap">
         <div class="arthead"><b>Artifacts</b> · ${p.artifacts.length} of ${ARTIFACTS.length} found<small> · The final bosses of Acts I–IV carry one each. They're kept here, not in your bag, and saved with your hero.</small></div>
         <div class="artgrid">${cards}</div>
-        <div class="artnote">${p.towerOpen ? `⟁ <b>Endless Tower</b> open · best floor ${p.towerBest ?? 0}. Its portal stands in camp, west of the campfire. A camp portal opened in the tower stays open 5 minutes; if it closes while you're away (or you fall), that run ends. You can go back to any tower waypoint you've reached (every 5 floors) from camp.` : `Bring all four to the altar in the Sanctum of the Four, past Vorthak at the end of Act V, to summon Kharos, the First Flame.`}</div>
-      </div>`;
+        <div class="artnote">${p.towerOpen ? `⟁ <b>The Pit</b> open · cleared pit level ${this.game().pitCleared()}. Its gate stands in camp, east of the campfire. Each pit level is its own run of ${DIFF.PIT_STAGES} floors; clear one to unlock the next, and pick any unlocked level at the gate. Only the final boss drops items.` : `Bring all four to the altar in the Sanctum of the Four, past Vorthak at the end of Act V, to summon Kharos, the First Flame.`}</div>`;
   }
 
   // ------------------------------------------------------------ skills

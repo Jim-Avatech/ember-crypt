@@ -36,7 +36,7 @@ describe("kit panels are permanent (no ?kit=1 switch, no old markup)", () => {
     expect(cssSrc).not.toMatch(/\.sgbtns/);
   });
   it("the shop, stash, inventory and Brann all draw their frames with the kit; shop/stash/inv/craft bodies carry .kit", () => {
-    expect(uiSrc).toMatch(/\["shop", "stash", "inv", "craft"\]\.includes\(tab\) \? " kit" : ""/);
+    expect(uiSrc).toMatch(/\["shop", "stash", "inv", "craft", "pit", "diff"\]\.includes\(tab\) \? " kit" : ""/);
     for (const f of ["shopHtml", "stashHtml", "invHtml", "brPickHtml"]) expect(fn(f), f).toMatch(/kitHead\(/);
     expect(fn("shopHtml")).toMatch(/kitShopSide\(\)/);
     expect(fn("stashHtml")).toMatch(/kitStashSide\(\)/);

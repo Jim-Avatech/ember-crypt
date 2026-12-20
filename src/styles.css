@@ -2263,3 +2263,109 @@ body.portrait #rotate {
 :root .pbody-craft .br-rback { flex: none; min-width: 68px; min-height: 36px; font-size: 13px; }
 :root .pbody-craft .br-rcta { flex: none; min-width: 190px; min-height: 36px; font-size: 13px; padding: 4px 12px; }
 :root .ctagl { font-size: 10px; color: #a89468; }
+
+/* ===== v1.74: Difficulty (torments), The Pit level picker, Brann sockets & gems ===== */
+:root #btn-diff { display: block; margin-top: 3px; min-height: 26px; padding: 2px 10px; border-radius: 6px; border: 1px solid #8a6a30; background: linear-gradient(#3a2c18, #221a0e); color: #f0dca0; font: bold 12px Georgia, serif; letter-spacing: .04em; pointer-events: auto; cursor: pointer; }
+:root #btn-diff[hidden] { display: none; }
+:root #btn-diff.t1, :root #btn-diff.t2 { color: #ffd27a; }
+:root #btn-diff.t3, :root #btn-diff.t4 { color: #ffaa5a; border-color: #b0602a; }
+:root #btn-diff.t5, :root #btn-diff.t6 { color: #ff8a6a; border-color: #b0402a; }
+:root #btn-diff.t7, :root #btn-diff.t8 { color: #ff6a8a; border-color: #a02a50; }
+:root .pbody-pit, :root .pbody-diff { display: flex; padding: 6px 8px 8px; min-height: 0; }
+:root .pitwrap { display: flex; gap: 9px; flex: 1; min-height: 0; }
+:root .pitwrap .pit-l { flex: 1 1 auto; min-width: 0; }
+:root .pitwrap .pit-r { flex: 0 0 270px; }
+:root .pitwrap .kfbody, :root .diffwrap .kfbody { display: flex; flex-direction: column; gap: 6px; padding: 6px 8px; min-height: 0; }
+:root .pitwrap .br-hint, :root .diffwrap .br-hint { font-size: 11px; color: #a89468; letter-spacing: 0; text-transform: none; font-weight: 400; }
+:root .pit-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+:root .pitcell { min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 6px; border: 1px solid #5a4526; background: linear-gradient(#2c2216, #1a140c); color: #e8d9a0; font-family: Georgia, serif; }
+:root .pitcell b { font-size: 20px; line-height: 1.1; }
+:root .pitcell small { font-size: 10px; color: #a89468; }
+:root .pitcell.cleared { border-color: #4a7a4a; }
+:root .pitcell.cleared small { color: #8fd08f; }
+:root .pitcell.open { border-color: #9a7a3a; }
+:root .pitcell.locked { opacity: .45; }
+:root .pitcell.sel { border-color: #ffd27a; box-shadow: 0 0 0 2px rgba(255,210,120,.35), inset 0 0 12px rgba(255,180,80,.15); background: linear-gradient(#4a3620, #2a1e10); }
+:root .pit-nav { display: flex; gap: 6px; justify-content: space-between; }
+:root .pit-nav .gbtn { flex: 1; min-height: 36px; font-size: 12px; }
+:root .pit-note { font-size: 11px; color: #b8a680; line-height: 1.35; }
+:root .pit-note.warn { color: #ffb070; }
+:root .pit-rbody { align-items: stretch; }
+:root .pit-big { text-align: center; font: bold 54px Georgia, serif; color: #ffd98a; line-height: 1; text-shadow: 0 0 14px rgba(200,130,255,.5); }
+:root .pit-band { text-align: center; font: bold 14px Georgia, serif; color: #d0b0ff; margin-bottom: 4px; }
+:root .pit-rows { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+:root .pit-rows div { display: flex; justify-content: space-between; gap: 6px; border-bottom: 1px solid rgba(140,110,60,.25); padding: 2px 0; }
+:root .pit-rows span { color: #a89468; }
+:root .pit-rows b { color: #e8d9a0; font-weight: normal; text-align: right; }
+:root .pit-tor { font-size: 11px; color: #b8a680; line-height: 1.35; }
+:root .pit-go { margin-top: auto; min-height: 44px; }
+:root .diffwrap { display: flex; flex: 1; min-height: 0; }
+:root .diffwrap .diff-l { flex: 1; min-width: 0; }
+:root .torlist { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; min-height: 0; }
+:root .torrow { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 3px 10px; border-radius: 6px; border: 1px solid #5a4526; background: linear-gradient(#2c2216, #1a140c); color: #e8d9a0; font: 12px Georgia, serif; text-align: left; }
+:root .torname { flex: 0 0 130px; font-weight: bold; font-size: 14px; }
+:root .torname small { color: #8fd08f; font-weight: normal; }
+:root .torstat { flex: 1; color: #c8b88a; white-space: nowrap; }
+:root .torlock { color: #9a8a6a; }
+:root .torrow.locked { opacity: .6; }
+:root .torrow.sel { border-color: #ffd27a; box-shadow: 0 0 0 2px rgba(255,210,120,.35); background: linear-gradient(#4a3620, #2a1e10); }
+:root .torrow.t3 .torname, :root .torrow.t4 .torname { color: #ffb870; }
+:root .torrow.t5 .torname, :root .torrow.t6 .torname { color: #ff9070; }
+:root .torrow.t7 .torname, :root .torrow.t8 .torname { color: #ff7a98; }
+:root .gemic { display: inline-block; width: 11px; height: 11px; background: var(--gc, #fff); transform: rotate(45deg); border: 1px solid rgba(0,0,0,.6); box-shadow: 0 0 5px var(--gc, #fff), inset 1px 1px 2px rgba(255,255,255,.6); margin: 0 3px; vertical-align: middle; }
+:root .br-socks { display: flex; flex-wrap: wrap; gap: 3px 8px; padding: 2px 4px; font-size: 11px; color: #d8ccf0; }
+:root .br-sock.empty, :root .br-sockempty { color: #8a7a5a; font-style: normal; }
+:root .gemline { color: #d8ccf0; }
+:root .gemline.empty { color: #9a8a6a; }
+:root .pbody-craft .br-grid { grid-template-columns: repeat(3, 1fr) !important; grid-template-rows: 1fr 1fr !important; }
+:root .br-sockrow { display: flex; gap: 4px; align-items: center; min-height: 16px; }
+:root .br-gempick { margin-top: 6px; min-height: 40px; }
+:root .sk-body, :root .gm-body { overflow: hidden; }
+:root .sk-view, :root .gm-view { display: flex; flex-direction: column; gap: 5px; min-height: 0; flex: 1; }
+:root .sk-cols { display: flex; gap: 8px; min-height: 0; flex: 1; }
+:root .sk-left { flex: 0 0 44%; display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow-y: auto; }
+:root .sk-right { flex: 1; display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow-y: auto; }
+:root .sk-h { font-size: 11px; color: #c8a860; text-transform: uppercase; letter-spacing: .08em; }
+:root .sk-row { display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 2px 6px; border: 1px solid #4a3a22; border-radius: 5px; font-size: 12px; color: #e8d9a0; }
+:root .sk-row > span:nth-child(2) { flex: 1; display: flex; flex-direction: column; }
+:root .sk-row small { color: #b8a680; font-size: 10px; }
+:root .sk-row.empty { color: #9a8a6a; }
+:root .sk-un { min-height: 32px; font-size: 11px; padding: 2px 8px; display: flex; flex-direction: column; line-height: 1.1; }
+:root .sk-add { min-height: 40px; display: flex; flex-direction: column; line-height: 1.1; }
+:root .sk-grow { display: flex; align-items: center; gap: 3px; }
+:root .sk-gname { flex: 0 0 78px; font-size: 12px; color: #e8d9a0; display: flex; flex-direction: column; line-height: 1.1; }
+:root .sk-gname small { font-size: 9px; color: #9a8a6a; }
+:root .sk-gem { flex: 1; min-height: 34px; display: flex; align-items: center; justify-content: center; gap: 2px; border-radius: 5px; border: 1px solid #5a4526; background: #221a10; color: #e8d9a0; font-size: 11px; }
+:root .sk-gem small { font-size: 9px; color: #a89468; }
+:root .sk-gem.off { opacity: .4; }
+:root .gm-list { display: flex; flex-direction: column; gap: 3px; overflow-y: auto; min-height: 0; }
+:root .gm-row { display: flex; align-items: center; gap: 4px; }
+:root .gm-cell { flex: 1; display: flex; align-items: center; gap: 3px; min-height: 34px; padding: 1px 4px; border: 1px solid #4a3a22; border-radius: 5px; font-size: 11px; color: #e8d9a0; }
+:root .gm-cell > span:first-child { display: flex; align-items: center; gap: 1px; flex: 1; }
+:root .gm-cell small { font-size: 9px; color: #a89468; }
+:root .gm-cell.zero { opacity: .55; }
+:root .gm-comb { min-height: 30px; padding: 1px 6px; font-size: 10px; border-radius: 4px; border: 1px solid #8a6a30; background: linear-gradient(#3a2c18, #221a0e); color: #f0dca0; }
+:root .gm-comb:disabled { opacity: .35; }
+:root .gm-top { font-size: 10px; color: #8a7a5a; }
+:root .gm-help { font-size: 11px; color: #b8a680; margin: 2px 0; line-height: 1.35; }
+:root .gm-tbl { font-size: 10px; color: #c8b88a; display: flex; flex-wrap: wrap; gap: 1px 6px; margin-top: 3px; }
+:root .gm-tbl b { flex-basis: 100%; color: #e8c878; font-size: 11px; }
+/* v1.74: fit all 9 difficulties and all 7 gem rows on a 393px-tall phone screen */
+:root .torlist { gap: 3px; }
+:root .torrow { min-height: 28px; padding: 1px 10px; font-size: 12px; }
+:root .diffwrap .kfbody { gap: 4px; }
+:root .diffwrap .br-hint { font-size: 10px; line-height: 1.25; }
+:root .sk-grow { gap: 2px; }
+:root .sk-gem { min-height: 28px; }
+:root .sk-right { gap: 1px; }
+:root .gm-list { gap: 2px; }
+:root .gm-cell { min-height: 28px; }
+:root .gm-comb { min-height: 26px; }
+:root .torlist { gap: 2px; }
+:root .torrow { min-height: 25px; }
+:root .sk-gem { min-height: 25px; font-size: 11px; }
+:root .gm-cell { min-height: 25px; }
+:root .gm-comb { min-height: 23px; }
+:root .gm-cell { min-height: 23px; }
+:root .gm-comb { min-height: 21px; }
+:root .gm-list { gap: 1px; }

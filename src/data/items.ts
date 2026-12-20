@@ -1,3 +1,4 @@
+import { gemTotal } from "./gems";
 /**
  * Itemization (v0.3): one base per item class.
  *  - the class sets size, hands, attack speed, damage spread and how requirements grow
@@ -209,6 +210,10 @@ export interface Item {
   def?: number;
   /** v1.71 Horadric Cube state */
   cube?: ItemCube;
+  /** v1.74: sockets on the item */
+  sock?: number;
+  /** v1.74: gem in each socket ("ruby:2"), null = empty */
+  gems?: (string | null)[];
 }
 
 let nextUid = (Date.now() % 1000000) * 10;
@@ -259,9 +264,9 @@ export function baseDamage(b: ItemBase, ilvl: number): [number, number] {
 export function itemDamage(it: Item): [number, number] {
   const b = BASE_BY_ID[it.baseId];
   const [mn, mx] = baseDamage(b, ilvlOf(it));
-  const ed = 1 + modTotal(it, "edmg") / 100;
-  const min = Math.floor(mn * ed) + modTotal(it, "mindmg");
-  return [min, Math.max(min + 1, Math.floor(mx * ed) + modTotal(it, "maxdmg"))];
+  const ed = 1 + (modTotal(it, "edmg") + gemTotal(it, "edmg")) / 100;
+  const min = Math.floor(mn * ed) + modTotal(it, "mindmg") + gemTotal(it, "mindmg");
+  return [min, Math.max(min + 1, Math.floor(mx * ed) + modTotal(it, "maxdmg") + gemTotal(it, "maxdmg"))];
 }
 
 export function baseDefense(b: ItemBase, ilvl: number): number {
@@ -273,7 +278,7 @@ export function itemDefense(it: Item): number {
   const b = BASE_BY_ID[it.baseId];
   const d = baseDefense(b, ilvlOf(it));
   if (!d) return 0;
-  return Math.floor(d * (1 + modTotal(it, "edef") / 100)) + modTotal(it, "def");
+  return Math.floor(d * (1 + (modTotal(it, "edef") + gemTotal(it, "edef")) / 100)) + modTotal(it, "def") + gemTotal(it, "def");
 }
 
 export const beltSlotsOf = (it: Item) => Math.min(4, 1 + Math.floor((ilvlOf(it) - 1) / 6));

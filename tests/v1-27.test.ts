@@ -60,7 +60,7 @@ describe("v1.27 release", () => {
     expect(CURVE_DMG0).toBe(0.3575);
     expect(CURVE_DMG_POW).toBe(1.6);
     expect(BOSS_EASE0).toBe(0.35);
-    expect(TOWER_HP_GROWTH).toBe(1.04);
+    expect(TOWER_HP_GROWTH).toBe(1.055); // v1.74: the Pit grows x1.055 per pit level (was x1.04)
   });
 });
 

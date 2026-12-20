@@ -12,13 +12,14 @@ it("table", () => {
     // v1.55 targets (EC-17): plain packs die in about a second (the tower's later floors are life-only, so they are left out), champion packs, uniques
     // and bosses are real fights, and the biggest hit and the worst second stay around or below 30-40% of life (no coded cap, only the curve)
     // v1.71: EC_CUBE=... (a Horadric Cube kit, tests/cubeKit.ts) only prints the table to compare against
-    if (!ENV.EC_CUBE && label !== "L99 T50") {
+    if (!ENV.EC_CUBE && !label.startsWith("L99 T")) {
       expect(kt[0], label + " trash").toBeLessThan(1.5);
       expect(kt[1], label + " champions").toBeGreaterThan(2.5);
       expect(kt[2], label + " unique").toBeGreaterThan(3);
       expect(kt[3], label + " boss").toBeGreaterThan(kt[0] * 4);
     }
-    for (let i = 0; i < 4 && !ENV.EC_CUBE; i++) {
+    // v1.74: "L99 T25/T50" are now pit levels (3 floors each, steeper curve); their pit targets are checked by tests/v174-pit.sim.test.ts
+    for (let i = 0; i < 4 && !ENV.EC_CUBE && !label.startsWith("L99 T"); i++) {
       expect(inc[i].m, label + " max hit " + SC[i]).toBeLessThan(i === 3 ? 33 : 22);
       expect(inc[i].b, label + " burst " + SC[i]).toBeLessThan(42);
     }

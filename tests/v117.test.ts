@@ -127,7 +127,7 @@ describe("the context attached to a report", () => {
     g.goDungeon(SANCTUM_FLOOR + 2);
     ctx = buildContext({ game: g, ver: "1.17", log: new ActionLog() });
     expect(ctx.where).toBe("tower");
-    expect(ctx.tower_floor).toBe(2);
+    expect(ctx.tower_floor).toBe(1); // v1.74: floor 103 is pit level 1, floor 2
   });
   it("never carries a key, a save code, or anything from storage", () => {
     const g = new Game(events, null, 11, { cls: "barbarian", name: "" });

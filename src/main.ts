@@ -302,7 +302,7 @@ if (game.inTown && game.maxFloor <= 1 && game.player.kills === 0)
 // ---- v1.0: heroes (slots) and the shared stash
 function publishStash() {
   game.stashTabs[game.stashTab] = game.player.stash;
-  saveSharedStash(game.stashAt || Date.now(), game.stashTabs, game.stashUnlocked(), game.mats);
+  saveSharedStash(game.stashAt || Date.now(), game.stashTabs, game.stashUnlocked(), game.mats, game.gems);
 }
 
 /** Tabs open from the highest hero on the device (this hero's level counts before it is saved). */
@@ -326,7 +326,7 @@ function syncStash() {
     let merged = 0;
     for (const tab of tabs) for (const e of tab) if (mergeDuplicateMods(e.item) > 0) merged++;
     for (const tab of tabs) stackPotions(tab); // v1.6.3: loose potions in an older shared stash become stacks (same count)
-    game.applySharedTabs(tabs, sh.open, sh.at, sh.mats);
+    game.applySharedTabs(tabs, sh.open, sh.at, sh.mats, sh.gems);
     if (merged) {
       game.mergedItems += merged;
       publishStash();

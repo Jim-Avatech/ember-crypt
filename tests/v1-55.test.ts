@@ -134,7 +134,8 @@ describe("v1.55 damage curve, tiers, bosses, tower, chargers", () => {
     const a = at(30);
     const b = at(60);
     expect(mlvlOf(towerFloor(30))).toBeGreaterThan(BAL.dmgMlCap);
-    expect(b.hit).toBe(a.hit);
+    expect(b.hit).toBeGreaterThan(a.hit); // v1.74: pit damage grows x1.012 a pit level
+    expect(b.hit).toBeLessThan(a.hit * 1.6);
     expect(b.hp).toBeGreaterThan(a.hp * 2);
   });
   it("a charger's charge is no stronger than its hit, and nothing charges in the first seconds on a floor", () => {

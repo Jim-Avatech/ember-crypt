@@ -9,9 +9,12 @@ import {
   ELEM_COLOR, ELITE_MODS, type Elem, type EliteMod, MONSTERS, type MonsterDef, type MonsterKind, type Shot, scaleAR, scaleDef, scaleDmg, scaleHp, scaleXp, uniqueName,
 } from "./data/monsters";
 import {
-  ACTS, ARTIFACTS, ARTIFACT_BY_ID, ARTIFACT_COLOR, LEVELS_PER_ACT, hasWaypoint, MAX_FLOOR, actDef, actOf, firstFloorOf, floorName, SANCTUM_FLOOR, isSanctum, isTower, towerLevel, towerFloor, isFinalLevel, levelInAct, mlvlOf, xpPenalty, XP_RATE, bossName,
+  ACTS, ARTIFACTS, ARTIFACT_BY_ID, ARTIFACT_COLOR, LEVELS_PER_ACT, hasWaypoint, MAX_FLOOR, actDef, actOf, firstFloorOf, floorName, SANCTUM_FLOOR, isSanctum, isTower, towerLevel, towerFloor, isFinalLevel, levelInAct, mlvlOf, xpPenalty, XP_RATE, bossName, pitStage, isPitFinalStage,
   type ActDef,
 } from "./data/acts";
+import * as DIFF from "./data/difficulty";
+import * as GEMS from "./data/gems";
+import { PIT_STAGES as DIFF_PIT_STAGES } from "./data/difficulty";
 import {
   FRENZY_HOLD, FRENZY_MAX_STACKS, MAX_SKILL_LVL, SKILLS, SKILL_BY_ID, bashAR, bashDmg, boDur, boPct, doubleSwingAR, doubleThrowAR,
   findPotionChance, frenzyAR, frenzyDmg, frenzyIas, frenzyMove, howlDur,
@@ -93,9 +96,9 @@ const postAt = (f: number, [a, b]: [number, number]) => (f <= PARITY_ACTS_END ? 
  * v1.8.1: the Endless Tower keeps climbing: on top of +1 monster level a floor, life x TOWER_HP_GROWTH and damage
  * x TOWER_DMG_GROWTH per tower floor (compounding, no cap), boss hits included.
  */
-export const TOWER_HP_GROWTH = 1.04;
-/** v1.55: tower damage stays flat per floor (strength comes from life; see BAL.dmgMlCap too) */
-export const TOWER_DMG_GROWTH = 1;
+export const TOWER_HP_GROWTH = DIFF.PIT_HP_GROWTH; // v1.74: the Pit, x1.055 per pit level (was x1.04 per tower floor)
+/** v1.55: tower damage stayed flat per floor. v1.74: pit damage grows x1.008 per pit level, so deep pit monsters are dangerous */
+export const TOWER_DMG_GROWTH = DIFF.PIT_DMG_GROWTH;
 export const postHp = (floor: number) => postAt(floor, ACT5_HP) * TOWER_HP_GROWTH ** towerLevel(floor);
 export const postDmg = (floor: number) => postAt(floor, ACT5_DMG) * TOWER_DMG_GROWTH ** towerLevel(floor);
 export const curveHp = (floor: number) => curveAt(floor, CURVE_HP0, CURVE_HP_POW) * postHp(floor);
@@ -154,8 +157,8 @@ export const BIG_BOSS_HIT = 1.15;
 export const BIG_BOSS_HP = 2.5;
 /** v1.8.1: seconds the altar burns before Kharos rises (stand back) */
 export const ALTAR_RISE = 2.5;
-/** v1.8.1: magic find per tower floor, on top of Act V's */
-export const TOWER_MF_PER_FLOOR = 3;
+/** v1.8.1: magic find per tower floor, on top of Act V's. v1.74: per pit level */
+export const TOWER_MF_PER_FLOOR = DIFF.PIT_MF_PER_LEVEL;
 /**
  * v1.8.1: a camp portal opened from the tower stays open this long (the same 5 minutes a level you leave is kept,
  * FLOOR_KEEP_MS). Portals from other levels never close. If a tower portal closes while you're away, the run is over.
@@ -382,6 +385,10 @@ export interface Player {
   towerBest?: number;
   /** v1.71: deepest Endless Tower floor whose boss this hero beat since the Cube (a deeper one guarantees a Pyre Core) */
   pyreBest?: number;
+  /** v1.74: highest pit level cleared (clearing level N unlocks N+1). Absent on older saves: migrated from towerBest */
+  pitCleared?: number;
+  /** v1.74: chosen torment difficulty (0 = Normal) for everything outside the Pit */
+  torment?: number;
   /** v1.9.2: this hero's stable id (survives slot reuse, moves with exports and cloud copies) */
   hid?: string;
   /** v1.9.2: lifetime counters kept with the hero, so a future upload can start from true totals */
@@ -898,7 +905,7 @@ export interface SaveData {
   player: Pick<Player, "level" | "xp" | "base" | "statPoints" | "skillPoints" | "skills" | "slots" | "bag" | "equip" | "gold" | "hpPots" | "mpPots" | "kills"> & {
     /** v1.58 Wildlance stance element (absent = fire) */
     stance?: string;
-    stashGold?: number; stash?: BagEntry[]; unclaimed?: Item[]; artifacts?: FoundArtifact[]; towerOpen?: boolean; towerBest?: number; pyreBest?: number; hid?: string; life?: HeroLife; altSet?: { main?: Item; off?: Item }; weaponSet?: 0 | 1; cls?: HeroClass; name?: string; mainAtk?: string | null; resource?: number; skillMods?: Record<string, string>; modPts?: Record<string, number>;
+    stashGold?: number; stash?: BagEntry[]; unclaimed?: Item[]; artifacts?: FoundArtifact[]; towerOpen?: boolean; towerBest?: number; pyreBest?: number; pitCleared?: number; torment?: number; hid?: string; life?: HeroLife; altSet?: { main?: Item; off?: Item }; weaponSet?: 0 | 1; cls?: HeroClass; name?: string; mainAtk?: string | null; resource?: number; skillMods?: Record<string, string>; modPts?: Record<string, number>;
   };
   /** v1.0: when the (shared) stash last changed; the newest copy of the stash wins across heroes */
   stashAt?: number;
@@ -910,6 +917,8 @@ export interface SaveData {
   stashOpen?: number;
   /** v1.71 Horadric Cube materials (a copy of the shared stash's counters; the newest copy wins like the tabs) */
   mats?: { c: number; s: number; p: number };
+  /** v1.74 gems in Brann's stores (a copy of the shared stash's counters, like mats) */
+  gems?: GEMS.GemBag;
   /** items that didn't fit when an old save was converted */
   migratedSold?: number;
   migratedFrom?: number;
@@ -1293,6 +1302,23 @@ function sanitizeV6(d: SaveData): SaveData {
   d.player.pyreBest = Math.max(0, Math.floor(Number(d.player.pyreBest ?? d.player.towerBest) || 0)) || undefined;
   if (d.player.pyreBest === undefined) delete d.player.pyreBest;
   if (d.mats !== undefined) d.mats = CUBE.cleanMats(d.mats);
+  if (d.gems !== undefined) d.gems = GEMS.cleanGems(d.gems);
+  {
+    // v1.74: the Endless Tower became the Pit. The old towerBest was the highest tower floor reached; reaching floor N
+    // meant floor N-1 was cleared, so pit levels 1..towerBest are open and 1..towerBest-1 count as cleared.
+    const tb = Math.max(0, Math.floor(Number(d.player.towerBest) || 0));
+    // (once saved by v1.74, pitCleared is always written, even as 0, so this runs once per old save)
+    if (d.player.pitCleared === undefined) d.player.pitCleared = Math.max(0, tb - 1);
+    else d.player.pitCleared = Math.max(0, Math.floor(Number(d.player.pitCleared) || 0));
+    d.player.torment = Math.max(0, Math.min(DIFF.TORMENT_MAX, Math.floor(Number(d.player.torment) || 0))) || undefined;
+    if (d.player.torment === undefined) delete d.player.torment;
+    // sockets and gems on items: clean nonsense, keep everything else
+    const pl = d.player as unknown as { bag?: { item?: Item }[]; equip?: Record<string, Item>; altSet?: Record<string, Item>; unclaimed?: Item[]; stash?: { item?: Item }[] };
+    const lists: unknown[] = [pl.bag, pl.stash, d.stashTabs, pl.unclaimed];
+    const fix = (x: unknown) => { if (x && typeof x === "object" && typeof (x as Item).baseId === "string") GEMS.cleanSockets(x as Item); };
+    for (const L of lists) if (Array.isArray(L)) for (const e of L) { if (Array.isArray(e)) e.forEach(fix); else if (e && typeof e === "object" && "item" in e) fix((e as { item?: unknown }).item); else fix(e); }
+    for (const rec of [pl.equip, pl.altSet]) if (rec && typeof rec === "object") Object.values(rec).forEach(fix);
+  }
   // v1.8: Act IV used to be the end. A hero holding the Cinder Crown (Malakar beaten) gets Act V's first waypoint.
   const fifth = firstFloorOf(5);
   if (d.player.artifacts.some((a) => a.id === "cinder_crown") && d.maxFloor < fifth) d.maxFloor = fifth;
@@ -1502,10 +1528,24 @@ export class Game {
   mats: CUBE.Mats = CUBE.noMats();
   /** v1.71: what this trip out of camp picked up (the Cube screen's "+N last run") */
   matsRun: CUBE.Mats = CUBE.noMats();
+  /** v1.74: gems in Brann's stores, account-wide like the materials (key "ruby:2" = Flawless Ruby) */
+  gems: GEMS.GemBag = {};
+  /** v1.74: gem motes on the ground (auto-pickup like material motes) */
+  gemMotes: { id: number; x: number; y: number; g: string; t: number; fly: boolean; vx: number; vy: number }[] = [];
+  private gemToast: Record<string, number> = {};
+  private gemToastT = 0;
   /** v1.71: material motes on the ground; they fly to you within CUBE.MOTE_PICKUP_R tiles */
   motes: { id: number; x: number; y: number; k: CUBE.MatKey; n: number; t: number; fly: boolean; vx: number; vy: number }[] = [];
   private moteToast: CUBE.Mats = CUBE.noMats();
   private moteToastT = 0;
+  /** v1.74: gems roll on their own generator too (loot sequences in the seeded sims stay as they were) */
+  private gemSeed = (Date.now() ^ 0x51ed270b) >>> 0;
+  gemRng = () => {
+    let t = (this.gemSeed = (this.gemSeed + 0x6d2b79f5) >>> 0);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
   /** v1.71: materials roll on their own generator so the seeded sims (Math.random pinned) see the same loot as before */
   private matSeed = (Date.now() ^ 0x9e3779b9) >>> 0;
   matRng = () => {
@@ -1610,6 +1650,7 @@ export class Game {
       this.mergedItems = this.mergeDuplicates();
       this.stashAt = save.stashAt ?? 0;
       this.mats = CUBE.cleanMats(save.mats);
+      this.gems = GEMS.cleanGems(save.gems);
       this.stashUnlockLevel = Math.max(1, this.player.level || 1);
       this.floor = save.floor;
       this.maxFloor = Math.max(save.maxFloor ?? save.floor, save.floor);
@@ -1683,12 +1724,14 @@ export class Game {
     return {
       v: SAVE_VERSION, seed: this.seed, floor: isTower(this.floor) ? Math.min(this.maxFloor, SANCTUM_FLOOR) : this.floor, maxFloor: this.maxFloor, stashAt: this.stashAt, stashTabs: this.stashTabs, stashTab: this.stashTab, stashOpen: this.stashUnlocked(),
       mats: { ...this.mats },
+      gems: { ...this.gems },
       player: {
         cls: p.cls, name: p.name, mainAtk: p.mainAtk,
         level: p.level, xp: p.xp, base: p.base, statPoints: p.statPoints, skillPoints: p.skillPoints,
         skills: p.skills, slots: p.slots.slice(0, SKILL_SLOTS), bag: p.bag, equip: p.equip, gold: p.gold, stashGold: p.stashGold,
         hpPots: p.hpPots, mpPots: p.mpPots, kills: p.kills, artifacts: p.artifacts,
         ...(p.towerOpen ? { towerOpen: true } : {}), ...(p.towerBest ? { towerBest: p.towerBest } : {}), ...(p.pyreBest ? { pyreBest: p.pyreBest } : {}),
+        pitCleared: p.pitCleared ?? 0, ...(p.torment ? { torment: p.torment } : {}),
         ...(p.hid ? { hid: p.hid } : {}), ...(p.life ? { life: p.life } : {}),
         ...(this.hasAltSet() ? { altSet: this.savedAlt() } : {}), ...(p.weaponSet === 1 ? { weaponSet: 1 as const } : {}),
         ...(p.unclaimed?.length ? { unclaimed: p.unclaimed } : {}),
@@ -1879,6 +1922,7 @@ export class Game {
     this.monsters = [];
     this.ground = [];
     this.motes = [];
+    this.gemMotes = [];
     this.floaters = [];
     this.particles = [];
     this.rings = [];
@@ -1944,7 +1988,7 @@ export class Game {
     const l = levelInAct(this.floor);
     this.events.toast(
       isSanctum(this.floor) ? "The Sanctum of the Four — an altar waits for the four artifacts"
-      : isTower(this.floor) ? `The Endless Tower — Floor ${towerLevel(this.floor)}${towerLevel(this.floor) >= (this.player.towerBest ?? 0) ? " (your best)" : ""}`
+      : isTower(this.floor) ? `The Pit — Level ${towerLevel(this.floor)}, floor ${pitStage(this.floor)} of ${DIFF_PIT_STAGES}`
       : l === 1 ? `Act ${a.roman}: ${a.area} — ${a.tagline}` : isFinalLevel(this.floor) ? `${floorName(this.floor)} — the lair of ${MONSTERS[a.finalBoss].name}` : `${floorName(this.floor)}/${LEVELS_PER_ACT}`,
     );
     // v0.9.2: the top-left text is gone, so the first trip down says where the way home is
@@ -2024,6 +2068,7 @@ export class Game {
     this.monsters = [];
     this.ground = [];
     this.motes = [];
+    this.gemMotes = [];
     this.floaters = [];
     this.particles = [];
     this.rings = [];
@@ -2171,12 +2216,16 @@ export class Game {
       if (!m.def.specials?.includes("slam")) m.def = { ...m.def, specials: [...(m.def.specials ?? []), "slam"] };
       return m;
     }
-    const m = this.spawn(act.levelBoss, ml + 1, x, y, pack, { ...MONSTERS[act.levelBoss], name: bossName(act, lvl) });
+    const pitFinal = isPitFinalStage(floor);
+    const m = this.spawn(act.levelBoss, ml + 1, x, y, pack, { ...MONSTERS[act.levelBoss], name: pitFinal ? bossName(act, lvl) + ", Pit Warden" : bossName(act, lvl) });
     // on top of the climbing monster level, each level's boss gets +4% life and +2% damage
     const k = 1 + 0.04 * (lvl - 1);
     m.maxHp = m.hp = Math.round(m.hp * k * 1.25 * BOSS_HP_EXTRA * bossHpMul(mlvlOf(floor))); // v0.8: +25% life on every level boss; v0.9.3: 1.9x v0.9.2
+    // v1.74: the boss at the bottom of a pit run is its final boss: more life, and it hits harder
+    if (pitFinal) m.maxHp = m.hp = Math.round(m.hp * DIFF.pitBossHpMul(towerLevel(floor)));
     this.bossUp(m, floor);
     m.cd = slamEvery(floor) * 0.6;
+    if (pitFinal && !m.def.specials?.includes("slam")) m.def = { ...m.def, specials: [...(m.def.specials ?? []), "slam"] };
     return m;
   }
 
@@ -2187,7 +2236,8 @@ export class Game {
     const lo = raw(m.def.dmgMin);
     const hi = raw(m.def.dmgMax);
     const avg = (lo + hi) / 2 || 1;
-    const k = (bossHitShare(floor) * heroLifeRef(floor)) / avg;
+    const pitFinal = isPitFinalStage(floor) ? DIFF.pitBossDmgMul(towerLevel(floor)) : 1;
+    const k = (bossHitShare(floor) * heroLifeRef(floor) * this.tormentHere().dmg * pitFinal) / avg;
     m.dmgMin = Math.max(1, Math.round(lo * k));
     m.dmgMax = Math.max(m.dmgMin, Math.round(hi * k));
     const mods = bossMods(floor);
@@ -2233,14 +2283,15 @@ export class Game {
 
   private spawn(kind: MonsterKind, mlvl: number, x: number, y: number, pack: number, defOverride?: MonsterDef): Monster {
     const def = defOverride ?? MONSTERS[kind];
-    const ch = curveHp(this.floor);
-    const cd = curveDmg(this.floor) * dmgBend(this.floor);
+    const tor = this.tormentHere();
+    const ch = curveHp(this.floor) * tor.hp;
+    const cd = curveDmg(this.floor) * dmgBend(this.floor) * tor.dmg;
     const dml = Math.min(mlvl, BAL.dmgMlCap);
     const hp = Math.round(scaleHp(def.hp, mlvl) * MON_HP * ch);
     const m: Monster = {
       id: this.nextId++, def, mlvl, x, y, hp, maxHp: hp,
       dmgMin: Math.max(1, Math.round(scaleDmg(def.dmgMin, dml) * MON_DMG * cd)), dmgMax: Math.max(1, Math.round(scaleDmg(def.dmgMax, dml) * MON_DMG * cd)),
-      ar: scaleAR(def.ar, mlvl), defense: scaleDef(def.def, mlvl), xp: Math.max(1, Math.round(scaleXp(def.xp, mlvl) * actDef(Math.max(1, this.floor)).reward * XP_RATE)),
+      ar: scaleAR(def.ar, mlvl), defense: scaleDef(def.def, mlvl), xp: Math.max(1, Math.round(scaleXp(def.xp, mlvl) * actDef(Math.max(1, this.floor)).reward * XP_RATE * tor.xp)),
       state: "idle", atkT: 0, windT: 0, stunT: 0, fearT: 0, kx: 0, ky: 0, flash: 0, fx: 0, fy: 1,
       walkPhase: Math.random() * 6, pack, homeX: x, homeY: y, wanderT: Math.random() * 3, wx: x, wy: y,
       deadT: 0, searched: false, lastHurt: -99, cd: rand(0.5, 2), charging: 0, cdx: 0, cdy: 0, spIdx: 0, fuse: -1, minion: false, elite: 0, mods: [],
@@ -2250,11 +2301,45 @@ export class Game {
     return m;
   }
 
+  // ------------------------------------------------------------------ v1.74 torment difficulty
+  /** the chosen torment (0 = Normal) */
+  tormentSel(): number {
+    return Math.max(0, Math.min(DIFF.TORMENT_MAX, Math.floor(this.player.torment ?? 0)));
+  }
+  /** the torment that applies where you are now: the chosen one outside the Pit; the Pit has its own curve */
+  tormentHere(): DIFF.TormentDef {
+    return DIFF.tormentDef(isTower(this.floor) && !this.inTown ? 0 : this.tormentSel());
+  }
+  pitOpen(): boolean {
+    return !!this.player.towerOpen;
+  }
+  pitCleared(): number {
+    return Math.max(0, Math.floor(this.player.pitCleared ?? 0));
+  }
+  /** highest pit level you may start (clearing N opens N+1) */
+  pitUnlocked(): number {
+    return this.pitCleared() + 1;
+  }
+  tormentUnlockedMax(): number {
+    let t = 0;
+    for (let k = 1; k <= DIFF.TORMENT_MAX; k++) if (DIFF.tormentUnlocked(k, this.pitOpen(), this.pitCleared())) t = k;
+    return t;
+  }
+  /** pick a torment in camp (only an unlocked one) */
+  setTorment(t: number): boolean {
+    t = Math.floor(t);
+    if (!this.inTown || t < 0 || t > DIFF.TORMENT_MAX || t > this.tormentUnlockedMax()) return false;
+    this.player.torment = t || undefined;
+    this.events.toast(t ? DIFF.tormentName(t) + ": monsters are tougher and rewards are better." : "Normal difficulty.");
+    this.events.changed();
+    return true;
+  }
+
   // ------------------------------------------------------------------ derived stats
   /** Sum of one stat over all equipped items. */
   gear(k: StatKey): number {
     let t = 0;
-    for (const it of this.worn()) t += modTotal(it, k);
+    for (const it of this.worn()) t += modTotal(it, k) + GEMS.gemTotal(it, k);
     return t;
   }
 
@@ -2279,13 +2364,13 @@ export class Game {
     for (let pass = 0; pass < 12; pass++) {
       let str = p.base.str;
       let dex = p.base.dex;
-      for (const sl of EQUIP_ORDER) if (eq[sl] && !off.has(sl)) { str += modTotal(eq[sl], "str"); dex += modTotal(eq[sl], "dex"); }
+      for (const sl of EQUIP_ORDER) if (eq[sl] && !off.has(sl)) { str += modTotal(eq[sl], "str") + GEMS.gemTotal(eq[sl], "str"); dex += modTotal(eq[sl], "dex") + GEMS.gemTotal(eq[sl], "dex"); }
       let changed = false;
       for (const sl of EQUIP_ORDER) {
         const it = eq[sl];
         if (!it || off.has(sl)) continue;
         const r = itemReqs(it);
-        if (str - modTotal(it, "str") < r.str || dex - modTotal(it, "dex") < r.dex || p.level < r.lvl) {
+        if (str - modTotal(it, "str") - GEMS.gemTotal(it, "str") < r.str || dex - modTotal(it, "dex") - GEMS.gemTotal(it, "dex") < r.dex || p.level < r.lvl) {
           off.add(sl);
           changed = true;
         }
@@ -2609,7 +2694,7 @@ export class Game {
         const off = this.inactiveSlots();
         let str = p.base.str;
         let dex = p.base.dex;
-        for (const sl of EQUIP_ORDER) if (sl !== slot && p.equip[sl] && !off.has(sl)) { str += modTotal(p.equip[sl], "str"); dex += modTotal(p.equip[sl], "dex"); }
+        for (const sl of EQUIP_ORDER) if (sl !== slot && p.equip[sl] && !off.has(sl)) { str += modTotal(p.equip[sl], "str") + GEMS.gemTotal(p.equip[sl], "str"); dex += modTotal(p.equip[sl], "dex") + GEMS.gemTotal(p.equip[sl], "dex"); }
         if (str < r.str) p.base.str += r.str - str;
         if (dex < r.dex) p.base.dex += r.dex - dex;
         if (p.level < r.lvl) p.level = r.lvl;
@@ -2768,6 +2853,7 @@ export class Game {
       }
     }
     if (this.motes.length || this.moteToastT > 0) this.updateMotes(dt);
+    if (this.gemMotes.length || this.gemToastT > 0) this.updateGemMotes(dt);
     this.exploreT -= dt;
     if (this.exploreT <= 0) {
       this.exploreT = 0.2;
@@ -5383,7 +5469,8 @@ export class Game {
           this.events.sound("howl");
         } else if (chance(findItemChance(lvl) / 100)) {
           const mf = this.derived().mf + (actDef(this.floor).n - 1) * 20;
-          this.dropAt(best.x, best.y, { item: rollDrop(best.mlvl, mf, false, Math.random, this.player.cls) });
+          if (isTower(this.floor)) this.floatAt(best.x, best.y, "Nothing", "#aaa", 13); // v1.74: pit items come only from the final boss
+          else this.dropLoot(best.x, best.y, best.mlvl, mf, false);
           this.events.sound("drop");
         } else this.floatAt(best.x, best.y, "Nothing", "#aaa", 13);
         return true;
@@ -5751,11 +5838,16 @@ export class Game {
     this.gainXp(Math.max(1, Math.round(m.xp * xpPenalty(p.level, m.mlvl))));
     // loot: deeper acts add magic find, so blue/yellow drops get more common as you go
     const act = actDef(this.floor);
-    const mf = this.derived().mf + (act.n - 1) * 20 + (levelInAct(this.floor) - 1) + TOWER_MF_PER_FLOOR * towerLevel(this.floor);
+    const tor = this.tormentHere();
+    const mf = this.derived().mf + (act.n - 1) * 20 + (levelInAct(this.floor) - 1) + TOWER_MF_PER_FLOOR * towerLevel(this.floor) + tor.mf;
+    const inPit = isTower(this.floor);
+    const pitFinal = isPitFinalStage(this.floor);
     if (m.def.rank !== "normal") {
       const final = m.def.rank === "final";
       this.events.shake(final ? 14 : 10);
-      for (let i = 0; i < (final ? 5 : 3); i++) this.dropAt(m.x, m.y, { item: rollDrop(m.mlvl, mf + (final ? 50 : 0), true, Math.random, this.player.cls) });
+      // v1.74: in the Pit only the final boss (bottom floor of the run) drops items; it drops the run's whole haul
+      if (!inPit) for (let i = 0; i < (final ? 5 : 3); i++) this.dropLoot(m.x, m.y, m.mlvl, mf + (final ? 50 : 0), true);
+      else if (pitFinal) for (let i = 0; i < 8; i++) this.dropLoot(m.x, m.y, m.mlvl + Math.floor(towerLevel(this.floor) / 4), mf + 50, true);
       this.dropAt(m.x, m.y, { gold: this.goldAmount(randInt(40, 90) * m.mlvl * (final ? 2 : 1)) });
       this.dropAt(m.x, m.y, { item: makeItem("hp_potion") });
       this.dropAt(m.x, m.y, { item: makeItem(this.usesMana() ? "mp_potion" : "hp_potion") });
@@ -5765,7 +5857,7 @@ export class Game {
       if (final) {
         const art = act.artifact;
         if (art && !this.player.artifacts.some((a) => a.id === art.id)) this.dropArtifact(m.x, m.y, art.id);
-        else this.dropAt(m.x, m.y, { item: rollDrop(m.mlvl, mf + 100, true, Math.random, this.player.cls) });
+        else this.dropLoot(m.x, m.y, m.mlvl, mf + 100, true);
       }
       // other monsters flee their dead boss's room
       for (const o of this.monsters) if (o.minion && o.state !== "dead") this.kill(o);
@@ -5774,12 +5866,15 @@ export class Game {
         this.victory = true;
         const first = !this.player.towerOpen;
         this.player.towerOpen = true;
-        this.events.toast(`${m.def.name} is slain!${first ? " A tower portal has opened in Ember Camp." : ""}`);
+        this.events.toast(`${m.def.name} is slain!${first ? " The Pit has opened in Ember Camp." : ""}`);
+      } else if (inPit && pitFinal) {
+        // v1.74: the pit run is cleared: the next pit level opens, and a portal home stands by the boss
+        this.pitClearedRun(m);
       } else {
         this.stairs = exitStairs(this.level);
         const next = ACTS[act.n];
         this.events.toast(
-          isTower(this.floor) ? `${m.def.name} is slain! The stairs lead up to tower floor ${towerLevel(this.floor) + 1}.`
+          inPit ? `${m.def.name} is slain! The stairs lead down to floor ${pitStage(this.floor) + 1} of ${DIFF_PIT_STAGES} (Pit level ${towerLevel(this.floor)}).`
           : this.floor === MAX_FLOOR ? `${m.def.name} is slain! The way to the Sanctum of the Four is open.`
           : final && next ? `${m.def.name} is slain! The way to Act ${next.roman}, ${next.area}, is open.` : `${m.def.name} is slain! Stairs down have opened.`,
         );
@@ -5788,17 +5883,18 @@ export class Game {
       // champions and uniques: better loot (uniques always drop magic or better)
       const u = m.elite === 2;
       // v0.9.1: half as many items (uniques 2 -> 1, champions 1 -> a 50% chance); each item's quality roll is unchanged
-      if (chance(u ? UNIQUE_ITEM_CHANCE : ELITE_ITEM_CHANCE)) this.dropAt(m.x, m.y, { item: rollDrop(m.mlvl, mf + (u ? 100 : 50), u, Math.random, this.player.cls) });
+      if (!inPit && chance(u ? UNIQUE_ITEM_CHANCE : ELITE_ITEM_CHANCE)) this.dropLoot(m.x, m.y, m.mlvl, mf + (u ? 100 : 50), u);
       this.dropAt(m.x, m.y, { gold: this.goldAmount(randInt(8, 20) * m.mlvl * (u ? 2 : 1)) });
       if (u) this.events.sound("boss");
     } else if (!m.minion || chance(0.3)) {
       const r = Math.random();
       // v0.9.1: items 8.5% (was 17%); gold 20% and potions 9% unchanged
-      if (r < ITEM_DROP) this.dropAt(m.x, m.y, { item: rollDrop(m.mlvl, mf, false, Math.random, this.player.cls) });
+      if (r < ITEM_DROP) { if (inPit) this.dropAt(m.x, m.y, { gold: this.goldAmount(randInt(3, 12) * m.mlvl) }); else this.dropLoot(m.x, m.y, m.mlvl, mf, false); }
       else if (r < ITEM_DROP + 0.2) this.dropAt(m.x, m.y, { gold: this.goldAmount(randInt(3, 12) * m.mlvl) });
       else if (r < ITEM_DROP + 0.29) this.dropAt(m.x, m.y, { item: makeItem(chance(0.7) || !this.usesMana() ? "hp_potion" : "mp_potion") }); // v0.8: 9% (was 13%)
     }
     this.dropMats(m);
+    this.dropGems(m);
     // Fire Enchanted monsters burst into flame when they die
     if (m.mods?.includes("fire"))
       this.novas.push({ x: m.x, y: m.y, t: 0, warn: 0.5, radius: 1.7, elem: "fire", dmgMin: m.dmgMin * 0.8, dmgMax: m.dmgMax, done: false });
@@ -5813,7 +5909,16 @@ export class Game {
 
   /** Gold find from gear. */
   private goldAmount(n: number) {
-    return Math.max(1, Math.round(n * (1 + this.derived().gf / 100)));
+    return Math.max(1, Math.round(n * (1 + this.derived().gf / 100) * this.tormentHere().gold));
+  }
+
+  /** v1.74: an item drop: torment raises its item level outside the Pit, and some drops come with sockets */
+  dropLoot(x: number, y: number, mlvl: number, mf: number, boss: boolean) {
+    const tor = this.tormentHere();
+    const it = rollDrop(mlvl + tor.ilvl, mf, boss, Math.random, this.player.cls);
+    const pit = isTower(this.floor) ? towerLevel(this.floor) : 0;
+    GEMS.rollSockets(it, tor.socketAdd + Math.min(0.1, pit * 0.002), this.gemRng);
+    this.dropAt(x, y, { item: it });
   }
 
   gainXp(n: number) {
@@ -6888,7 +6993,7 @@ export class Game {
     this.portal = { x: px, y: py, floor, snap, ...(isTower(floor) ? { expires: this.now() + TOWER_PORTAL_MS } : {}) };
     this.snd("stairs", "portal_open");
     this.events.toast(
-      isTower(floor) ? `Back in Ember Camp. The portal back to tower floor ${towerLevel(floor)} stays open for ${Math.round(TOWER_PORTAL_MS / 60000)} minutes.`
+      isTower(floor) ? `Back in Ember Camp. The portal back to Pit level ${towerLevel(floor)} stays open for ${Math.round(TOWER_PORTAL_MS / 60000)} minutes.`
       : `Back in Ember Camp. The blue portal returns you to ${floorName(floor)}.`,
     );
     this.events.changed();
@@ -6987,12 +7092,51 @@ export class Game {
     return !!this.player.towerOpen && this.inTown && !this.player.dead && Math.hypot(TOWER_PORTAL_AT.x - this.player.x, TOWER_PORTAL_AT.y - this.player.y) < 1.8;
   }
 
-  /** Step into the Endless Tower: always a new run from tower floor 1 (an open portal into an old run closes). */
-  enterTower(): boolean {
+  /** v1.74: start a Pit run at pit level n (any unlocked level) from camp. An older pit run is closed. */
+  enterTower(n = 1): boolean {
     if (!this.player.towerOpen || !this.inTown) return false;
+    n = Math.floor(n);
+    if (!(n >= 1) || n > this.pitUnlocked()) return false;
     if (this.towerRun || (this.portal && isTower(this.portal.floor))) this.endTowerRun(null);
     this.towerRun = { started: this.now() };
-    this.goDungeon(towerFloor(1));
+    this.pitDone = false;
+    this.goDungeon(towerFloor(n, 1));
+    return true;
+  }
+  pitDone = false;
+  /** where the pit exit portal stands (by the final boss) */
+  pitExitAt: { x: number; y: number } | null = null;
+  nearPitExit(): boolean {
+    const e = this.pitExitAt;
+    return !!e && this.pitDone && isTower(this.floor) && !this.inTown && !this.player.dead && Math.hypot(e.x - this.player.x, e.y - this.player.y) < 1.8;
+  }
+  /** v1.74: the final boss of a pit run fell */
+  pitClearedRun(m: Monster) {
+    const n = towerLevel(this.floor);
+    const p = this.player;
+    const before = this.pitCleared();
+    const tBefore = this.tormentUnlockedMax();
+    p.pitCleared = Math.max(before, n);
+    p.towerBest = Math.max(p.towerBest ?? 0, n);
+    this.pitDone = true;
+    this.pitExitAt = { x: m.x, y: m.y + 1.2 };
+    this.stairs = null;
+    let msg = m.def.name + " is slain! Pit level " + n + " cleared.";
+    if (n > before) msg += " Pit level " + (n + 1) + " is unlocked.";
+    const tAfter = this.tormentUnlockedMax();
+    if (tAfter > tBefore) msg += " " + DIFF.tormentName(tAfter) + " is unlocked!";
+    msg += " Take the portal back to Ember Camp.";
+    this.events.toast(msg);
+    this.m("pit_clear", { pit: n, cleared: p.pitCleared ?? 0 });
+    this.events.changed();
+  }
+  /** v1.74: leave a cleared pit run for camp */
+  leavePit(): boolean {
+    if (!isTower(this.floor) || this.inTown || !this.pitDone) return false;
+    this.endTowerRun(null);
+    this.pitDone = false;
+    this.goTown(true);
+    this.events.toast("Back in Ember Camp. Pit levels cleared: " + this.pitCleared() + ". Next: Pit level " + this.pitUnlocked() + ".");
     return true;
   }
 
@@ -7002,7 +7146,9 @@ export class Game {
     if (this.portal && isTower(this.portal.floor)) this.portal = null;
     this.towerRun = null;
     for (const f of [...this.floorCache.keys()]) if (isTower(f)) this.floorCache.delete(f);
-    if (why && had) this.events.toast(`${why}. Your tower run is over (best: floor ${this.player.towerBest ?? 0}).`);
+    this.pitDone = false;
+    this.pitExitAt = null;
+    if (why && had) this.events.toast(`${why}. Your pit run is over (cleared: Pit level ${this.pitCleared()}).`);
     this.events.changed();
   }
 
@@ -7017,9 +7163,9 @@ export class Game {
     if (e && this.now() >= e) this.endTowerRun("The tower portal has closed");
   }
 
-  /** v1.23: a reached Endless Tower waypoint (every 5 floors, up to your best) can be opened from camp. */
-  canTowerWaypoint(floor: number): boolean {
-    return !!this.player.towerOpen && isTower(floor) && hasWaypoint(floor) && towerLevel(floor) <= (this.player.towerBest ?? 0);
+  /** v1.74: the Pit has no waypoints any more (pick a pit level at the Pit gate in camp) */
+  canTowerWaypoint(_floor: number): boolean {
+    return false;
   }
 
   /** Waypoint travel: 0 = camp, n = crypt level n (if reached before), or a reached tower waypoint. */
@@ -7128,8 +7274,9 @@ export class Game {
   }
 
   /** Take every tab (and how many are open) from the newest shared copy. */
-  applySharedTabs(tabs: BagEntry[][], open: number, at: number, mats?: unknown) {
+  applySharedTabs(tabs: BagEntry[][], open: number, at: number, mats?: unknown, gems?: unknown) {
     if (mats !== undefined) this.mats = CUBE.cleanMats(mats);
+    if (gems !== undefined) this.gems = GEMS.cleanGems(gems);
     this.stashTabs = normalizeStashTabs(tabs);
     this.stashOpen = Math.max(this.stashOpen, Math.max(STASH_TABS_START, Math.min(STASH_TABS, Math.floor(open) || 0)));
     this.stashTab = Math.min(this.stashTab, this.stashUnlocked() - 1);
@@ -7361,7 +7508,7 @@ export class Game {
 
   descend() {
     // v1.8.1: Act V's last level leads to the Sanctum; the Sanctum has no stairs; the tower climbs without end
-    if (isSanctum(this.floor) || this.floor >= TOP_FLOOR) return;
+    if (isSanctum(this.floor) || this.floor >= TOP_FLOOR || isPitFinalStage(this.floor)) return;
     this.goDungeon(this.floor + 1);
   }
 
@@ -7376,7 +7523,7 @@ export class Game {
    * is ended or kept by the portal rules, not by stairs).
    */
   hasReturn(floor = this.floor): boolean {
-    return !this.inTown && floor >= 1 && !(isTower(floor) && towerLevel(floor) <= 1);
+    return !this.inTown && floor >= 1 && !(isTower(floor) && pitStage(floor) <= 1);
   }
   /** where the return staircase stands on this level (null in camp and on levels without one) */
   returnStairs(): { x: number; y: number } | null {
@@ -7519,6 +7666,151 @@ export class Game {
       }
     }
   }
+  // ------------------------------------------------------------------ v1.74 gems and sockets (Brann)
+  /** a kill's gem: a gem mote at the body (own generator) */
+  private dropGems(m: Monster) {
+    if (this.inTown || m.dummy) return;
+    const boss = m.def.rank !== "normal";
+    const kind = boss ? "boss" : m.elite === 2 ? "unique" : m.elite ? "champion" : "normal";
+    if (m.minion && !boss && this.gemRng() >= 0.3) return;
+    const pit = isTower(this.floor) ? towerLevel(this.floor) : 0;
+    const tor = this.tormentHere();
+    let chance = GEMS.GEM_DROP[kind] * tor.gem * (pit ? 1 + Math.min(1, pit / 40) : 1);
+    if (pit && boss && isPitFinalStage(this.floor)) chance = 1;
+    if (this.gemRng() >= chance) return;
+    const depth = pit ? pit : tor.t * 5 + Math.max(0, actDef(this.floor).n - 3) * 2;
+    const t = GEMS.rollGemType(this.gemRng);
+    const q = GEMS.rollGemTier(m.mlvl, depth, this.gemRng);
+    const a = this.gemRng() * Math.PI * 2;
+    const sp = 1.2 + this.gemRng() * 1.2;
+    this.gemMotes.push({ id: this.nextId++, x: m.x, y: m.y, g: GEMS.gemKey(t, q), t: 0, fly: false, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp });
+    if (pit && boss && isPitFinalStage(this.floor) && this.gemRng() < 0.5) {
+      const t2 = GEMS.rollGemType(this.gemRng);
+      this.gemMotes.push({ id: this.nextId++, x: m.x, y: m.y, g: GEMS.gemKey(t2, GEMS.rollGemTier(m.mlvl, depth, this.gemRng)), t: 0, fly: false, vx: -Math.cos(a) * sp, vy: -Math.sin(a) * sp });
+    }
+  }
+  private updateGemMotes(dt: number) {
+    const p = this.player;
+    for (const mo of this.gemMotes) {
+      mo.t += dt;
+      if (!mo.fly) {
+        const k = Math.max(0, 1 - mo.t / 0.35);
+        const nx = mo.x + mo.vx * k * dt;
+        const ny = mo.y + mo.vy * k * dt;
+        if (isFloor(this.level, Math.floor(nx), Math.floor(ny))) { mo.x = nx; mo.y = ny; }
+        if (mo.t > 0.3 && !p.dead && Math.hypot(mo.x - p.x, mo.y - p.y) < CUBE.MOTE_PICKUP_R) mo.fly = true;
+      } else {
+        const dx = p.x - mo.x;
+        const dy = p.y - mo.y;
+        const d = Math.hypot(dx, dy) || 1;
+        const sp = Math.min(d / dt, 6 + 14 * Math.min(1, mo.t));
+        mo.x += (dx / d) * sp * dt;
+        mo.y += (dy / d) * sp * dt;
+      }
+      if (mo.fly && Math.hypot(mo.x - p.x, mo.y - p.y) < 0.35) {
+        (mo as { done?: boolean }).done = true;
+        this.gems[mo.g] = (this.gems[mo.g] ?? 0) + 1;
+        this.stashAt = Date.now();
+        this.gemToast[mo.g] = (this.gemToast[mo.g] ?? 0) + 1;
+        this.gemToastT = 0.4;
+      }
+    }
+    this.gemMotes = this.gemMotes.filter((mo) => !(mo as { done?: boolean }).done);
+    if (this.gemToastT > 0) {
+      this.gemToastT -= dt;
+      if (this.gemToastT <= 0) {
+        const t = Object.entries(this.gemToast).map(([k, n]) => { const g = GEMS.parseGem(k)!; return "+" + n + " " + GEMS.gemName(g.t, g.q); });
+        if (t.length) this.events.toast(t.join(" · ") + " → Brann's stores");
+        this.gemToast = {};
+      }
+    }
+  }
+  gemCount(key: string): number {
+    return this.gems[key] ?? 0;
+  }
+  private gemSpend(key: string, n: number) {
+    const left = (this.gems[key] ?? 0) - n;
+    if (left > 0) this.gems[key] = left; else delete this.gems[key];
+    this.stashAt = Date.now();
+  }
+  /** gold you can spend (carried + stash), like Brann's other crafts */
+  private spendGold(n: number) {
+    const p = this.player;
+    const carry = Math.min(p.gold, n);
+    p.gold -= carry;
+    if (n > carry) p.stashGold = (p.stashGold ?? 0) - (n - carry);
+  }
+  /** Brann: 3 gems of one kind and quality -> 1 of the next quality */
+  combineGems(t: GEMS.GemType, q: number): string | null {
+    if (q >= GEMS.GEM_TIER_MAX) return "Perfect gems can't be combined further";
+    const k = GEMS.gemKey(t, q);
+    if (this.gemCount(k) < GEMS.COMBINE_N) return "You need " + GEMS.COMBINE_N + " " + GEMS.gemName(t, q) + "s";
+    this.gemSpend(k, GEMS.COMBINE_N);
+    const up = GEMS.gemKey(t, q + 1);
+    this.gems[up] = (this.gems[up] ?? 0) + 1;
+    this.events.changed();
+    return null;
+  }
+  /** combine as many times as possible for one kind and quality */
+  combineAllGems(t: GEMS.GemType, q: number): number {
+    let n = 0;
+    while (this.combineGems(t, q) === null) n++;
+    return n;
+  }
+  socketBlock(it: Item): string | null {
+    return CUBE.cubeBlock(it) ?? (GEMS.maxSockets(it.baseId) ? null : "This item can't have sockets");
+  }
+  addSocketQuote(it: Item) {
+    const n = GEMS.socketsOf(it);
+    const max = GEMS.maxSockets(it.baseId);
+    const cost = GEMS.addSocketCost(it);
+    const why = this.socketBlock(it) ?? (n >= max ? "This item has all " + max + " sockets it can hold" : this.respecFunds() < cost ? "Not enough gold" : null);
+    return { n, max, cost, ok: !why, why };
+  }
+  addSocket(it: Item): string | null {
+    const q = this.addSocketQuote(it);
+    if (q.why) return q.why;
+    this.spendGold(q.cost);
+    it.sock = q.n + 1;
+    this.events.changed();
+    return null;
+  }
+  /** socket a gem into the first empty socket (free) */
+  socketGem(it: Item, key: string): string | null {
+    if (this.socketBlock(it)) return this.socketBlock(it);
+    if (!GEMS.parseGem(key)) return "Unknown gem";
+    if (this.gemCount(key) < 1) return "You don't have that gem";
+    const g = GEMS.socketGems(it);
+    const i = g.indexOf(null);
+    if (i < 0) return g.length ? "No empty socket" : "This item has no sockets";
+    g[i] = key;
+    it.gems = g;
+    this.gemSpend(key, 1);
+    this.events.changed();
+    return null;
+  }
+  unsocketQuote(it: Item, i: number) {
+    const g = GEMS.socketGems(it)[i];
+    const pg = g ? GEMS.parseGem(g) : null;
+    const cost = pg ? GEMS.unsocketCost(pg.q) : 0;
+    const why = !pg ? "That socket is empty" : this.respecFunds() < cost ? "Not enough gold" : null;
+    return { gem: g, cost, ok: !why, why };
+  }
+  /** Brann takes a gem out for gold; the gem goes back to his stores */
+  unsocketGem(it: Item, i: number): string | null {
+    const q = this.unsocketQuote(it, i);
+    if (q.why) return q.why;
+    this.spendGold(q.cost);
+    const g = GEMS.socketGems(it);
+    const key = g[i]!;
+    g[i] = null;
+    if (g.some((x) => x)) it.gems = g; else delete it.gems;
+    this.gems[key] = (this.gems[key] ?? 0) + 1;
+    this.stashAt = Date.now();
+    this.events.changed();
+    return null;
+  }
+
   /** add materials to the Cube (and count them for the shared-stash sync) */
   depositMat(k: CUBE.MatKey, n: number) {
     const p = this.player;
@@ -7621,8 +7913,9 @@ export class Game {
   }
 
   /** The one context action shown above the controls. */
-  contextAction(): "descend" | "ascend" | "waypoint" | "trade" | "craft" | "stash" | "portal" | "tower" | "altar" | null {
+  contextAction(): "descend" | "ascend" | "waypoint" | "trade" | "craft" | "stash" | "portal" | "tower" | "altar" | "pitexit" | null {
     if (this.nearStairs()) return "descend";
+    if (this.nearPitExit()) return "pitexit";
     if (this.nearReturn()) return "ascend";
     if (this.nearAltar()) return "altar";
     if (this.nearTowerPortal()) return "tower";

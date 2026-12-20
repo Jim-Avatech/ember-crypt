@@ -12,6 +12,18 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.74",
+    date: "2026-12-20",
+    title: "Torment difficulty, the Pit, and gems with sockets",
+    notes: [
+      "Difficulty: a button in Ember Camp (under the minimap) lets you pick Normal or Torment I to VIII for the acts and the Sanctum. Higher torments make monsters tougher and give more XP, gold, magic find and better item levels. The Pit ignores this setting, because pit levels are their own ladder.",
+      "The Endless Tower is now the Pit. Its gate in camp opens a level picker. Each pit level is one run of 3 floors: beat the boss at the bottom, take the portal back to camp, and the next pit level unlocks. You can start any unlocked level you have opened. The Pit is no longer in the waypoint list.",
+      "The Pit gets harder faster, from monster life and from monsters hitting harder, and its final boss hits harder still. In the Pit, items only drop from the final boss, which drops the whole run's haul, so runs play faster. Gold, potions and crafting materials still drop along the way.",
+      "Gems and sockets: gems drop from monsters and fly to you like crafting materials. Brann adds sockets to items (gold), puts gems in for free, takes gems out for gold, and combines 3 gems of one kind and quality into 1 of the next. Some dropped items come with sockets. A gem's bonus depends on the item: weapons, armor, or jewelry and small armor pieces.",
+      "Old saves: your best tower floor carries over, so every pit level you had reached is open. Items, materials and progress are kept.",
+    ],
+  },
+  {
     version: "1.73",
     date: "2026-12-18",
     title: "All crafting unified at Brann + live possible rolls",
