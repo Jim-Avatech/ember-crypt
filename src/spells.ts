@@ -147,6 +147,9 @@ export interface SorcHost {
   modOn(skillId: string, modId: string): boolean;
   modLevel(skillId: string, modId?: string): number;
   nearestMonster(maxDist: number, requireLos?: boolean): Monster | null;
+  /** v1.75: nearest enemy a shot can reach without hitting a wall */
+  nearestShotTarget(maxDist: number, from?: { x: number; y: number }): Monster | null;
+  shotClear(x0: number, y0: number, x1: number, y1: number): boolean;
   skillLevel(id: string): number;
   /** v1.9.1: skill level a lasting effect was cast at (0 if none); see Game.buffLevel */
   buffLevel(id: string): number;
@@ -182,7 +185,7 @@ const roll = (n: number) => n * rand(0.85, 1.15);
 /** where a spell goes: the nearest monster in sight within range, else straight ahead */
 export function aimOf(g: SorcHost, range: number): { tx: number; ty: number; ax: number; ay: number; target: Monster | null } {
   const p = g.player;
-  const m = g.nearestMonster(range);
+  const m = g.nearestShotTarget(range); // v1.75: only enemies the spell can reach
   if (m) {
     const l = Math.hypot(m.x - p.x, m.y - p.y) || 1;
     return { tx: m.x, ty: m.y, ax: (m.x - p.x) / l, ay: (m.y - p.y) / l, target: m };
@@ -724,7 +727,7 @@ export function updateSorc(g: SorcHost, dt: number) {
         const cold = g.modOn("wiz_familiar", "wiz_fam_frost");
         const light = g.modOn("wiz_familiar", "wiz_fam_spark");
         const elem: SpellElem = cold ? "cold" : light ? "light" : "fire";
-        const m = g.nearestMonster(8, true);
+        const m = g.nearestShotTarget(8); // v1.75
         if (m) {
           const dx = m.x - p.x;
           const dy = m.y - p.y;
@@ -822,7 +825,7 @@ export function updateSorc(g: SorcHost, dt: number) {
           for (const m of g.monsters) {
             if (!alive(m)) continue;
             const d = Math.hypot(m.x - s.x, m.y - s.y);
-            if (d < bd && lineOfSight(g.level, s.x, s.y, m.x, m.y)) {
+            if (d < bd && g.shotClear(s.x, s.y, m.x, m.y)) { // v1.75
               bd = d;
               best = m;
             }
@@ -1153,7 +1156,7 @@ export function sorcOnHurt(g: SorcHost, dmg: number, how: "melee" | "missile" | 
       else if (b.armorId === "shiver_armor") g.elemHit(from, roll(spellHit(g, "cold", shiverK(l))), "cold", { chill: 2 });
     }
     if (how === "missile" && b.armorId === "chilling_armor") {
-      const m = g.nearestMonster(10);
+      const m = g.nearestShotTarget(10); // v1.75
       if (m) {
         const dx = m.x - p.x;
         const dy = m.y - p.y;

@@ -98,6 +98,8 @@ export interface WlHost {
   hint(text: string): void;
   blocked(x: number, y: number, r: number): boolean;
   nearestMonster(maxDist: number, requireLos?: boolean): Monster | null;
+  /** v1.75: nearest enemy a shot can reach without hitting a wall */
+  nearestShotTarget(maxDist: number, from?: { x: number; y: number }): Monster | null;
   inMeleeHit(m: Monster, d?: Derived): boolean;
   meleeHitRange(m: Monster, d?: Derived): number;
   handReach(d: Derived, hand?: number): number;
@@ -297,9 +299,10 @@ const around = (g: WlHost, c: { x: number; y: number }, r: number) => g.monsters
 
 // ------------------------------------------------------------------ casting
 /** aim at the nearest enemy in range (or keep facing); a short in-place thrust animation that never walks in */
-function inPlace(g: WlHost, id: string, range: number, d: Derived, speed = 1): Monster | null {
+function inPlace(g: WlHost, id: string, range: number, d: Derived, speed = 1, shot = false): Monster | null {
   const p = g.player;
-  const t = g.nearestMonster(range);
+  // v1.75: a thrown spear only aims at an enemy it can reach without hitting a wall
+  const t = shot ? g.nearestShotTarget(range) : g.nearestMonster(range);
   if (t) {
     const l = Math.hypot(t.x - p.x, t.y - p.y) || 1;
     p.fx = (t.x - p.x) / l;
@@ -399,7 +402,7 @@ export function castWildlance(g: WlHost, id: string, s: SkillDef, lvl: number, d
       g.requestMelee(id, d, { melee: true });
       return true;
     case "wl_skewer": {
-      const t = inPlace(g, id, WL.SKEWER_RANGE, d, 0.9);
+      const t = inPlace(g, id, WL.SKEWER_RANGE, d, 0.9, true);
       const pierce = g.modOn(id, "wl_skewer_pierce") ? WL.pierceCount(ml) : 0;
       const heavy = g.modOn(id, "wl_skewer_heavy") ? 1 + WL.heavyPct(ml) / 100 : 1;
       throwSpear(g, id, d, t, WL.SKEWER_RANGE, { pct: WL.skewerDmg(lvl), mult: heavy * javMul(g), status: 1, pierce, elem, heavy: heavy > 1, wide: pierce > 0 }, []);
@@ -437,7 +440,7 @@ export function castWildlance(g: WlHost, id: string, s: SkillDef, lvl: number, d
     }
     case "wl_lance": {
       const info = pay();
-      const t = inPlace(g, id, WL.LANCE_RANGE, d, 1);
+      const t = inPlace(g, id, WL.LANCE_RANGE, d, 1, true);
       const bolts = WL.LANCE_BOLTS + (sa ? WL.overchargeBolts(info.spent) : 0);
       throwSpear(g, id, d, t, WL.LANCE_RANGE, { pct: WL.lanceDmg(lvl), mult: info.ratio * javMul(g), status: info.status, pierce: 0, elem, bolts });
       return true;

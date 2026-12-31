@@ -12,6 +12,14 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.75",
+    date: "2026-12-30",
+    title: "Ranged attacks only aim at enemies in sight",
+    notes: [
+      "Bows, throwing weapons and projectile spells no longer aim at enemies around a corner or behind a wall, where the shot would just hit the wall. They aim at the nearest enemy the shot can actually reach, and if none is in sight they fire the way you face.",
+    ],
+  },
+  {
     version: "1.74",
     date: "2026-12-20",
     title: "Torment difficulty, the Pit, and gems with sockets",

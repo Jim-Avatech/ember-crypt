@@ -3459,6 +3459,63 @@ export class Game {
     return best;
   }
 
+  /**
+   * v1.75: can a shot from (x0, y0) reach (x1, y1) without hitting a wall? Walks the line and asks the same
+   * wall check projectiles use, blocked(x, y, 0.05), so a shot that would clip a corner counts as blocked even
+   * when the thin grid line of sight says clear. Stops short of the target's body (a monster hugging a wall is
+   * still reachable). Results are cached for the current frame.
+   */
+  shotClear(x0: number, y0: number, x1: number, y1: number): boolean {
+    if (this.shotCacheT !== this.time || this.shotCacheLevel !== this.level) {
+      this.shotCache.clear();
+      this.shotCacheT = this.time;
+      this.shotCacheLevel = this.level;
+    }
+    const key = `${x0},${y0},${x1},${y1}`;
+    const hit = this.shotCache.get(key);
+    if (hit !== undefined) return hit;
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const len = Math.hypot(dx, dy);
+    const end = Math.max(0, len - 0.3);
+    const steps = Math.ceil(end / 0.04);
+    let ok = true;
+    // A hero can stand closer to a wall than the 0.05 shot radius (or be placed inside one in tests), so the
+    // shot leaves from 0.4 ahead. If the start itself is blocked, skip blocked samples until the line comes clear.
+    let leaving = this.blocked(x0, y0, 0.05);
+    for (let i = 0; i <= steps && ok; i++) {
+      const t = steps ? (i / steps) * (end / (len || 1)) : 0;
+      const b = this.blocked(x0 + dx * t, y0 + dy * t, 0.05);
+      if (leaving && !b) leaving = false;
+      else if (leaving && t * len > 0.45) ok = false; // still inside a wall past the muzzle: a real wall
+      if (b && !leaving) ok = false;
+    }
+    if (this.shotCache.size > 4000) this.shotCache.clear();
+    this.shotCache.set(key, ok);
+    return ok;
+  }
+  private shotCache = new Map<string, boolean>();
+  private shotCacheT = -1;
+  private shotCacheLevel: Level | null = null;
+
+  /**
+   * v1.75: the nearest living monster within maxDist that a shot can actually reach (shotClear), else null.
+   * Ranged attacks and projectile skills aim with this, so they no longer shoot at enemies around a corner.
+   * Candidates are checked nearest first and it stops at the first reachable one.
+   */
+  nearestShotTarget(maxDist: number, from?: { x: number; y: number }): Monster | null {
+    const p = from ?? this.player;
+    const c: { m: Monster; d: number }[] = [];
+    for (const m of this.monsters) {
+      if (m.state === "dead") continue;
+      const dd = Math.hypot(m.x - p.x, m.y - p.y) - m.def.radius;
+      if (dd < maxDist) c.push({ m, d: dd });
+    }
+    c.sort((a, b) => a.d - b.d);
+    for (const { m } of c) if (this.shotClear(p.x, p.y, m.x, m.y)) return m;
+    return null;
+  }
+
   /** Hand indexes that would throw for this attack, or null to melee. */
   private throwHands(skill: string | null, d: Derived): number[] | null {
     const p = this.player;
@@ -3478,7 +3535,7 @@ export class Game {
     const p = this.player;
     const sl = (h: number): EquipSlot => (h === 1 ? "off" : "main");
     const range = Math.max(...hands.map((h) => BASE_BY_ID[p.equip[sl(h)]!.baseId].thrown!.range));
-    const target = this.nearestMonster(range);
+    const target = this.nearestShotTarget(range); // v1.75: only enemies a throw can reach
     if (target) {
       const dx = target.x - p.x;
       const dy = target.y - p.y;
@@ -3508,7 +3565,9 @@ export class Game {
     const b = BASE_BY_ID[it.baseId];
     let ax = p.fx;
     let ay = p.fy;
-    const t = a.target && a.target.state !== "dead" ? a.target : null;
+    let t = a.target && a.target.state !== "dead" ? a.target : null;
+    // v1.75: the target slipped behind a wall: aim at the nearest enemy a throw can reach, else keep facing
+    if (t && !this.shotClear(p.x, p.y, t.x, t.y)) t = this.nearestShotTarget(b.thrown!.range);
     if (t) {
       const l = Math.hypot(t.x - p.x, t.y - p.y) || 1;
       ax = (t.x - p.x) / l;
@@ -3873,7 +3932,7 @@ export class Game {
     }
     const ranged = skill ? this.rangedDeliveryRange(skill) : null;
     if (ranged != null && sw && sw.type === "swing") {
-      const t = this.nearestMonster(ranged);
+      const t = this.nearestShotTarget(ranged); // v1.75
       if (t) {
         sw.target = t;
         const l = Math.hypot(t.x - p.x, t.y - p.y) || 1;
@@ -4005,7 +4064,7 @@ export class Game {
     const p = this.player;
     const R = this.bowRange();
     const list = this.monsters
-      .filter((m) => m.state !== "dead" && Math.hypot(m.x - p.x, m.y - p.y) < R && lineOfSight(this.level, p.x, p.y, m.x, m.y))
+      .filter((m) => m.state !== "dead" && Math.hypot(m.x - p.x, m.y - p.y) < R && this.shotClear(p.x, p.y, m.x, m.y))
       .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
     return list.slice(0, strafeArrows(lvl));
   }
@@ -4025,7 +4084,7 @@ export class Game {
       dur = atkTime(h.speed * strafeDur(n), d.ias) / amz;
       releaseAt = Array.from({ length: n }, (_, i) => 0.15 + (0.78 * i) / (n - 1));
       target = targets[0] ?? null;
-    } else target = this.nearestMonster(this.bowRange());
+    } else target = this.nearestShotTarget(this.bowRange()); // v1.75: only enemies an arrow can reach
     if (target) {
       const dx = target.x - p.x;
       const dy = target.y - p.y;
@@ -4050,6 +4109,8 @@ export class Game {
     }
     let t: Monster | null = a.skill === "strafe" && a.targets.length ? a.targets[i % a.targets.length] : a.target;
     if (t && t.state === "dead") t = a.skill === "strafe" ? a.targets.find((m) => m.state !== "dead") ?? null : null;
+    // v1.75: the target slipped behind a wall since the draw began: aim at the nearest enemy an arrow can reach, else keep facing
+    if (t && a.skill !== "guided_arrow" && !this.shotClear(p.x, p.y, t.x, t.y)) t = this.nearestShotTarget(this.bowRange());
     let ang = Math.atan2(p.fy, p.fx);
     if (t) {
       ang = Math.atan2(t.y - p.y, t.x - p.x);
@@ -4625,7 +4686,8 @@ export class Game {
   /** Throwing Frenzy: throw the weapon in this hand (any weapon) at the target; it is back in your hand at once */
   private bzThrow(target: Monster | null, d: Derived, hand: number, list: number[] | undefined, mul: number) {
     const p = this.player;
-    const t = target && target.state !== "dead" ? target : this.nearestMonster(BZ.THROW_RANGE);
+    let t = target && target.state !== "dead" ? target : null;
+    if (!t || !this.shotClear(p.x, p.y, t.x, t.y)) t = this.nearestShotTarget(BZ.THROW_RANGE); // v1.75
     let ax = p.fx;
     let ay = p.fy;
     if (t) {
@@ -5218,7 +5280,7 @@ export class Game {
       p.mana -= cost;
       // v1.38: Basics no longer pay on the cast; their Arcane comes from hits (see spells.ts arcaneHit / gainResource)
       if (resCost) p.resource = Math.max(0, Math.min(this.resourceMax(), (p.resource ?? 0) - resCost));
-      const t = this.nearestMonster(10);
+      const t = this.nearestShotTarget(10); // v1.75: face an enemy the spell can reach
       if (t) {
         p.fx = t.x - p.x;
         p.fy = t.y - p.y;
