@@ -326,7 +326,7 @@ for (const [engine, ename] of [[chromium, "chromium"], [webkit, "webkit"]].filte
     await page.evaluate(() => { localStorage.clear(); localStorage.setItem("ember-crypt-settings-v1", JSON.stringify({ tutorialSeen: true })); });
     await page.goto(q(url, "&select"));
     await page.waitForTimeout(1200);
-    await create(page, "amazon", "Archer");
+    await create(page, "wizard", "Archer");
     const r = await page.evaluate(async () => {
       const ec = window.__ec, g = ec.game;
       g.goTown(true);
