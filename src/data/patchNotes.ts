@@ -20,6 +20,7 @@ export const PATCH_NOTES: PatchNote[] = [
       "She only goes for enemies she can see: never through walls or around corners. You can't be hit while she zips.",
       "Bloodrush spends the whole Surge bar for up to 10 cuts, charged like Skybreak and Mega Slam. Twin Cuts hits each enemy twice; Shadow Step reaches further for 2 more cuts.",
       "Built for spread-out packs. Mega Slam still rules tight packs, and Skybreak still rules bosses.",
+      "Brann's workshop panel no longer covers your stash.",
     ],
   },
   {
