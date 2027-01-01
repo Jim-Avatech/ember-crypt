@@ -12,6 +12,17 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.76",
+    date: "2026-12-31",
+    title: "Chunkier Wildlance slams",
+    notes: [
+      "Wildlance Spearfall hits much harder: 210% weapon damage at rank 1, +35% per rank (was 130% +22%).",
+      "Skybreak and Mega Slam are now charged slams: the fuller the Surge bar you pour in, the more each Surge is worth. A full 150 bar now hits for ×6.84 (was ×3.75) and 120 for ×4.8 (was ×3). Spending 40 is unchanged.",
+      "Berserker Hammer of the Ancients hits a little harder: 250% weapon damage at rank 1, +61% per rank (was 220% +56%).",
+      "Splitting Lance and Whirlwind are unchanged.",
+    ],
+  },
+  {
     version: "1.75",
     date: "2026-12-30",
     title: "Ranged attacks only aim at enemies in sight",

@@ -95,7 +95,8 @@ export const SPLINTER_R = 2.5;
 export const SPLINTER_N = 3;
 
 // ---- Combat (40 Surge; spend-all modifiers spend the whole bar) ----
-export const fallDmg = lin(130, 22);
+/** v1.76: 130%+22 -> 210%+35 per rank (a chunky spender hit) */
+export const fallDmg = lin(210, 35);
 export const FALL_R = 1.6;
 export const FALL_DELAY = 0.5;
 export const FALL_RANGE = 9;
@@ -125,6 +126,15 @@ export const LANCE_BOLTS = 5;
 export const LANCE_BOLT_PCT = 50;
 export const lanceBurstR = (m = 0) => 5 + (m ? 2 + 0.05 * (L(m) - 1) : 0);
 export const seekingPct = (m: number) => 10 + 1 * (L(m) - 1);
+
+/**
+ * v1.76 charge payoff for the two slam spend-alls (Skybreak, Mega Slam): the fuller the bar you pour in, the more each
+ * Surge is worth. Damage x(1 + SLAM_CHARGE x (ratio - 1)) on top of the spend-all ratio, so 40 Surge is x1, a full
+ * 150 bar is about x1.8 more. Overcharge (Splitting Lance) is not a slam and keeps the plain ratio.
+ */
+export const SLAM_CHARGE = 0.3;
+export const slamCharge = (ratio: number) => 1 + SLAM_CHARGE * Math.max(0, ratio - 1);
+
 
 /** spend-all bonuses that grow with the bar (Overcharge: +1 bolt per extra 40) */
 export const overchargeBolts = (spent: number) => Math.floor(Math.max(0, spendAllInfo(spent, SURGE).ratio - 1));
@@ -191,6 +201,9 @@ const GAIN_TXT = `Builds Surge on hit: ${SURGE_GAIN} for the first enemy, +${SUR
 const ELEM_TXT = "Uses your stance element.";
 const SPEND_TXT = `Spend-all: costs ALL your Surge (at least ${SURGE_COST}). ${SURGE_COST} = ×1, 80 = ×2, 150 = ×3.75 damage; Surge past 150 from gear counts half.`;
 const pm = (v: number) => (v >= 0 ? `+${P(v)}` : `${P(v)}`);
+/** v1.76: the slam spend-alls' charge payoff, spelled out (80 = x2.6, 120 = x4.8, 150 = x6.84 with SLAM_CHARGE 0.3) */
+const slamX = (spent: number) => fmtN(Math.round((spent / SURGE_COST) * slamCharge(spent / SURGE_COST) * 100) / 100);
+const SLAM_TXT = `Spend-all: costs ALL your Surge (at least ${SURGE_COST}). Charged slam: the fuller the bar, the more each Surge is worth. ${SURGE_COST} = ×1, 80 = ×${slamX(80)}, 120 = ×${slamX(120)}, 150 = ×${slamX(150)} damage; Surge past 150 from gear counts half.`;
 
 export const WL_SKILLS: SkillDef[] = [
   // ---- Basic: build Surge ----
@@ -230,7 +243,7 @@ export const WL_SKILLS: SkillDef[] = [
     blurb: "Hurl the spear skyward; it lands on the target a moment later. The single-target pick.",
     effect: (l) => `${pm(fallDmg(l))} weapon damage in ${FALL_R} tiles after ${FALL_DELAY}s · ×${fallVsElite()} to champions, uniques and bosses · ${SURGE_COST} Surge`,
     mods: [
-      M({ id: "wl_fall_sky", name: "Skybreak", spendAll: true, blurb: "Spend-all: the whole bar goes into one huge spear.", effect: () => `${SPEND_TXT} Landing +0.4 tiles per extra ${SURGE_COST}` }),
+      M({ id: "wl_fall_sky", name: "Skybreak", spendAll: true, blurb: "Spend-all: the whole bar goes into one huge spear.", effect: () => `${SLAM_TXT} Landing +0.4 tiles per extra ${SURGE_COST}` }),
       M({ id: "wl_fall_fallout", name: "Fallout", blurb: "Leaves a patch of your element.", effect: (m) => `${P(falloutPct(m))} of the hit per second for ${FALLOUT_T}s` }),
       M({ id: "wl_fall_twin", name: "Twin Fall", blurb: "A second spear lands right after.", effect: (m) => `Second spear at ${P(twinPct(m))} after ${TWIN_DELAY}s` }),
     ],
@@ -240,7 +253,7 @@ export const WL_SKILLS: SkillDef[] = [
     blurb: "Slam the spear butt down: a ring of your element bursts out around you. The pack pick.",
     effect: (l) => `${pm(novaDmg(l))} weapon damage within ${NOVA_R} tiles · ${SURGE_COST} Surge`,
     mods: [
-      M({ id: "wl_nova_mega", name: "Mega Slam", spendAll: true, blurb: "Spend-all: dump the whole bar into one huge slam.", effect: () => `${SPEND_TXT} Radius +0.4 tiles per extra ${SURGE_COST}` }),
+      M({ id: "wl_nova_mega", name: "Mega Slam", spendAll: true, blurb: "Spend-all: dump the whole bar into one huge slam.", effect: () => `${SLAM_TXT} Radius +0.4 tiles per extra ${SURGE_COST}` }),
       M({ id: "wl_nova_field", name: "Spearfield", blurb: "A ring of spears circles you and pulses your element.", effect: (m) => `${P(fieldPct(m))} weapon damage every ${FIELD_TICK}s within ${FIELD_R} tiles for ${FIELD_T}s · moves with you · up to ${FIELD_MAX} at once` }),
       M({ id: "wl_nova_gather", name: "Gathering", blurb: "Pulls enemies in before the burst. Bosses and elites resist.", effect: (m) => `Pulls enemies within ${fmtN(gatherReach(m))} tiles` }),
     ],

@@ -1,0 +1,101 @@
+v1.76 chunky spenders - balance results (Dec 31 2026)
+Change: Spearfall 130%+22/rank -> 210%+35/rank. Skybreak + Mega Slam (spend-all slams) get a charge payoff x(1 + 0.3 x (ratio - 1)): 40 Surge x1, 80 x2.6 (was x2), 120 x4.8 (was x3), 150 x6.84 (was x3.75). Splitting Lance/Overcharge, Whirlwind, Leap, basics unchanged. Hammer 220%+56 -> 250%+61 (about +5% damage at L99), elite x3 unchanged.
+Scope (James, Dec 31 steer): Frenzy+Hammer is "pretty damn good"; Wildlance is the real target; Hammer bump <= 10%.
+
+== Stationary DPS sim (tests/v176-spenders.sim.test.ts, 3 seeds, unkillable harmless targets, seconds 3-23) ==
+cast x = one spender cast vs one basic hit of the same build; hit x = per enemy hit. sp = share of damage from the spender.
+--- BEFORE ---
+SPENDERS -before
+BZ basic Frenzy·Savage   boss  L60   12918/s sp  0% cast x0.0 hit x0.0 | L80   30803/s sp  0% cast x0.0 hit x0.0 | L99   43257/s sp  0% cast x0.0 hit x0.0
+BZ basic Frenzy·Savage   pack6 L60   13404/s sp  0% cast x0.0 hit x0.0 | L80   31374/s sp  0% cast x0.0 hit x0.0 | L99   44081/s sp  0% cast x0.0 hit x0.0
+BZ basic Bash·Crushing   boss  L60    8928/s sp  0% cast x0.0 hit x0.0 | L80   23887/s sp  0% cast x0.0 hit x0.0 | L99   29349/s sp  0% cast x0.0 hit x0.0
+BZ basic Bash·Crushing   pack6 L60    9417/s sp  0% cast x0.0 hit x0.0 | L80   23415/s sp  0% cast x0.0 hit x0.0 | L99   28994/s sp  0% cast x0.0 hit x0.0
+BZ basic Frenzy·Wide     boss  L60    8611/s sp  0% cast x0.0 hit x0.0 | L80   19252/s sp  0% cast x0.0 hit x0.0 | L99   25825/s sp  0% cast x0.0 hit x0.0
+BZ basic Frenzy·Wide     pack6 L60   20207/s sp  0% cast x0.0 hit x0.0 | L80   49375/s sp  0% cast x0.0 hit x0.0 | L99   67462/s sp  0% cast x0.0 hit x0.0
+BZ Frenzy+Hammer·Earth   boss  L60   18971/s sp 61% cast x5.9 hit x7.1 | L80   56826/s sp 67% cast x7.4 hit x8.4 | L99   67376/s sp 64% cast x6.4 hit x8.2
+BZ Frenzy+Hammer·Earth   pack6 L60   30276/s sp 76% cast x11.5 hit x2.5 | L80   94680/s sp 80% cast x15.0 hit x2.8 | L99  118186/s sp 79% cast x13.7 hit x2.7
+BZ Bash+Hammer·Earth     boss  L60   13474/s sp 69% cast x2.2 hit x2.9 | L80   37184/s sp 72% cast x2.6 hit x3.0 | L99   45556/s sp 70% cast x2.3 hit x2.5
+BZ Bash+Hammer·Earth     pack6 L60   21440/s sp 82% cast x4.5 hit x1.0 | L80   60091/s sp 83% cast x4.9 hit x1.0 | L99   71117/s sp 82% cast x4.6 hit x0.9
+BZ Frenzy+Leap·Heavy     boss  L60   10817/s sp 27% cast x1.3 hit x1.5 | L80   28255/s sp 29% cast x1.5 hit x1.6 | L99   35787/s sp 26% cast x1.3 hit x1.5
+BZ Frenzy+Leap·Heavy     pack6 L60   25719/s sp 68% cast x7.9 hit x1.5 | L80   67845/s sp 70% cast x8.7 hit x1.6 | L99   88683/s sp 68% cast x8.1 hit x1.5
+BZ Wide+Whirlwind (ref)  boss  L60   14260/s sp 91% cast x37.7 hit x2.0 | L80   42492/s sp 94% cast x58.6 hit x2.2 | L99   56848/s sp 95% cast x74.2 hit x2.6
+BZ Wide+Whirlwind (ref)  pack6 L60   89771/s sp 98% cast x322.6 hit x2.5 | L80  265125/s sp 98% cast x431.6 hit x2.8 | L99  339490/s sp 99% cast x526.1 hit x2.9
+WL basic Jab·Third       boss  L60    4814/s sp  0% cast x0.0 hit x0.0 | L80   11774/s sp  0% cast x0.0 hit x0.0 | L99   12986/s sp  0% cast x0.0 hit x0.0
+WL basic Jab·Third       pack6 L60    4690/s sp  0% cast x0.0 hit x0.0 | L80    9383/s sp  0% cast x0.0 hit x0.0 | L99    9959/s sp  0% cast x0.0 hit x0.0
+WL basic Sweep·Full      boss  L60    2646/s sp  0% cast x0.0 hit x0.0 | L80    5552/s sp  0% cast x0.0 hit x0.0 | L99    5962/s sp  0% cast x0.0 hit x0.0
+WL basic Sweep·Full      pack6 L60   22264/s sp  0% cast x0.0 hit x0.0 | L80   46422/s sp  0% cast x0.0 hit x0.0 | L99   50185/s sp  0% cast x0.0 hit x0.0
+WL Jab+Spearfall·Sky     boss  L60    9553/s sp 38% cast x5.2 hit x5.2 | L80   21871/s sp 37% cast x4.9 hit x5.2 | L99   24535/s sp 38% cast x5.1 hit x5.4
+WL Jab+Spearfall·Sky     pack6 L60   23648/s sp 53% cast x19.4 hit x3.3 | L80   50388/s sp 55% cast x21.1 hit x3.6 | L99   54259/s sp 55% cast x20.5 hit x3.5
+WL Jab+Spearfall·Twin    boss  L60    8540/s sp 57% cast x3.0 hit x1.5 | L80   19756/s sp 59% cast x3.1 hit x1.6 | L99   21265/s sp 59% cast x3.3 hit x1.6
+WL Jab+Spearfall·Twin    pack6 L60   15414/s sp 75% cast x7.9 hit x0.9 | L80   31795/s sp 76% cast x8.4 hit x1.1 | L99   32578/s sp 75% cast x7.3 hit x1.1
+WL Sweep+Nova·Mega       boss  L60    5572/s sp 34% cast x4.9 hit x4.9 | L80   12202/s sp 36% cast x5.5 hit x5.5 | L99   13632/s sp 36% cast x5.4 hit x5.4
+WL Sweep+Nova·Mega       pack6 L60   53116/s sp 46% cast x31.6 hit x5.3 | L80  113790/s sp 48% cast x33.7 hit x5.6 | L99  125835/s sp 47% cast x33.1 hit x5.5
+WL Sweep+Nova·Gather     boss  L60    3582/s sp 43% cast x1.8 hit x1.8 | L80    7722/s sp 44% cast x1.8 hit x1.8 | L99    8581/s sp 44% cast x1.7 hit x1.7
+WL Sweep+Nova·Gather     pack6 L60   32155/s sp 55% cast x10.4 hit x1.7 | L80   69872/s sp 57% cast x11.1 hit x1.8 | L99   76707/s sp 57% cast x11.2 hit x1.9
+WL Jab+Lance·Over (ref)  boss  L60    7633/s sp 29% cast x3.0 hit x3.0 | L80   16453/s sp 27% cast x2.9 hit x2.9 | L99   17582/s sp 28% cast x2.9 hit x2.9
+WL Jab+Lance·Over (ref)  pack6 L60   16250/s sp 54% cast x13.7 hit x1.7 | L80   32214/s sp 55% cast x14.4 hit x1.8 | L99   35683/s sp 56% cast x14.6 hit x1.8
+
+--- AFTER ---
+SPENDERS -after
+BZ basic Frenzy·Savage   boss  L60   12918/s sp  0% cast x0.0 hit x0.0 | L80   30803/s sp  0% cast x0.0 hit x0.0 | L99   43257/s sp  0% cast x0.0 hit x0.0
+BZ basic Frenzy·Savage   pack6 L60   13404/s sp  0% cast x0.0 hit x0.0 | L80   31374/s sp  0% cast x0.0 hit x0.0 | L99   44081/s sp  0% cast x0.0 hit x0.0
+BZ basic Bash·Crushing   boss  L60    8928/s sp  0% cast x0.0 hit x0.0 | L80   23887/s sp  0% cast x0.0 hit x0.0 | L99   29349/s sp  0% cast x0.0 hit x0.0
+BZ basic Bash·Crushing   pack6 L60    9417/s sp  0% cast x0.0 hit x0.0 | L80   23415/s sp  0% cast x0.0 hit x0.0 | L99   28994/s sp  0% cast x0.0 hit x0.0
+BZ basic Frenzy·Wide     boss  L60    8611/s sp  0% cast x0.0 hit x0.0 | L80   19252/s sp  0% cast x0.0 hit x0.0 | L99   25825/s sp  0% cast x0.0 hit x0.0
+BZ basic Frenzy·Wide     pack6 L60   20207/s sp  0% cast x0.0 hit x0.0 | L80   49375/s sp  0% cast x0.0 hit x0.0 | L99   67462/s sp  0% cast x0.0 hit x0.0
+BZ Frenzy+Hammer·Earth   boss  L60   19901/s sp 63% cast x6.4 hit x7.6 | L80   59896/s sp 68% cast x8.0 hit x9.1 | L99   70820/s sp 66% cast x6.9 hit x8.9
+BZ Frenzy+Hammer·Earth   pack6 L60   32108/s sp 77% cast x12.4 hit x2.6 | L80  100839/s sp 82% cast x16.2 hit x3.0 | L99  125673/s sp 80% cast x14.7 hit x2.9
+BZ Bash+Hammer·Earth     boss  L60   14217/s sp 70% cast x2.4 hit x3.1 | L80   39352/s sp 74% cast x2.8 hit x3.3 | L99   48113/s sp 72% cast x2.5 hit x2.7
+BZ Bash+Hammer·Earth     pack6 L60   22845/s sp 83% cast x4.8 hit x1.1 | L80   64136/s sp 84% cast x5.3 hit x1.0 | L99   75810/s sp 83% cast x4.9 hit x1.0
+BZ Frenzy+Leap·Heavy     boss  L60   10817/s sp 27% cast x1.3 hit x1.5 | L80   28255/s sp 29% cast x1.5 hit x1.6 | L99   35787/s sp 26% cast x1.3 hit x1.5
+BZ Frenzy+Leap·Heavy     pack6 L60   25719/s sp 68% cast x7.9 hit x1.5 | L80   67845/s sp 70% cast x8.7 hit x1.6 | L99   88683/s sp 68% cast x8.1 hit x1.5
+BZ Wide+Whirlwind (ref)  boss  L60   14260/s sp 91% cast x37.7 hit x2.0 | L80   42492/s sp 94% cast x58.6 hit x2.2 | L99   56848/s sp 95% cast x74.2 hit x2.6
+BZ Wide+Whirlwind (ref)  pack6 L60   89771/s sp 98% cast x322.6 hit x2.5 | L80  265125/s sp 98% cast x431.6 hit x2.8 | L99  339490/s sp 99% cast x526.1 hit x2.9
+WL basic Jab·Third       boss  L60    4814/s sp  0% cast x0.0 hit x0.0 | L80   11774/s sp  0% cast x0.0 hit x0.0 | L99   12986/s sp  0% cast x0.0 hit x0.0
+WL basic Jab·Third       pack6 L60    4690/s sp  0% cast x0.0 hit x0.0 | L80    9383/s sp  0% cast x0.0 hit x0.0 | L99    9959/s sp  0% cast x0.0 hit x0.0
+WL basic Sweep·Full      boss  L60    2646/s sp  0% cast x0.0 hit x0.0 | L80    5552/s sp  0% cast x0.0 hit x0.0 | L99    5962/s sp  0% cast x0.0 hit x0.0
+WL basic Sweep·Full      pack6 L60   22264/s sp  0% cast x0.0 hit x0.0 | L80   46422/s sp  0% cast x0.0 hit x0.0 | L99   50185/s sp  0% cast x0.0 hit x0.0
+WL Jab+Spearfall·Sky     boss  L60   16137/s sp 49% cast x11.5 hit x11.5 | L80   37519/s sp 49% cast x11.1 hit x11.8 | L99   42616/s sp 49% cast x11.5 hit x12.2
+WL Jab+Spearfall·Sky     pack6 L60   47624/s sp 58% cast x42.8 hit x7.3 | L80  104454/s sp 60% cast x47.9 hit x8.2 | L99  112693/s sp 61% cast x46.6 hit x8.0
+WL Jab+Spearfall·Twin    boss  L60   10493/s sp 64% cast x4.1 hit x2.0 | L80   24845/s sp 66% cast x4.3 hit x2.2 | L99   26904/s sp 67% cast x4.7 hit x2.3
+WL Jab+Spearfall·Twin    pack6 L60   20127/s sp 79% cast x10.9 hit x1.3 | L80   42502/s sp 80% cast x11.8 hit x1.5 | L99   43443/s sp 79% cast x10.3 hit x1.5
+WL Sweep+Nova·Mega       boss  L60    7488/s sp 41% cast x7.9 hit x7.9 | L80   16681/s sp 43% cast x8.9 hit x8.9 | L99   18572/s sp 42% cast x8.6 hit x8.6
+WL Sweep+Nova·Mega       pack6 L60   74668/s sp 52% cast x50.6 hit x8.4 | L80  160912/s sp 54% cast x54.1 hit x9.0 | L99  177814/s sp 54% cast x53.1 hit x8.8
+WL Sweep+Nova·Gather     boss  L60    3582/s sp 43% cast x1.8 hit x1.8 | L80    7722/s sp 44% cast x1.8 hit x1.8 | L99    8581/s sp 44% cast x1.7 hit x1.7
+WL Sweep+Nova·Gather     pack6 L60   32155/s sp 55% cast x10.4 hit x1.7 | L80   69872/s sp 57% cast x11.1 hit x1.8 | L99   76707/s sp 57% cast x11.2 hit x1.9
+WL Jab+Lance·Over (ref)  boss  L60    7633/s sp 29% cast x3.0 hit x3.0 | L80   16453/s sp 27% cast x2.9 hit x2.9 | L99   17582/s sp 28% cast x2.9 hit x2.9
+WL Jab+Lance·Over (ref)  pack6 L60   16250/s sp 54% cast x13.7 hit x1.7 | L80   32214/s sp 55% cast x14.4 hit x1.8 | L99   35683/s sp 56% cast x14.6 hit x1.8
+
+Key L99 numbers (boss, single target):
+  BZ Frenzy+Hammer 67.4k -> 70.8k /s (+5%), vs Frenzy only 43.3k (x1.56 -> x1.64). Hammer cast 6.4x -> 6.9x a Frenzy hit.
+  WL Jab+Skybreak 24.5k -> 42.6k /s (+74%), vs Jab only 13.0k. Skybreak cast (at 120 Surge) 5.1x -> 11.5x a jab.
+  WL Jab+Twin Fall 21.3k -> 26.9k /s (+27%). Twin cast 3.3x -> 4.7x a jab.
+  WL Sweep+Mega Slam boss 13.6k -> 18.6k (+36%), pack6 126k -> 178k (+41%). Mega cast 5.4x -> 8.6x a sweep hit.
+  WL Lance Overcharge (ref) unchanged 17.6k.
+
+== Pit boss time-to-kill, L99, real kills (tests/v176-pit.sim.test.ts, 3 seeds; BZ not fully seeded, +-10% noise) ==
+BEFORE
+PIT 10 boss: BZ Savage+Hammer 5.7s  BZ Savage only 6.9s  WL ST (Skybreak) 7.6s  WL AoE (Mega Slam) 13.3s | WL AoE trash5 0.78s
+PIT 20 boss: BZ Savage+Hammer 8.1s  BZ Savage only 10.7s  WL ST 11.5s  WL AoE 21.8s | trash5 1.09s
+PIT 24 boss: BZ Savage+Hammer 11.0s  BZ Savage only 14.5s  WL ST 15.2s  WL AoE 28.3s | trash5 1.16s
+PIT 30 boss: BZ Savage+Hammer 25.5s  BZ Savage only 32.0s  WL ST 33.5s  WL AoE 64.5s | trash5 1.45s
+PIT 45 boss: BZ Savage+Hammer 67.9s  BZ Savage only 87.4s  WL ST 85.6s  WL AoE 159.7s | trash5 2.96s
+AFTER
+PIT 10 boss: BZ Savage+Hammer 5.2s  BZ Savage only 6.7s  WL ST 5.8s  WL AoE 10.6s | trash5 0.78s
+PIT 20 boss: BZ Savage+Hammer 7.6s  BZ Savage only 10.8s  WL ST 8.1s  WL AoE 16.4s | trash5 1.09s
+PIT 24 boss: BZ Savage+Hammer 10.8s  BZ Savage only 15.1s  WL ST 9.7s  WL AoE 21.4s | trash5 1.17s
+PIT 30 boss: BZ Savage+Hammer 22.4s  BZ Savage only 32.1s  WL ST 21.2s  WL AoE 49.0s | trash5 1.45s
+PIT 45 boss: BZ Savage+Hammer 62.7s  BZ Savage only 88.2s  WL ST 53.3s  WL AoE 119.8s | trash5 2.21s
+=> The Wildlance single-target spender build now kills pit bosses about as fast as Savage Frenzy + Hammer (the reference). No one-shots: pit 24 boss still ~10 s, pit 45 ~53 s.
+
+== wl158 (Wildlance AoE vs ST kill times, 4 seeds) ==
+BEFORE  L50 AoE trash 0.57 champ3 1.87 unique+3 4.28 boss 7.10 | ST trash 1.18 champ3 2.10 unique+3 3.23 boss 4.37
+        L70 AoE 0.75/1.78/4.18/8.74 | ST 1.18/2.25/2.83/5.21   L99 AoE 1.21/3.70/5.40/15.88 | ST 1.82/4.19/3.37/9.00
+AFTER   L50 AoE 0.57/1.87/3.50/6.08 | ST 1.12/2.10/3.23/3.21
+        L70 AoE 0.75/1.78/3.69/7.42 | ST 1.18/2.25/2.96/4.10   L99 AoE 1.21/3.17/4.08/12.54 | ST 1.95/3.20/2.92/6.38
+The test still stops on its known champ3 line (pre-existing). Side note: at L50 the AoE build now about ties the ST build on unique+3 (3.50 vs 3.23 s, guard wants 1.15x); L70/L99 and all boss guards still hold.
+
+== Berserker live archetypes (cls-live, 4 seeds, eff floor seconds L60/L80/L99) ==
+before: J0 frenzy-only 41.8/39.6/44.9  J1 frenzy-leap 32.5/32.4/36.4  B1 whirl 31.2/25.4/39.0  B2 hammer 27.9/28.9/32.5  B4 control 27.9/35.8/53.9  C1 bruiser 31.3/33.3/42.0  W1 spinner 35.4/27.1/36.1  U2 warlord 56.7/48.2/60.2
+after:  J0 41.6/39.6/47.0  J1 35.0/32.4/36.4  B1 29.2/26.1/39.0  B2 28.6/29.5/33.7  B4 27.9/34.4/54.0  C1 25.1/33.8/46.3  W1 35.3/24.8/40.3  U2 55.7/50.0/61.3
+=> Within run-to-run noise (this sim is not fully seeded): the small Hammer bump breaks no archetype.

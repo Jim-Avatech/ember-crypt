@@ -23,4 +23,9 @@ export const ARCH: CB[] = [
   { ...BZ, key: "U2-warlord", name: "Warlord: Cleave·Bleeding + Earthquake·Tremors + Unbridled Wrath·Rage + War Shout·Rallying (two Ultimates, no Combat)", main: "bzk_cleave", mainMod: "bzk_cleave_bleed", ult: "bzk_quake", ultMod: "bzk_quake_tremors", ult2: "bzk_wrath", ult2Mod: "bzk_wrath_rage", util: "bzk_war_shout", utilMod: "bzk_shout_rally" },
   { ...BZ, key: "U3-warlord-bash", name: "Warlord: Bash·Shockwave + Earthquake·Stagger + Unbridled Wrath·Rage + War Shout·Rallying", main: "bzk_bash", mainMod: "bzk_bash_shock", ult: "bzk_quake", ultMod: "bzk_quake_stagger", ult2: "bzk_wrath", ult2Mod: "bzk_wrath_rage", util: "bzk_war_shout", utilMod: "bzk_shout_rally" },
 ];
-export const DIAG: CB[] = [];
+export const DIAG: CB[] = [
+  // v1.76 spender vs basic pairs (same utilities: War Shout·Rallying + Iron Skin·Hardened; the basic-only build puts the Combat points into them)
+  { ...BZ, key: "S0-bash", name: "Bash·Crushing + War Shout·Rallying + Iron Skin·Hardened (no Combat)", main: "bzk_bash", mainMod: "bzk_bash_crush", util: "bzk_war_shout", utilMod: "bzk_shout_rally", util2: "bzk_iron_skin", util2Mod: "bzk_iron_hard" },
+  { ...BZ, key: "S1-bash-hammer", name: "Bash·Crushing + Hammer·Earthbreaker + War Shout·Rallying + Iron Skin·Hardened", main: "bzk_bash", mainMod: "bzk_bash_crush", combat: "bzk_hammer", combatMod: "bzk_hammer_earth", util: "bzk_war_shout", utilMod: "bzk_shout_rally", util2: "bzk_iron_skin", util2Mod: "bzk_iron_hard" },
+  { ...BZ, key: "S2-frenzy-hammer", name: "Frenzy·Savage + Hammer·Earthbreaker + War Shout·Rallying + Iron Skin·Hardened", main: "bzk_frenzy", mainMod: "bzk_frenzy_savage", combat: "bzk_hammer", combatMod: "bzk_hammer_earth", util: "bzk_war_shout", utilMod: "bzk_shout_rally", util2: "bzk_iron_skin", util2Mod: "bzk_iron_hard" },
+];

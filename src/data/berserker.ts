@@ -61,7 +61,8 @@ export const bleedCleavePct = (m: number) => Math.min(80, 40 + 3 * (L(m) - 1));
 export const BLEED_T = 3;
 
 // ---- Combat (40 Fury) ----
-export const hammerDmg = lin(220, 56);
+/** v1.76: 220%+56 -> 250%+61 per rank (about +5-8% per slam at high levels) */
+export const hammerDmg = lin(250, 61);
 /** Hammer's damage multiplier against champions, uniques and bosses (the single-target pick) */
 export const hammerVsElite = () => BAL.hammerElite;
 export const HAMMER_AHEAD = 1.8;

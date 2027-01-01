@@ -355,7 +355,8 @@ export function castWildlance(g: WlHost, id: string, s: SkillDef, lvl: number, d
     p.resource = Math.max(0, Math.min(g.resourceMax(), have - spent));
     const info = cfg ? spendAllInfo(spent, cfg) : spendAllInfo(spent, { max: 150, combatCost: 40 });
     if (sa) {
-      g.floatAt(p.x, p.y - 0.6, `${Math.round(spent)} Surge ×${info.ratio.toFixed(2)}`, WL.SURGE.color, 13);
+      const shown = id === "wl_fall" || id === "wl_nova" ? info.ratio * WL.slamCharge(info.ratio) : info.ratio; // v1.76: slams show their charged multiplier
+      g.floatAt(p.x, p.y - 0.6, `${Math.round(spent)} Surge ×${shown.toFixed(2)}`, WL.SURGE.color, 13);
       return info;
     }
     return { spent, eff: spent, ratio: 1, radius: 0, status: 1 };
@@ -413,9 +414,10 @@ export function castWildlance(g: WlHost, id: string, s: SkillDef, lvl: number, d
       const t = inPlace(g, id, WL.FALL_RANGE, d, 0.9);
       const at = t ?? { x: p.x + p.fx * 4, y: p.y + p.fy * 4 };
       const r = WL.FALL_R + info.radius;
+      const chg = sa ? WL.slamCharge(info.ratio) : 1; // v1.76: Skybreak's charge payoff
       const fallout = g.modOn(id, "wl_fall_fallout") ? { k: "fallout" as const, life: WL.FALLOUT_T, pct: WL.falloutPct(ml) } : undefined;
-      g.wlFx.push({ k: "fall", x: at.x, y: at.y, t: 0, life: WL.FALL_DELAY, r, elem, pct: WL.fallDmg(lvl), mult: info.ratio * javMul(g), status: info.status, vsElite: WL.fallVsElite(), target: t, then: fallout });
-      if (g.modOn(id, "wl_fall_twin")) g.wlFx.push({ k: "fall", x: at.x, y: at.y, t: 0, life: WL.FALL_DELAY + WL.TWIN_DELAY, r, elem, pct: WL.fallDmg(lvl), mult: (info.ratio * javMul(g) * WL.twinPct(ml)) / 100, status: info.status, vsElite: WL.fallVsElite(), target: t });
+      g.wlFx.push({ k: "fall", x: at.x, y: at.y, t: 0, life: WL.FALL_DELAY, r, elem, pct: WL.fallDmg(lvl), mult: info.ratio * chg * javMul(g), status: info.status, vsElite: WL.fallVsElite(), target: t, then: fallout });
+      if (g.modOn(id, "wl_fall_twin")) g.wlFx.push({ k: "fall", x: at.x, y: at.y, t: 0, life: WL.FALL_DELAY + WL.TWIN_DELAY, r, elem, pct: WL.fallDmg(lvl), mult: (info.ratio * chg * javMul(g) * WL.twinPct(ml)) / 100, status: info.status, vsElite: WL.fallVsElite(), target: t });
       return true;
     }
     case "wl_nova": {
@@ -427,7 +429,7 @@ export function castWildlance(g: WlHost, id: string, s: SkillDef, lvl: number, d
         g.rings.push({ x: p.x, y: p.y, t: 0, life: 0.45, radius: R, color: rgba(elem) });
         for (const m of g.monsters) if (alive(m) && Math.hypot(m.x - p.x, m.y - p.y) < R) g.applyPull(m, p.x, p.y);
       }
-      novaAt(g, p.x, p.y, r, WL.novaDmg(lvl), info.ratio, info.status, elem, d.hands[0]);
+      novaAt(g, p.x, p.y, r, WL.novaDmg(lvl), info.ratio * (sa ? WL.slamCharge(info.ratio) : 1), info.status, elem, d.hands[0]);
       if (g.modOn(id, "wl_nova_field")) {
         // v1.67: each pulse is fieldPct% of a weapon hit (it was a full hit plus that %).
         // v1.69: up to FIELD_MAX fields at once (a new one pushes out the oldest); they move with her (fx update below)

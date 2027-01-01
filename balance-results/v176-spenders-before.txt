@@ -1,0 +1,29 @@
+SPENDERS -before
+BZ basic Frenzy·Savage   boss  L60   12918/s sp  0% cast x0.0 hit x0.0 | L80   30803/s sp  0% cast x0.0 hit x0.0 | L99   43257/s sp  0% cast x0.0 hit x0.0
+BZ basic Frenzy·Savage   pack6 L60   13404/s sp  0% cast x0.0 hit x0.0 | L80   31374/s sp  0% cast x0.0 hit x0.0 | L99   44081/s sp  0% cast x0.0 hit x0.0
+BZ basic Bash·Crushing   boss  L60    8928/s sp  0% cast x0.0 hit x0.0 | L80   23887/s sp  0% cast x0.0 hit x0.0 | L99   29349/s sp  0% cast x0.0 hit x0.0
+BZ basic Bash·Crushing   pack6 L60    9417/s sp  0% cast x0.0 hit x0.0 | L80   23415/s sp  0% cast x0.0 hit x0.0 | L99   28994/s sp  0% cast x0.0 hit x0.0
+BZ basic Frenzy·Wide     boss  L60    8611/s sp  0% cast x0.0 hit x0.0 | L80   19252/s sp  0% cast x0.0 hit x0.0 | L99   25825/s sp  0% cast x0.0 hit x0.0
+BZ basic Frenzy·Wide     pack6 L60   20207/s sp  0% cast x0.0 hit x0.0 | L80   49375/s sp  0% cast x0.0 hit x0.0 | L99   67462/s sp  0% cast x0.0 hit x0.0
+BZ Frenzy+Hammer·Earth   boss  L60   18971/s sp 61% cast x5.9 hit x7.1 | L80   56826/s sp 67% cast x7.4 hit x8.4 | L99   67376/s sp 64% cast x6.4 hit x8.2
+BZ Frenzy+Hammer·Earth   pack6 L60   30276/s sp 76% cast x11.5 hit x2.5 | L80   94680/s sp 80% cast x15.0 hit x2.8 | L99  118186/s sp 79% cast x13.7 hit x2.7
+BZ Bash+Hammer·Earth     boss  L60   13474/s sp 69% cast x2.2 hit x2.9 | L80   37184/s sp 72% cast x2.6 hit x3.0 | L99   45556/s sp 70% cast x2.3 hit x2.5
+BZ Bash+Hammer·Earth     pack6 L60   21440/s sp 82% cast x4.5 hit x1.0 | L80   60091/s sp 83% cast x4.9 hit x1.0 | L99   71117/s sp 82% cast x4.6 hit x0.9
+BZ Frenzy+Leap·Heavy     boss  L60   10817/s sp 27% cast x1.3 hit x1.5 | L80   28255/s sp 29% cast x1.5 hit x1.6 | L99   35787/s sp 26% cast x1.3 hit x1.5
+BZ Frenzy+Leap·Heavy     pack6 L60   25719/s sp 68% cast x7.9 hit x1.5 | L80   67845/s sp 70% cast x8.7 hit x1.6 | L99   88683/s sp 68% cast x8.1 hit x1.5
+BZ Wide+Whirlwind (ref)  boss  L60   14260/s sp 91% cast x37.7 hit x2.0 | L80   42492/s sp 94% cast x58.6 hit x2.2 | L99   56848/s sp 95% cast x74.2 hit x2.6
+BZ Wide+Whirlwind (ref)  pack6 L60   89771/s sp 98% cast x322.6 hit x2.5 | L80  265125/s sp 98% cast x431.6 hit x2.8 | L99  339490/s sp 99% cast x526.1 hit x2.9
+WL basic Jab·Third       boss  L60    4814/s sp  0% cast x0.0 hit x0.0 | L80   11774/s sp  0% cast x0.0 hit x0.0 | L99   12986/s sp  0% cast x0.0 hit x0.0
+WL basic Jab·Third       pack6 L60    4690/s sp  0% cast x0.0 hit x0.0 | L80    9383/s sp  0% cast x0.0 hit x0.0 | L99    9959/s sp  0% cast x0.0 hit x0.0
+WL basic Sweep·Full      boss  L60    2646/s sp  0% cast x0.0 hit x0.0 | L80    5552/s sp  0% cast x0.0 hit x0.0 | L99    5962/s sp  0% cast x0.0 hit x0.0
+WL basic Sweep·Full      pack6 L60   22264/s sp  0% cast x0.0 hit x0.0 | L80   46422/s sp  0% cast x0.0 hit x0.0 | L99   50185/s sp  0% cast x0.0 hit x0.0
+WL Jab+Spearfall·Sky     boss  L60    9553/s sp 38% cast x5.2 hit x5.2 | L80   21871/s sp 37% cast x4.9 hit x5.2 | L99   24535/s sp 38% cast x5.1 hit x5.4
+WL Jab+Spearfall·Sky     pack6 L60   23648/s sp 53% cast x19.4 hit x3.3 | L80   50388/s sp 55% cast x21.1 hit x3.6 | L99   54259/s sp 55% cast x20.5 hit x3.5
+WL Jab+Spearfall·Twin    boss  L60    8540/s sp 57% cast x3.0 hit x1.5 | L80   19756/s sp 59% cast x3.1 hit x1.6 | L99   21265/s sp 59% cast x3.3 hit x1.6
+WL Jab+Spearfall·Twin    pack6 L60   15414/s sp 75% cast x7.9 hit x0.9 | L80   31795/s sp 76% cast x8.4 hit x1.1 | L99   32578/s sp 75% cast x7.3 hit x1.1
+WL Sweep+Nova·Mega       boss  L60    5572/s sp 34% cast x4.9 hit x4.9 | L80   12202/s sp 36% cast x5.5 hit x5.5 | L99   13632/s sp 36% cast x5.4 hit x5.4
+WL Sweep+Nova·Mega       pack6 L60   53116/s sp 46% cast x31.6 hit x5.3 | L80  113790/s sp 48% cast x33.7 hit x5.6 | L99  125835/s sp 47% cast x33.1 hit x5.5
+WL Sweep+Nova·Gather     boss  L60    3582/s sp 43% cast x1.8 hit x1.8 | L80    7722/s sp 44% cast x1.8 hit x1.8 | L99    8581/s sp 44% cast x1.7 hit x1.7
+WL Sweep+Nova·Gather     pack6 L60   32155/s sp 55% cast x10.4 hit x1.7 | L80   69872/s sp 57% cast x11.1 hit x1.8 | L99   76707/s sp 57% cast x11.2 hit x1.9
+WL Jab+Lance·Over (ref)  boss  L60    7633/s sp 29% cast x3.0 hit x3.0 | L80   16453/s sp 27% cast x2.9 hit x2.9 | L99   17582/s sp 28% cast x2.9 hit x2.9
+WL Jab+Lance·Over (ref)  pack6 L60   16250/s sp 54% cast x13.7 hit x1.7 | L80   32214/s sp 55% cast x14.4 hit x1.8 | L99   35683/s sp 56% cast x14.6 hit x1.8
