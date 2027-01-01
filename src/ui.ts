@@ -640,8 +640,25 @@ export class Ui {
       // v1.65 (inventory / Brann): the spanning frame header takes ~26px of height; shrink the cells so the belt line stays inside
       const kitH = this.itemsTab() ? 26 : 0;
       this.C = Math.max(18, Math.min(34, Math.floor((W - 200 - 28) / (10 + DOLL_W * 0.9)), Math.floor((H - 6 - kitH) / (DOLL_H * 0.9)), Math.floor((H - 60 - kitH) / GRID_H)));
+      // Brann's opening screen (pick an item): its right column is a fixed 282px, wider than the ~200px the
+      // Inventory formula above reserves, so on tall or narrow phones the backpack ran under the right panel.
+      // Shrink the cells until the paperdoll + backpack fit the column that is actually left.
+      if (this.brPickScreen()) {
+        const pbody = W + 26; // layout()'s W is the panel width minus 28, and .pbody is inset by a 1px border each side
+        const leftCol = pbody - 8 - 8 - 9 - 282; // .pbody-craft padding, column gap, right column
+        const avail = leftCol - 2 - 10 - 8 - 2; // column borders, .kititems padding, .kitrow gap, grid border
+        while (this.C > 12 && DOLL_W * Math.round(this.C * 0.9) + GRID_W * this.C > avail) this.C--;
+      }
       this.U = Math.round(this.C * 0.9);
     }
+  }
+
+  /** Brann's opening screen: paperdoll + backpack on the left, the fixed-width "Selected item" column on the right */
+  private brPickScreen() {
+    if (this.openTab !== "craft") return false;
+    if (this.craftView === "gems" && this.gemsFromPick) return false;
+    const it = this.brItem();
+    return this.craftView === "pick" || !it || !!CUBE.cubeBlock(it);
   }
 
   /** v1.9: which weapon set the bag shows: false = the active one, true = the other (the I / II tabs) */
