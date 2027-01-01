@@ -23,13 +23,13 @@ function pctMap(g: Game): Map<number, string> {
   add(BZ.bzFrenzyDmg(lvOf("bzk_frenzy")), "bzk_frenzy"); add(BZ.bzBashDmg(lvOf("bzk_bash")), "bzk_bash"); add(BZ.bzCleaveDmg(lvOf("bzk_cleave")), "bzk_cleave");
   add(WL.jabDmg(lvOf("wl_jab")), "wl_jab"); add(WL.sweepDmg(lvOf("wl_sweep")), "wl_sweep"); add(WL.skewerDmg(lvOf("wl_skewer")), "wl_skewer");
   add(BZ.hammerDmg(lvOf("bzk_hammer")), "bzk_hammer"); add(BZ.bzLeapDmg(lvOf("bzk_leap")), "bzk_leap"); add(BZ.bzWwDmg(lvOf("bzk_whirlwind")), "bzk_whirlwind");
-  add(WL.fallDmg(lvOf("wl_fall")), "wl_fall"); add(WL.novaDmg(lvOf("wl_nova")), "wl_nova"); add(WL.lanceDmg(lvOf("wl_lance")), "wl_lance");
+  add(WL.fallDmg(lvOf("wl_fall")), "wl_fall"); add(WL.novaDmg(lvOf("wl_nova")), "wl_nova"); add(WL.lanceDmg(lvOf("wl_lance")), "wl_lance"); add(WL.evisDmg(lvOf("wl_evis")), "wl_evis");
   return m;
 }
-const SPEND = new Set(["bzk_hammer", "bzk_leap", "bzk_whirlwind", "wl_fall", "wl_nova", "wl_lance"]);
+const SPEND = new Set(["bzk_hammer", "bzk_leap", "bzk_whirlwind", "wl_fall", "wl_nova", "wl_lance", "wl_evis"]);
 const BASIC = new Set(["bzk_frenzy", "bzk_bash", "bzk_cleave", "wl_jab", "wl_sweep", "wl_skewer"]);
 
-export function spDps(L: number, sb: SpB, scn: "boss" | "pack6", seed = 1, warm = 3, win = 20): SpOut {
+export function spDps(L: number, sb: SpB, scn: "boss" | "pack6" | "spread6", seed = 1, warm = 3, win = 20): SpOut {
   const realRandom = Math.random;
   Math.random = seeded(seed * 733 + 29);
   try {
@@ -48,9 +48,11 @@ export function spDps(L: number, sb: SpB, scn: "boss" | "pack6", seed = 1, warm 
     const rng = seeded(seed * 57 + 11);
     const ms: Monster[] = [];
     if (scn === "boss") ms.push((g as any).spawnBoss(floor, cx + 1.2, cy, 1) as Monster);
+    else if (scn === "spread6") for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283 + 0.4 + rng() * 0.5; const rr = 2 + 3.5 * rng(); let x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr; if ((g as any).blocked(x, y, 0.4)) { x = cx + Math.cos(a) * 2; y = cy + Math.sin(a) * 2; } ms.push((g as any).spawn(ks[Math.floor(rng() * ks.length)], ml, x, y, 1) as Monster); }
     else for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283 + 0.4; ms.push((g as any).spawn(ks[Math.floor(rng() * ks.length)], ml, cx + Math.cos(a) * 1.1, cy + Math.sin(a) * 1.1, 1) as Monster); }
     for (const m of ms) { m.def = { ...m.def, speed: 0, specials: undefined, shot: undefined, behavior: "melee" } as Monster["def"]; m.dmgMin = m.dmgMax = 0; m.maxHp = m.hp = 1e12; m.state = "chase"; m.fuse = -1; }
     const home = ms.map((m) => ({ x: m.x, y: m.y }));
+    p.x = cx; p.y = cy;
     g.monsters = ms; g.allies = []; g.projectiles = [];
     const pm = pctMap(g);
     let counting = false;
@@ -70,13 +72,16 @@ export function spDps(L: number, sb: SpB, scn: "boss" | "pack6", seed = 1, warm 
     for (let f = 0; f * dt < warm + win; f++) {
       if (f * dt >= warm) counting = true;
       p.hp = 1e9; p.moveTarget = null;
-      if (p.action?.type !== "leap" && p.action?.type !== "whirl") { p.x = cx; p.y = cy; }
+      if (scn !== "spread6" && p.action?.type !== "leap" && p.action?.type !== "whirl" && p.action?.type !== "zip") { p.x = cx; p.y = cy; }
       if (p.wl) { p.wl.tempo = 999; if ((sb.b as WlBuild).mark) { p.wl.mark = 999; p.wl.markId = ms[0].id; } }
       if (p.bz && sb.cls === "berserker") { (p.bz as any).shout = 999; }
       const res0 = p.resource ?? 0;
       const press = (p.slots as (string | null)[]).map((id) => { if (!id) return false; const tab = SKILL_BY_ID[id]?.tab ?? ""; return tab.endsWith("combat") ? res0 >= spendAt : false; });
       const hp0 = ms.reduce((a, m) => a + m.hp, 0);
-      g.update(dt, { mx: 0, my: 0, mag: 0, attack: true, skills: [press[0], press[1], press[2]] });
+      // spread6: walk to the nearest enemy when none is in reach (a player closing in on a scattered pack)
+      let mx = 0, my = 0, mag = 0;
+      if (scn === "spread6" && !p.action) { let nm = ms[0], nd = 1e9; for (const m of ms) { const dd = Math.hypot(m.x - p.x, m.y - p.y); if (dd < nd) { nd = dd; nm = m; } } if (nd > 1.25) { mx = (nm.x - p.x) / nd; my = (nm.y - p.y) / nd; mag = 1; } }
+      g.update(dt, { mx, my, mag, attack: true, skills: [press[0], press[1], press[2]] });
       if (counting) total += hp0 - ms.reduce((a, m) => a + m.hp, 0);
       ms.forEach((m, i) => { m.hp = Math.max(m.hp, 1e11); m.x = home[i].x; m.y = home[i].y; m.kx = 0; m.ky = 0; m.state = "chase"; m.fuse = -1; m.stunT = 0; m.frozenT = 0; });
     }

@@ -240,8 +240,10 @@ export class Renderer {
     const town = L.kind === "town";
     const AA = town ? null : actArt(game.floor);
     const A = AA ? { ...A0, crypt: AA.crypt, wallTall: AA.wallTall, wallLow: AA.wallLow, torch: AA.torch, decals: AA.decals } : A0;
-    const tx = (p.x - p.y) * HW;
-    const ty = (p.x + p.y) * HH - p.z * HH;
+    // v1.77: a zip (Eviscerate) locks the camera where it began; it eases back to the hero when it ends
+    const cl = game.camLock;
+    const tx = cl ? (cl.x - cl.y) * HW : (p.x - p.y) * HW;
+    const ty = cl ? (cl.x + cl.y) * HH : (p.x + p.y) * HH - p.z * HH;
     const k = 1 - Math.exp(-10 * dt);
     if (Math.abs(this.camX - tx) > 200 || Math.abs(this.camY - ty) > 200 || dt === 0) {
       if (Math.abs(this.camX - tx) > 200 || Math.abs(this.camY - ty) > 200) {
@@ -1019,6 +1021,7 @@ export class Renderer {
     }
     if (a?.type === "whirl") return { anim: a.hand % 2 ? "atk1" : "atk0", f: 3 }; // blade held out while spinning
     if (a?.type === "leap") return { anim: "leap", f: Math.min(2, Math.floor((a.t / a.dur) * 3)) };
+    if (a?.type === "zip") return { anim: a.cut % 2 ? "atk1" : "atk0", f: Math.min(5, Math.floor(((a.t % a.step) / a.step) * 6)) }; // v1.77 Eviscerate: a slash at every stop
     if (game.recall) return { anim: "cry", f: Math.min(3, Math.floor((game.recall.t / game.recall.dur) * 6)) };
     if (a?.type === "cry") return { anim: heroModel(p.cls) === "barb" ? "cry" : "cast", f: Math.min(3, Math.floor((a.t / a.dur) * 4)) };
     if (a?.type === "spell") return { anim: "cast", f: Math.min(3, Math.floor((a.t / a.dur) * 4)) };

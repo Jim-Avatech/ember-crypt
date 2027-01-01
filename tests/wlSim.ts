@@ -9,6 +9,8 @@ import { REAL, buildMonsters, events, floorFor, fromSnap, seeded, skillLv, type 
 
 export interface WlBuild { name: string; main: string; mainMod: string; combat: string; combatMod: string; ult: string; ultMod?: string; mark?: boolean; spendAt: number; elem?: "fire" | "light" | "cold" | "poison" }
 export const WL_AOE: WlBuild = { name: "AoE: Full Sweep + Mega Slam + Tempest", main: "wl_sweep", mainMod: "wl_sweep_full", combat: "wl_nova", combatMod: "wl_nova_mega", ult: "wl_tempest", ultMod: "wl_tempest_barrage", spendAt: 120 };
+/** v1.77: the spread-pack Eviscerate build (Full Sweep + Bloodrush Eviscerate + Tempest) */
+export const WL_EVIS: WlBuild = { name: "Evis: Full Sweep + Bloodrush Eviscerate + Tempest", main: "wl_sweep", mainMod: "wl_sweep_full", combat: "wl_evis", combatMod: "wl_evis_blood", ult: "wl_tempest", ultMod: "wl_tempest_barrage", spendAt: 120 };
 export const WL_ST: WlBuild = { name: "ST: Third Beat + Skybreak + Mark + Skypiercer", main: "wl_jab", mainMod: "wl_jab_third", combat: "wl_fall", combatMod: "wl_fall_sky", ult: "wl_sky", ultMod: "wl_sky_shatter", mark: true, spendAt: 120 };
 
 function gear(L: number): Record<string, Item> {
@@ -82,7 +84,7 @@ function wlKillTimeInner(L: number, b: WlBuild, scen: Scen, seed: number, cap: n
   g.monsters = ms; g.allies = []; g.projectiles = [];
   const dt = 1 / 60;
   for (let f = 0; f * dt < cap; f++) {
-    p.hp = 1e9; p.moveTarget = null; p.x = cx; p.y = cy;
+    p.hp = 1e9; p.moveTarget = null; if (p.action?.type !== "zip") { p.x = cx; p.y = cy; } // v1.77: Eviscerate zips and comes back
     const w = p.wl!;
     w.tempo = 999;
     if (b.mark) {

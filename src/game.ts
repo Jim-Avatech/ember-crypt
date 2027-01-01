@@ -218,7 +218,13 @@ export type Action =
   /** v1.0: a bow shot (Strafe: one release per target) */
   | { type: "shoot"; skill: string | null; t: number; dur: number; releaseAt: number[]; done: number; target: Monster | null; targets: Monster[] }
   /** v1.43: walk in to land a melee swing; mana / resource / cooldown are spent when the swing starts, not here */
-  | { type: "approach"; skill: string | null; t: number; dur: number; target: Monster; melee: boolean; mana: number; resource: number };
+  | { type: "approach"; skill: string | null; t: number; dur: number; target: Monster; melee: boolean; mana: number; resource: number }
+  /**
+   * v1.77 a zip (Wildlance Eviscerate, shared: any skill can start one): dash to each stop in turn (`step` s each, the
+   * cut lands 55% in), then dash home to (ox, oy) over `back` s. The hero can't be hit meanwhile and the camera stays
+   * locked on (ox, oy) (Game.camLock). `k` = that cut's damage multiplier, `seg`/`lx`/`ly` = where the current dash began.
+   */
+  | { type: "zip"; skill: string; t: number; dur: number; ox: number; oy: number; stops: { m: Monster; k: number }[]; step: number; back: number; cut: number; seg: number; lx: number; ly: number };
 
 /** A thrown weapon in flight. */
 export interface Projectile {
@@ -2973,6 +2979,7 @@ export class Game {
 
     // run current action
     p.moving = false;
+    if (this.camLock && p.action?.type !== "zip") this.camLock = null; // v1.77: a zip that was cut short never leaves the camera stuck
     if (p.action) {
       this.runAction(dt, d);
       return;
@@ -4399,6 +4406,8 @@ export class Game {
   bzZones: BzZone[] = [];
   /** v1.58 Wildlance strikes and ground effects (see wlGame.ts) */
   wlFx: WLG.WlFx[] = [];
+  /** v1.77: while set, the camera stays on this point instead of following the hero (a zip); cleared when it ends */
+  camLock: { x: number; y: number } | null = null;
   /** v1.58: tap the element gem (any class with stances; only the Wildlance today) */
   cycleStance(): string {
     return WLG.cycleStance(this as unknown as WLG.WlHost);
@@ -5557,6 +5566,67 @@ export class Game {
     return false;
   }
 
+  /** v1.77: where the hero stands to cut this enemy, coming from (fx, fy) */
+  zipStand(m: Monster, fx: number, fy: number): { x: number; y: number } {
+    const dx = m.x - fx;
+    const dy = m.y - fy;
+    const l = Math.hypot(dx, dy) || 1;
+    const off = Math.min(l, m.def.radius + 0.35);
+    const x = m.x - (dx / l) * off;
+    const y = m.y - (dy / l) * off;
+    return this.blocked(x, y, this.player.r) ? { x: m.x, y: m.y } : { x, y };
+  }
+  /** v1.77: play a zip (see the Action type): dashes, a cut at each stop, the dash home, then the camera is free */
+  private runZip(a: Extract<Action, { type: "zip" }>, d: Derived) {
+    const p = this.player;
+    const n = a.stops.length;
+    const CUT = 0.55;
+    const ease = (u: number) => 1 - (1 - u) * (1 - u);
+    // the cuts that are due (a long frame can owe more than one)
+    while (a.cut < n && a.t >= (a.cut + CUT) * a.step) {
+      const st = a.stops[a.cut];
+      const from = a.cut === a.seg ? { x: a.lx, y: a.ly } : { x: p.x, y: p.y };
+      if (st.m.state !== "dead") {
+        const at = this.zipStand(st.m, from.x, from.y);
+        p.x = at.x;
+        p.y = at.y;
+        const l = Math.hypot(st.m.x - from.x, st.m.y - from.y) || 1;
+        p.fx = (st.m.x - from.x) / l;
+        p.fy = (st.m.y - from.y) / l;
+        if (WL_IDS.has(a.skill)) WLG.zipCut(this as unknown as WLG.WlHost, a.skill, st.m, st.k, from, d);
+      }
+      a.cut++;
+      a.seg = a.cut;
+      a.lx = p.x;
+      a.ly = p.y;
+    }
+    const i = Math.floor(a.t / a.step);
+    if (i < n) {
+      if (i !== a.seg) { a.seg = i; a.lx = p.x; a.ly = p.y; }
+      const st = a.stops[i];
+      if (st.m.state !== "dead" && a.cut === i) {
+        const u = Math.min(1, (a.t - i * a.step) / (CUT * a.step));
+        const at = this.zipStand(st.m, a.lx, a.ly);
+        p.x = a.lx + (at.x - a.lx) * ease(u);
+        p.y = a.ly + (at.y - a.ly) * ease(u);
+      }
+      p.z = 0.15;
+    } else {
+      if (a.seg !== n) { a.seg = n; a.lx = p.x; a.ly = p.y; }
+      const u = Math.min(1, (a.t - n * a.step) / a.back);
+      p.x = a.lx + (a.ox - a.lx) * ease(u);
+      p.y = a.ly + (a.oy - a.ly) * ease(u);
+      p.z = 0.15 * (1 - u);
+    }
+    if (a.t >= a.dur) {
+      p.x = a.ox;
+      p.y = a.oy;
+      p.z = 0;
+      p.action = null;
+      this.camLock = null;
+    }
+  }
+
   private runAction(dt: number, d: Derived) {
     const o = this.sfxCtx;
     this.sfxCtx = ((this.player.action as { skill?: string | null } | null)?.skill ?? "");
@@ -5623,6 +5693,8 @@ export class Game {
           }
         }
       }
+    } else if (a.type === "zip") {
+      this.runZip(a, d);
     } else if (a.type === "cry") {
       if (a.t >= a.dur) p.action = null;
     } else if (a.type === "whirl") {
@@ -6430,7 +6502,7 @@ export class Game {
    */
   hurtPlayer(src: { ar: number; mlvl: number; dmgMin: number; dmgMax: number; elem: Elem; big: boolean }, d: Derived, _roll: boolean, how: "melee" | "missile" | "area" = "melee", from?: Monster) {
     const p = this.player;
-    if (p.dead || p.action?.type === "leap") return;
+    if (p.dead || p.action?.type === "leap" || p.action?.type === "zip") return; // v1.77: untouchable while zipping
     // v1.0 Amazon: Dodge (melee, standing or attacking), Avoid (missiles), Evade (anything while moving)
     if (how !== "area") {
       const moving = p.moving;

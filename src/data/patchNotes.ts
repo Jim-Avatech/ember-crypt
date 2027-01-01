@@ -12,6 +12,17 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.77",
+    date: "2026-12-31",
+    title: "Wildlance: Eviscerate",
+    notes: [
+      "New 4th Wildlance Combat skill, Eviscerate (level 6, 40 Surge): she zips from enemy to enemy across the screen, cuts each one for 340% weapon damage (+63% per rank), then dashes back to where she started. The camera stays put while she zips.",
+      "She only goes for enemies she can see: never through walls or around corners. You can't be hit while she zips.",
+      "Bloodrush spends the whole Surge bar for up to 10 cuts, charged like Skybreak and Mega Slam. Twin Cuts hits each enemy twice; Shadow Step reaches further for 2 more cuts.",
+      "Built for spread-out packs. Mega Slam still rules tight packs, and Skybreak still rules bosses.",
+    ],
+  },
+  {
     version: "1.76",
     date: "2026-12-31",
     title: "Chunkier Wildlance slams",

@@ -1,0 +1,35 @@
+EVISCERATE 
+basic Sweep·Full       boss    L60    2646/s sp  0% cast x0.0 | L80    5552/s sp  0% cast x0.0 | L99    5962/s sp  0% cast x0.0
+basic Sweep·Full       pack6   L60   22264/s sp  0% cast x0.0 | L80   46422/s sp  0% cast x0.0 | L99   50185/s sp  0% cast x0.0
+basic Sweep·Full       spread6 L60    6046/s sp  0% cast x0.0 | L80   15049/s sp  0% cast x0.0 | L99   11661/s sp  0% cast x0.0
+basic Jab·Third        boss    L60    4814/s sp  0% cast x0.0 | L80   11774/s sp  0% cast x0.0 | L99   12986/s sp  0% cast x0.0
+basic Jab·Third        pack6   L60    4690/s sp  0% cast x0.0 | L80    9383/s sp  0% cast x0.0 | L99    9959/s sp  0% cast x0.0
+basic Jab·Third        spread6 L60    4457/s sp  0% cast x0.0 | L80    9307/s sp  0% cast x0.0 | L99   10793/s sp  0% cast x0.0
+Sweep+Nova·Mega        boss    L60    7488/s sp 41% cast x7.9 | L80   16681/s sp 43% cast x8.9 | L99   18572/s sp 42% cast x8.6
+Sweep+Nova·Mega        pack6   L60   74668/s sp 52% cast x50.6 | L80  160912/s sp 54% cast x54.1 | L99  177814/s sp 54% cast x53.1
+Sweep+Nova·Mega        spread6 L60   34707/s sp 54% cast x32.5 | L80   78380/s sp 53% cast x33.5 | L99   60297/s sp 52% cast x24.6
+Jab+Spearfall·Sky      boss    L60   16137/s sp 49% cast x11.5 | L80   37519/s sp 49% cast x11.1 | L99   42616/s sp 49% cast x11.5
+Jab+Spearfall·Sky      pack6   L60   47624/s sp 58% cast x42.8 | L80  104454/s sp 60% cast x47.9 | L99  112693/s sp 61% cast x46.6
+Jab+Spearfall·Sky      spread6 L60   14043/s sp 46% cast x10.6 | L80   30937/s sp 46% cast x12.0 | L99   27975/s sp 44% cast x7.7
+Sweep+Evis·Blood       boss    L60    6743/s sp 62% cast x15.1 | L80   15455/s sp 65% cast x17.0 | L99   17105/s sp 65% cast x16.6
+Sweep+Evis·Blood       pack6   L60   39991/s sp 54% cast x41.4 | L80   85672/s sp 55% cast x40.8 | L99   90856/s sp 55% cast x38.6
+Sweep+Evis·Blood       spread6 L60   27620/s sp 64% cast x43.5 | L80   62760/s sp 66% cast x46.3 | L99   63430/s sp 67% cast x44.6
+Jab+Evis·Blood         boss    L60    9781/s sp 60% cast x12.1 | L80   23378/s sp 63% cast x13.4 | L99   25920/s sp 62% cast x12.8
+Jab+Evis·Blood         pack6   L60   27534/s sp 67% cast x39.5 | L80   61535/s sp 69% cast x47.1 | L99   67413/s sp 68% cast x46.3
+Jab+Evis·Blood         spread6 L60   26264/s sp 66% cast x43.2 | L80   60857/s sp 69% cast x46.0 | L99   70696/s sp 68% cast x43.5
+Sweep+Evis·Shadow@40   boss    L60    4289/s sp 66% cast x4.9 | L80    9634/s sp 69% cast x5.6 | L99   10680/s sp 69% cast x5.7
+Sweep+Evis·Shadow@40   pack6   L60   22920/s sp 58% cast x15.3 | L80   48676/s sp 60% cast x15.6 | L99   52866/s sp 60% cast x15.6
+Sweep+Evis·Shadow@40   spread6 L60   17288/s sp 72% cast x15.1 | L80   36445/s sp 71% cast x16.3 | L99   38701/s sp 74% cast x16.0
+Sweep+Evis·Twin@40     boss    L60    6321/s sp 75% cast x7.0 | L80   14097/s sp 76% cast x7.5 | L99   15994/s sp 78% cast x8.7
+Sweep+Evis·Twin@40     pack6   L60   31718/s sp 67% cast x19.0 | L80   70905/s sp 69% cast x22.1 | L99   79106/s sp 69% cast x22.8
+Sweep+Evis·Twin@40     spread6 L60   23701/s sp 80% cast x20.0 | L80   53057/s sp 79% cast x20.8 | L99   56186/s sp 83% cast x23.4
+Jab+Lance·Over (ref)   boss    L60    7633/s sp 29% cast x3.0 | L80   16453/s sp 27% cast x2.9 | L99   17582/s sp 28% cast x2.9
+Jab+Lance·Over (ref)   pack6   L60   16250/s sp 54% cast x13.7 | L80   32214/s sp 55% cast x14.4 | L99   35683/s sp 56% cast x14.6
+Jab+Lance·Over (ref)   spread6 L60   14417/s sp 58% cast x14.5 | L80   31056/s sp 58% cast x14.4 | L99   34475/s sp 59% cast x13.0
+KILL TIMES (s)
+L70 AoE: Full Sweep + Mega Slam + Tempest                trash5 0.75 champ3 1.78 unique+3 3.68 boss 7.42
+L70 ST: Third Beat + Skybreak + Mark + Skypiercer        trash5 1.18 champ3 2.25 unique+3 2.83 boss 4.10
+L70 Evis: Full Sweep + Bloodrush Eviscerate + Tempest    trash5 0.75 champ3 1.98 unique+3 2.77 boss 7.32
+L99 AoE: Full Sweep + Mega Slam + Tempest                trash5 1.14 champ3 3.17 unique+3 4.11 boss 12.54
+L99 ST: Third Beat + Skybreak + Mark + Skypiercer        trash5 1.88 champ3 3.20 unique+3 2.93 boss 6.38
+L99 Evis: Full Sweep + Bloodrush Eviscerate + Tempest    trash5 1.23 champ3 3.96 unique+3 3.94 boss 14.00

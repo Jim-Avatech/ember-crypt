@@ -126,6 +126,42 @@ export function drawWildlanceFx(f: CanvasRenderingContext2D, list: WlFx[], P: Ai
       const a = Math.min(1, fx.t / 0.2, (fx.life - fx.t) / 0.3);
       if (a <= 0) continue;
       ground(f, P, fx.x, fx.y, fx.r, rgbaOf(col, 0.06 * a), rgbaOf(col, 0.3 * a));
+    } else if (fx.k === "slash") {
+      // v1.77 Eviscerate: the dash trail and a bright X where she cut
+      const k = fx.t / fx.life;
+      if (k >= 1) continue;
+      const a = 1 - k;
+      const x = P.cx(fx.x, fx.y);
+      const y = P.cy(fx.x, fx.y, 0.5);
+      if (fx.x2 !== undefined && fx.y2 !== undefined) {
+        const x0 = P.cx(fx.x2, fx.y2);
+        const y0 = P.cy(fx.x2, fx.y2, 0.5);
+        f.lineCap = "round";
+        f.strokeStyle = rgbaOf(col, 0.55 * a);
+        f.lineWidth = 6 * P.S * a;
+        f.beginPath();
+        f.moveTo(x0, y0);
+        f.lineTo(x, y);
+        f.stroke();
+        f.strokeStyle = rgbaOf("#ffffff", 0.8 * a);
+        f.lineWidth = 2 * P.S * a;
+        f.stroke();
+      }
+      const s = (9 + 10 * k) * P.S;
+      f.shadowColor = col;
+      f.shadowBlur = 12 * P.S;
+      f.lineWidth = 3 * P.S;
+      f.strokeStyle = rgbaOf("#ffffff", a);
+      f.beginPath();
+      f.moveTo(x - s, y - s * 0.6);
+      f.lineTo(x + s, y + s * 0.6);
+      f.moveTo(x + s, y - s * 0.6);
+      f.lineTo(x - s, y + s * 0.6);
+      f.stroke();
+      f.strokeStyle = rgbaOf(col, a);
+      f.lineWidth = 1.5 * P.S;
+      f.stroke();
+      f.shadowBlur = 0;
     } else if (fx.k === "nova") {
       const k = fx.t / fx.life;
       if (k >= 1) continue;

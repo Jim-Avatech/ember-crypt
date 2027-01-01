@@ -14,7 +14,7 @@ import swSrc from "../public/sw.js?raw";
 const events: GameEvents = { sound() {}, toast() {}, changed() {}, died() {}, levelUp() {}, shake() {} };
 const idle = { mx: 0, my: 0, mag: 0, attack: false, skills: [false, false, false] };
 const tick = (g: Game, s: number) => { for (let i = 0; i < Math.ceil(s * 60); i++) g.update(1 / 60, idle); };
-const ALL = { wl_jab: 10, wl_sweep: 10, wl_skewer: 10, wl_fall: 10, wl_nova: 10, wl_lance: 10, wl_ward: 10, wl_tempo: 10, wl_mark: 10, wl_tempest: 10, wl_sky: 10, wl_conv: 10 };
+const ALL = { wl_jab: 10, wl_sweep: 10, wl_skewer: 10, wl_fall: 10, wl_nova: 10, wl_lance: 10, wl_evis: 10, wl_ward: 10, wl_tempo: 10, wl_mark: 10, wl_tempest: 10, wl_sky: 10, wl_conv: 10 };
 
 function wl(skills: Record<string, number> = ALL, level = 40) {
   const g = new Game(events, null, 58, { cls: "wildlance", name: "Kaya" });
@@ -101,11 +101,11 @@ describe("v1.58 the Wildlance is a new class", () => {
     expect(g.resourceMax()).toBe(150);
     expect(g.resourceColor()).toBe("#3fd9c4");
   });
-  it("3 Basic, 3 Combat, 3 Utility, 3 Ultimate, each with 3 modifiers; trees at 1/6/12/18", () => {
+  it("3 Basic, 4 Combat (v1.77 Eviscerate), 3 Utility, 3 Ultimate, each with 3 modifiers; trees at 1/6/12/18", () => {
     const mine = SKILLS.filter((s) => s.cls === "wildlance");
-    expect(mine.length).toBe(12);
+    expect(mine.length).toBe(13);
     for (const t of CLASS_TABS.wildlance) {
-      expect(mine.filter((s) => s.tab === t).length).toBe(3);
+      expect(mine.filter((s) => s.tab === t).length).toBe(t === "lcombat" ? 4 : 3);
     }
     for (const s of mine) expect(s.mods?.length).toBe(3);
     expect(CLASS_SKILL_GATES.wildlance?.trees).toEqual({ lbasic: 1, lcombat: 6, lutility: 12, lultimate: 18 });
@@ -113,7 +113,7 @@ describe("v1.58 the Wildlance is a new class", () => {
     expect(skillUnlockLevel(SKILL_BY_ID.wl_conv)).toBe(18);
     for (const s of mine.filter((x) => x.tab === "lcombat")) expect(s.resCost?.(1)).toBe(40);
     // one spend-all modifier per Combat skill, and Primal Convergence's Overflow
-    expect(mine.flatMap((s) => s.mods ?? []).filter((m) => m.spendAll).map((m) => m.id).sort()).toEqual(["wl_conv_over", "wl_fall_sky", "wl_lance_over", "wl_nova_mega"]);
+    expect(mine.flatMap((s) => s.mods ?? []).filter((m) => m.spendAll).map((m) => m.id).sort()).toEqual(["wl_conv_over", "wl_evis_blood", "wl_fall_sky", "wl_lance_over", "wl_nova_mega"]);
     // the Ultimates share one 6.5 s cooldown
     for (const id of ["wl_tempest", "wl_sky", "wl_conv"]) {
       expect(SKILL_BY_ID[id].cool).toBe(6.5);

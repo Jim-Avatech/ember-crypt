@@ -136,6 +136,36 @@ export const SLAM_CHARGE = 0.3;
 export const slamCharge = (ratio: number) => 1 + SLAM_CHARGE * Math.max(0, ratio - 1);
 
 
+/**
+ * v1.77 Eviscerate (James, Dec 31 2026, after Path of Exile 2's Eviscerate): spend Surge, then zip to every enemy you
+ * can see and cut each one. EVIS_HITS cuts at evisDmg each; a lone enemy takes the spare cuts at EVIS_REPEAT.
+ * Bloodrush (spend-all) uses the slams' charged payoff as a damage budget and spreads it over more cuts:
+ * +2 cuts per extra 40 Surge (up to EVIS_MAX_HITS), each cut at ratio x slamCharge(ratio) x EVIS_HITS / cuts.
+ * Targets: alive, within EVIS_RANGE tiles, on screen (EVIS_SCREEN half-box in tiles at 852x393) and reachable on a
+ * clear line (the v1.75 shot check), chained nearest first from where she stands. She is untouchable while she zips,
+ * the camera stays where it was, and she comes back to where she started.
+ */
+export const evisDmg = lin(340, 63);
+export const EVIS_HITS = 5;
+export const EVIS_MAX_HITS = 10;
+export const EVIS_RANGE = 8;
+/** on-screen half box in tiles along the two iso axes: |dx - dy| <= u, |dx + dy| <= v (852x393 at 2x art scale) */
+export const EVIS_SCREEN = { u: 12, v: 11 };
+/** seconds per cut (dash then slash) and for the dash home */
+export const EVIS_STEP = 0.1;
+export const EVIS_BACK = 0.15;
+/** a cut on an enemy already cut this zip (a lone target takes the spare cuts) */
+export const EVIS_REPEAT = 0.2;
+/** Eviscerate is a pack pick: champions, uniques and bosses take the AoE share like Resonant Nova */
+export const evisVsElite = () => BAL.wlAoeElite;
+/** Bloodrush: extra cuts for the Surge past 40 */
+export const bloodrushCuts = (ratio: number) => Math.min(EVIS_MAX_HITS, EVIS_HITS + Math.floor(2 * Math.max(0, ratio - 1) + 1e-9));
+/** Twin Cuts: every enemy is cut twice, the second at this share */
+export const twinCutPct = (m: number) => Math.min(80, 50 + 2 * (L(m) - 1));
+/** Shadow Step: more reach and two more cuts */
+export const shadowReach = (m: number) => Math.min(4, 2 + 0.1 * (L(m) - 1));
+export const SHADOW_CUTS = 2;
+
 /** spend-all bonuses that grow with the bar (Overcharge: +1 bolt per extra 40) */
 export const overchargeBolts = (spent: number) => Math.floor(Math.max(0, spendAllInfo(spent, SURGE).ratio - 1));
 
@@ -266,6 +296,16 @@ export const WL_SKILLS: SkillDef[] = [
       M({ id: "wl_lance_over", name: "Overcharge", spendAll: true, blurb: "Spend-all: more damage and one more bolt per extra 40 Surge.", effect: () => `${SPEND_TXT} +1 bolt per extra ${SURGE_COST}` }),
       M({ id: "wl_lance_seek", name: "Seeking Bolts", blurb: "Bolts go for the weakest enemies first and hit harder.", effect: (m) => `Bolts aim at the lowest-life enemies, +${P(seekingPct(m))} damage` }),
       M({ id: "wl_lance_long", name: "Long Burst", blurb: "The bolts reach further.", effect: (m) => `Bolts reach ${fmtN(lanceBurstR(m))} tiles` }),
+    ],
+  }),
+  D({ id: "wl_evis", name: "Eviscerate", tab: "lcombat", reqLvl: 6, row: 0, col: 3, glyph: "✂",
+    resCost: () => SURGE_COST,
+    blurb: "Zip from enemy to enemy across the screen and cut each one, then dash back. You can't be hit while you zip. The spread-pack pick.",
+    effect: (l) => `${EVIS_HITS} cuts at ${pm(evisDmg(l))} weapon damage to different enemies you can see within ${EVIS_RANGE} tiles (a lone enemy takes the spare cuts at ${P(EVIS_REPEAT * 100)}) · ×${evisVsElite()} to champions, uniques and bosses · never through walls · ${SURGE_COST} Surge`,
+    mods: [
+      M({ id: "wl_evis_blood", name: "Bloodrush", spendAll: true, blurb: "Spend-all: pour the whole bar in for more cuts and more damage.", effect: () => `${SLAM_TXT} The total is spread over more cuts: +2 cuts per extra ${SURGE_COST} Surge, up to ${EVIS_MAX_HITS}.` }),
+      M({ id: "wl_evis_twin", name: "Twin Cuts", blurb: "Cut every enemy twice.", effect: (m) => `Each enemy takes a second cut at ${P(twinCutPct(m))}` }),
+      M({ id: "wl_evis_shadow", name: "Shadow Step", blurb: "Reach further and cut more enemies.", effect: (m) => `+${fmtN(shadowReach(m))} tiles reach, +${SHADOW_CUTS} cuts` }),
     ],
   }),
   // ---- Utility: free, long ----

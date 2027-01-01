@@ -2944,7 +2944,7 @@ export class Ui {
       <div class="wpanel">
         <div class="wtrees">${tabs}</div>
         <div class="wpage ${pageEdge}">
-          <div class="wlist">${rows}</div>
+          <div class="wlist${list.length >= 4 ? " four" : ""}">${rows}</div>
           <div class="sdetail wdetail">
             <div class="spts ${p.skillPoints ? "has" : ""}">${p.skillPoints} skill point${p.skillPoints === 1 ? "" : "s"}</div>
             ${detail}

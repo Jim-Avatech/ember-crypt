@@ -38,7 +38,10 @@ export interface WlState {
 }
 /** delayed strikes (Spearfall, Twin Fall, Skypiercer, Tempest spears, Flurry's spearhead) and ground effects */
 export interface WlFx {
-  k: "fall" | "sky" | "storm" | "det" | "field" | "wake" | "fallout" | "beam" | "tempest" | "nova" | "lance";
+  k: "fall" | "sky" | "storm" | "det" | "field" | "wake" | "fallout" | "beam" | "tempest" | "nova" | "lance" | "slash";
+  /** v1.77 Eviscerate slash: where the dash to it began (the trail) */
+  x2?: number;
+  y2?: number;
   x: number;
   y: number;
   t: number;
@@ -98,6 +101,10 @@ export interface WlHost {
   hint(text: string): void;
   blocked(x: number, y: number, r: number): boolean;
   nearestMonster(maxDist: number, requireLos?: boolean): Monster | null;
+  /** v1.75: can a shot get from one point to another without hitting a wall (Eviscerate's dashes use it too) */
+  shotClear(x0: number, y0: number, x1: number, y1: number): boolean;
+  /** v1.77: the camera lock while a zip plays */
+  camLock: { x: number; y: number } | null;
   /** v1.75: nearest enemy a shot can reach without hitting a wall */
   nearestShotTarget(maxDist: number, from?: { x: number; y: number }): Monster | null;
   inMeleeHit(m: Monster, d?: Derived): boolean;
@@ -335,6 +342,53 @@ function throwSpear(g: WlHost, id: string, d: Derived, to: { x: number; y: numbe
   g.hitLog.push({ hand: 0, skill: id, t: g.time });
 }
 
+/** is this enemy inside the screen box around (x, y)? (iso axes, see EVIS_SCREEN) */
+export function onScreen(x: number, y: number, m: { x: number; y: number }): boolean {
+  const dx = m.x - x;
+  const dy = m.y - y;
+  return Math.abs(dx - dy) <= WL.EVIS_SCREEN.u && Math.abs(dx + dy) <= WL.EVIS_SCREEN.v;
+}
+/**
+ * v1.77 Eviscerate's route: living enemies within range, on screen and on a clear line from her (the v1.75 shot check),
+ * chained nearest first where every dash is itself clear, up to `cuts` different enemies. Spare cuts go round the same
+ * enemies again at EVIS_REPEAT. Each stop carries its damage multiplier.
+ */
+export function evisStops(g: WlHost, cuts: number, range: number, k: number): { m: Monster; k: number }[] {
+  const p = g.player;
+  const cand = g.monsters.filter((m) => alive(m) && Math.hypot(m.x - p.x, m.y - p.y) - m.def.radius <= range && onScreen(p.x, p.y, m) && g.shotClear(p.x, p.y, m.x, m.y));
+  const route: Monster[] = [];
+  let cx = p.x;
+  let cy = p.y;
+  while (route.length < cuts) {
+    let best: Monster | null = null;
+    let bd = Infinity;
+    for (const m of cand) {
+      if (route.includes(m)) continue;
+      const dd = Math.hypot(m.x - cx, m.y - cy);
+      if (dd < bd && (route.length === 0 || g.shotClear(cx, cy, m.x, m.y))) { bd = dd; best = m; }
+    }
+    if (!best) break;
+    route.push(best);
+    cx = best.x;
+    cy = best.y;
+  }
+  const stops = route.map((m) => ({ m, k }));
+  for (let i = 0; route.length && stops.length < cuts; i++) stops.push({ m: route[i % route.length], k: k * WL.EVIS_REPEAT });
+  return stops;
+}
+/** v1.77: one Eviscerate cut, with its slash and trail (Game.runZip calls this at each stop) */
+export function zipCut(g: WlHost, skill: string, m: Monster, k: number, from: { x: number; y: number }, d: Derived) {
+  const lvl = lvlOf(g, skill);
+  const elem = stanceOf(g);
+  const h = d.hands[0];
+  wlHit(g, m, h, { pct: WL.evisDmg(lvl), mult: k, vsElite: WL.evisVsElite(), sure: true, knock: 0.5, big: true });
+  if (g.modOn(skill, "wl_evis_twin") && alive(m)) wlHit(g, m, h, { pct: WL.evisDmg(lvl), mult: (k * WL.twinCutPct(g.modLevel(skill))) / 100, vsElite: WL.evisVsElite(), sure: true, knock: 0.3, big: true });
+  g.wlFx.push({ k: "slash", x: m.x, y: m.y, x2: from.x, y2: from.y, t: 0, life: 0.4, r: 0.9, elem, pct: 0, mult: 0, status: 0 });
+  for (let i = 0; i < 8; i++) g.spark(m.x, m.y, i % 2 ? "#ffffff" : stanceColor(elem), 3);
+  g.events.shake(3);
+  g.snd("hit");
+}
+
 /** the Wildlance's skills: Basics swing or throw (Surge on hit), Combat spends Surge, Utility is free, Ultimates share a cooldown */
 export function castWildlance(g: WlHost, id: string, s: SkillDef, lvl: number, d: Derived): boolean {
   const p = g.player;
@@ -355,7 +409,7 @@ export function castWildlance(g: WlHost, id: string, s: SkillDef, lvl: number, d
     p.resource = Math.max(0, Math.min(g.resourceMax(), have - spent));
     const info = cfg ? spendAllInfo(spent, cfg) : spendAllInfo(spent, { max: 150, combatCost: 40 });
     if (sa) {
-      const shown = id === "wl_fall" || id === "wl_nova" ? info.ratio * WL.slamCharge(info.ratio) : info.ratio; // v1.76: slams show their charged multiplier
+      const shown = id === "wl_fall" || id === "wl_nova" || id === "wl_evis" ? info.ratio * WL.slamCharge(info.ratio) : info.ratio; // v1.76: slams (and v1.77 Bloodrush Eviscerate) show their charged multiplier
       g.floatAt(p.x, p.y - 0.6, `${Math.round(spent)} Surge ×${shown.toFixed(2)}`, WL.SURGE.color, 13);
       return info;
     }
@@ -445,6 +499,25 @@ export function castWildlance(g: WlHost, id: string, s: SkillDef, lvl: number, d
       const t = inPlace(g, id, WL.LANCE_RANGE, d, 1, true);
       const bolts = WL.LANCE_BOLTS + (sa ? WL.overchargeBolts(info.spent) : 0);
       throwSpear(g, id, d, t, WL.LANCE_RANGE, { pct: WL.lanceDmg(lvl), mult: info.ratio * javMul(g), status: info.status, pierce: 0, elem, bolts });
+      return true;
+    }
+    case "wl_evis": {
+      // v1.77 Eviscerate: pick who she can see first, so a cast with nobody in sight costs nothing
+      const have = p.resource ?? 0;
+      const ratio = sa ? spendAllInfo(have, cfg ?? { max: 150, combatCost: 40 }).ratio : 1;
+      const cuts = sa ? WL.bloodrushCuts(ratio) : WL.EVIS_HITS + (g.modOn(id, "wl_evis_shadow") ? WL.SHADOW_CUTS : 0);
+      const range = WL.EVIS_RANGE + (g.modOn(id, "wl_evis_shadow") ? WL.shadowReach(ml) : 0);
+      const k = sa ? (ratio * WL.slamCharge(ratio) * WL.EVIS_HITS) / cuts : 1;
+      const stops = evisStops(g, cuts, range, k);
+      if (!stops.length) {
+        g.floatAt(p.x, p.y, "No enemy in sight", "#ccc", 13);
+        return false;
+      }
+      pay();
+      p.action = { type: "zip", skill: id, t: 0, dur: stops.length * WL.EVIS_STEP + WL.EVIS_BACK, ox: p.x, oy: p.y, stops, step: WL.EVIS_STEP, back: WL.EVIS_BACK, cut: 0, seg: 0, lx: p.x, ly: p.y };
+      p.moveTarget = null;
+      g.camLock = { x: p.x, y: p.y };
+      g.snd("swing");
       return true;
     }
     case "wl_ward":

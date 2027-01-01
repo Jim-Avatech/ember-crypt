@@ -39,9 +39,10 @@ describe("v1.76", () => {
     expect(WL.jabDmg(1)).toBe(50); expect(WL.sweepDmg(1)).toBe(90); expect(WL.skewerDmg(1)).toBe(80);
   });
   it("version, patch note and SW cache", () => {
-    expect(PATCH_NOTES[0].version).toBe("1.76");
-    expect(PATCH_NOTES[0].date).toBe("2026-12-31");
+    const n = PATCH_NOTES.findIndex((p) => p.version === "1.76");
+    expect(n).toBeGreaterThanOrEqual(0);
+    expect(PATCH_NOTES[n].date).toBe("2026-12-31");
     const sw = readFileSync("public/sw.js", "utf8");
-    expect(sw).toMatch(/ember-crypt-shell-v113/);
+    expect(sw).toMatch(/ember-crypt-shell-v1\d\d/);
   });
 });

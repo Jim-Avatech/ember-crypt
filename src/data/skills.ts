@@ -803,6 +803,7 @@ export const SKILL_BTN_SHORT: Partial<Record<string, string>> = {
   wl_ward: "Ward",
   wl_nova: "Nova",
   wl_lance: "Lance",
+  wl_evis: "Evisc.",
   wl_skewer: "Skewer",
   wl_mark: "Mark",
   immolation_arrow: "Immolation",
